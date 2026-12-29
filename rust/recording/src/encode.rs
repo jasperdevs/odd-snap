@@ -76,6 +76,12 @@ pub fn sound_codec(format: Format) -> &'static str {
     if format == Format::WebM { "libopus" } else { "aac" }
 }
 
+/// For the end of a filter for sound. The AAC of some FFmpegs of 2026 never ends when the sound fades to almost nothing, as it
+/// does around a silence that was encoded before. In whole numbers that is nothing at all.
+pub fn whole_numbers(codec: &str) -> &'static str {
+    if codec == "aac" { ",aformat=sample_fmts=s16" } else { "" }
+}
+
 pub fn recording(format: Format, fps: i32, input: Size, output: Size, nv12: bool, path: &Path) -> Args {
     Args::new("-y -f matroska -i pipe:0").and(recording_codec(format, fps, input, output, nv12)).one(path)
 }
@@ -84,11 +90,12 @@ pub fn recording(format: Format, fps: i32, input: Size, output: Size, nv12: bool
 pub fn join(video: &Path, sounds: &[PathBuf], output: &Path, codec: &str, length: Duration) -> Args {
     let length = number(length.as_secs_f64(), 3);
     let inputs = sounds.iter().fold(Args::new("-y -i").one(video), |args, sound| args.words("-i").one(sound));
+    let end = whole_numbers(codec);
     let filter = if sounds.len() == 1 {
-        format!("[1:a]apad,atrim=0:{length}[a]")
+        format!("[1:a]apad,atrim=0:{length}{end}[a]")
     } else {
         // Mixing halves both, so they are doubled again. Both last until the end, or the other would jump in volume.
-        format!("[1:a]apad[d];[2:a]apad[m];[d][m]amix=inputs=2:dropout_transition=0,volume=2,alimiter=limit=0.95:level=disabled,atrim=0:{length}[a]")
+        format!("[1:a]apad[d];[2:a]apad[m];[d][m]amix=inputs=2:dropout_transition=0,volume=2,alimiter=limit=0.95:level=disabled,atrim=0:{length}{end}[a]")
     };
     let args = inputs.words("-filter_complex").one(filter).words("-c:v copy -c:a").one(codec).words("-map 0:v -map [a]");
     let is_mp4 = output.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("mp4"));
@@ -104,7 +111,7 @@ pub fn repair(video: &Path, output: &Path, codec: &str, format: Format, wanted: 
         return args.words("-vf").one(picture).words(codec).one(output);
     }
     args.words("-filter_complex")
-        .one(format!("[0:v]{picture}[v];[0:a]apad,atrim=0:{length}[a]"))
+        .one(format!("[0:v]{picture}[v];[0:a]apad,atrim=0:{length}{}[a]", whole_numbers(sound_codec(format))))
         .words("-map [v] -map [a]")
         .words(codec)
         .words("-c:a")
@@ -155,7 +162,7 @@ mod tests {
         let length = Duration::from_millis(2500);
         assert_eq!(
             join(video, &["d.wav".into()], output, "aac", length).text(),
-            "-y -i v.mp4 -i d.wav -filter_complex [1:a]apad,atrim=0:2.5[a] -c:v copy -c:a aac -map 0:v -map [a] -movflags +faststart o.mp4"
+            "-y -i v.mp4 -i d.wav -filter_complex [1:a]apad,atrim=0:2.5,aformat=sample_fmts=s16[a] -c:v copy -c:a aac -map 0:v -map [a] -movflags +faststart o.mp4"
         );
         assert_eq!(
             join(Path::new("v.webm"), &["d.wav".into(), "m.wav".into()], Path::new("o.webm"), "libopus", length).text(),
@@ -163,7 +170,7 @@ mod tests {
         );
         assert_eq!(
             repair(video, output, "C", Format::Mp4, length, Duration::from_secs(1), true).text(),
-            "-y -i v.mp4 -filter_complex [0:v]tpad=stop_mode=clone:stop_duration=1.5,trim=duration=2.5[v];[0:a]apad,atrim=0:2.5[a] -map [v] -map [a] C -c:a aac o.mp4"
+            "-y -i v.mp4 -filter_complex [0:v]tpad=stop_mode=clone:stop_duration=1.5,trim=duration=2.5[v];[0:a]apad,atrim=0:2.5,aformat=sample_fmts=s16[a] -map [v] -map [a] C -c:a aac o.mp4"
         );
     }
 

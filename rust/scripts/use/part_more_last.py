@@ -426,7 +426,7 @@ def _(t):
 
 # History
 
-@check("a long history", fresh=True)
+@check("a long history", "More cards load while scrolling, 18 at a time", fresh=True)
 def _(t):
     # The windows makes the cards that are near what is seen, so not 18 at a time.
     names = [f"n{n:03}.png" for n in range(90)]
@@ -446,7 +446,7 @@ def _(t):
     same("cards that never came", sorted(set(names) - found), [])
 
 
-@check("a video without FFmpeg", fresh=True)
+@check("a video without FFmpeg", "This needs FFmpeg; without it a plain VIDEO picture shows", fresh=True)
 def _(t):
     path = os.environ["PATH"]
     try:
@@ -602,7 +602,8 @@ def in_language(t, language, number, **settings):
     same("pages", len(items), 10)
     items[number].click()
     time.sleep(0.8)
-    return window
+    # Where it is now.
+    return page.the_window(t)
 
 
 def see(t, window, find):

@@ -10,7 +10,7 @@ use oddsnap_pictures::scroll::{Added, Stitcher};
 use oddsnap_pictures::scrolling::{Next, Progress, Says, READ_FIRST};
 use oddsnap_recording::source::OpenFrames;
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -20,6 +20,8 @@ const EVERY: Duration = Duration::from_millis(100);
 const STEP: i32 = 14;
 const STEP_TIME: Duration = Duration::from_millis(16);
 const FINISH: usize = 1;
+/// Some pages only move by whole turns.
+const TWO_TURNS: i32 = 240;
 /// The capture screen is gone from the monitor only after the next picture of the system.
 const UNTIL_GONE: Duration = Duration::from_millis(50);
 const DOWN: u32 = 0x28;
@@ -66,6 +68,8 @@ struct Run {
     since: Instant,
     /// Down is held, and the page is scrolled.
     scrolls: Arc<AtomicBool>,
+    /// How far that went since the last picture that was joined.
+    ahead: Arc<AtomicI32>,
     /// Also ends that while Down is still held.
     is_over: Arc<AtomicBool>,
 }
@@ -146,7 +150,7 @@ pub fn start(start: Start) -> bool {
         collect((area.w, area.h), manual, frames, &asked, &tell, &|| here(|_| cancel(), None), done);
     });
     RUN.set(Some(Run {
-        number, windows, ask, manual, text, stopped, progress: Progress::default(), since: Instant::now(), scrolls: Arc::default(), is_over: Arc::default(),
+        number, windows, ask, manual, text, stopped, progress: Progress::default(), since: Instant::now(), scrolls: Arc::default(), ahead: Arc::default(), is_over: Arc::default(),
     }));
     true
 }
@@ -228,25 +232,40 @@ fn take() {
 
 /// Scrolls the page at a steady pace as long as Down is held, like a wheel that is turned slowly.
 fn hold() {
-    let Some((area, scrolls, is_over)) = with(|run| (run.windows.area, run.scrolls.clone(), run.is_over.clone())) else { return };
+    let Some((area, scrolls, ahead, is_over)) = with(|run| (run.windows.area, run.scrolls.clone(), run.ahead.clone(), run.is_over.clone())) else { return };
     if scrolls.swap(true, Ordering::Relaxed) {
         return;
     }
+    ahead.store(0, Ordering::Relaxed);
     // The page has to be under the pointer.
     if !area.contains(input::pointer()) {
         input::move_pointer(Point { x: area.x + area.w / 2, y: area.y + area.h / 2 });
     }
     std::thread::spawn(move || {
         while !is_over.load(Ordering::Relaxed) && input::is_key_down(DOWN) {
-            input::scroll(-STEP);
+            // When the computer or the page stops for a moment, this waits too. Two pictures without a part in common
+            // cannot be joined.
+            if ahead.load(Ordering::Relaxed) < most_ahead(area.h) {
+                input::scroll(-STEP);
+                ahead.fetch_add(STEP, Ordering::Relaxed);
+            }
             std::thread::sleep(STEP_TIME);
         }
         scrolls.store(false, Ordering::Relaxed);
     });
 }
 
+/// In most programs a turn of the wheel, 120, is 100 pixels or a little more.
+fn most_ahead(height: i32) -> i32 {
+    (height / 2).max(TWO_TURNS)
+}
+
 fn added(what: Added, count: usize) {
     let next = with(|run| {
+        // Before the first one is joined nobody knows whether the page moved before the first picture.
+        if what == Added::Yes || count < 2 {
+            run.ahead.store(0, Ordering::Relaxed);
+        }
         let (says, next) = run.progress.added(what, count, run.scrolls.load(Ordering::Relaxed), run.since.elapsed());
         if let Some(says) = says {
             run.windows.set_status(status(&*run.text, says, run.manual));

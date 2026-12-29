@@ -64,6 +64,8 @@ thread_local! {
     static CLICKED: Cell<Option<(Instant, Point)>> = const { Cell::new(None) };
 }
 
+const LONGEST_START: Duration = Duration::from_secs(3);
+
 /// A click on the icon starts a capture. The second one of a double click would land on the capture screen, which is that
 /// fast, and take the whole monitor.
 pub fn clicked(at: Point) {
@@ -204,6 +206,8 @@ impl Overlay {
             return true;
         }
         surface::show(self.window, true);
+        // On a slow computer a second click is heard only now, however long ago it was.
+        CLICKED.set(CLICKED.get().filter(|(when, _)| when.elapsed() < LONGEST_START).map(|(_, at)| (Instant::now(), at)));
         // Also while another program has the keyboard. Windows is asked in another way.
         if cfg!(unix) {
             shortcuts::take_for_now(&[(CANCEL, "_cancelCapture", ESCAPE, "Cancel")]);

@@ -1409,7 +1409,7 @@ def save(t, how="ctrl+s", seconds=90):
 SIX = lambda: made("six.mp4", 6)
 
 
-@check("a saved recording opens once", "Opens for saved recordings too", "Opening the same recording twice shows the open window", "Window is 1000×700", "Times are shown as m:ss.t, or with hours past 1 hour", "Save is only on when something changed or the file is over the limit", settings=PLAIN)
+@check("a saved recording opens once", "Recordings open in the recording editor, only with FFmpeg", "Opens for saved recordings too", "Opening the same recording twice shows the open window", "Window is 1000×700", "Times are shown as m:ss.t, or with hours past 1 hour", "Save is only on when something changed or the file is over the limit", settings=PLAIN)
 def _(t):
     file = edited(t, SIX())
     window = t.app.window(EDITING)

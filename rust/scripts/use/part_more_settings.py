@@ -161,7 +161,7 @@ def _(t):
 
 @mine("ten thousand files with the same name", "After that a random name is used")
 def _(t):
-    begin(t, KEEPS | {"FileNameTemplate": "many"})
+    begin(t, KEEPS | {"FileNameTemplate": "many", "SaveInMonthlyFolders": False})
     folder = CAPTURES
     folder.mkdir(parents=True, exist_ok=True)
     names = ["many.png", *(f"many ({n}).png" for n in range(2, 10_000))]
@@ -298,10 +298,11 @@ def _(t):
     past.open_page(t)
     card = past.card(t, "soon gone.png")
     copy("as before")
-    # The card goes as soon as its file is gone, but a menu that is open stays.
+    # The card and its menu go soon after its file, so this has to be fast.
     past.rows_of_menu(t, card)
+    row = t.app.part("Copy", kind="menu item")
     Path(one.path).unlink()
-    t.app.press("Copy", kind="menu item")
+    row.click()
     text = t.app.message("File missing")
     true(f"{text!r} names it", "soon gone.png" in text)
     same("the clipboard", copied_text(), "as before")
@@ -366,7 +367,7 @@ def _(t):
     rows = past.rows_of_menu(t, past.card(t, "picture.png"))
     true(f"Print is one of {rows}", "Print" in rows)
     keys("esc")
-    for tab, kind, name in (("Videos/GIFs", "GIF", "moving.gif"), ("Stickers", "sticker", "cut out.png")):
+    for tab, kind, name in ((past.VIDEOS, "GIF", "moving.gif"), (past.STICKERS, "sticker", "cut out.png")):
         past.choose(t, "History category", tab)
         one = wait(f"the card of {name}", lambda: next((part for part in t.app.parts(past.SETTINGS) if part.is_shown and part.name.endswith(f", {name}")), None))
         rows = past.rows_of_menu(t, one)
@@ -401,7 +402,7 @@ def _(t):
 def _(t):
     words = " ".join(f"word{n:04}" for n in range(400))
     past.begin(t, texts=[(words, 60)])
-    past.open_page(t, "Text")
+    past.open_page(t, past.TEXTS)
     # Its name is not what it says, like in the old app. So how high it is has to do.
     high = lambda: (part := t.app.part("Recognized text", window=past.SETTINGS)).bottom - part.top
     cut = high()

@@ -278,6 +278,34 @@ fn an_edited_recording_has_cuts_speed_captions_and_a_limit() {
     assert_eq!(names(&folder.0).len(), 9, "{:?}", names(&folder.0));
 }
 
+/// Some FFmpegs never end at this.
+#[test]
+fn a_silence_in_a_recording_can_be_encoded_again() {
+    let Some(ffmpeg) = installed() else { return };
+    let folder = Folder::new("oddsnap_test_").unwrap();
+    let s = Duration::from_secs_f64;
+    let late = std::sync::Arc::new(AtomicBool::new(false));
+    let clock = late.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(60));
+        clock.store(true, Ordering::Relaxed);
+    });
+    for (name, sound) in [("silence", " -f lavfi -i sine=frequency=300:sample_rate=48000:duration=8,volume=0:enable='between(t,2,5)' -c:a aac"), ("no sound", "")] {
+        let path = folder.0.join(format!("{name}.mp4"));
+        let make = ffmpeg::Args::new(&format!("-f lavfi -i color=c=gray:s=320x160:r=30:d=8{sound}")).one(&path);
+        ffmpeg::run_quietly(&ffmpeg, &make, None, &late, |_| ()).unwrap();
+        let timeline = Timeline::whole(s(8.0)).split_at(s(7.0)).with_removed(1, true);
+        let plan = Plan { timeline, captions: Vec::new(), max_bytes: None };
+        let edited = export::edited_name(&path);
+        export::save(&ffmpeg, &path, &edited, &plan, &mut Narrow, &mut |_| (), &late).unwrap();
+        trim(&ffmpeg, &path, &path, s(0.5), s(7.0), &late).unwrap();
+        for (path, wanted) in [(&edited, 7.0), (&path, 7.0)] {
+            let info = export::read(&ffmpeg, path).unwrap();
+            assert!((info.duration.as_secs_f64() - wanted).abs() < 0.2 && info.has_sound == (name == "silence"), "{name} {info:?}");
+        }
+    }
+}
+
 #[test]
 fn the_time_goes_on_after_an_hour() {
     assert_eq!(status(Duration::from_millis(65_900), None), "01:05");

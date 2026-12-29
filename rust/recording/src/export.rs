@@ -192,7 +192,8 @@ fn arguments(path: &Path, output: Option<&Path>, info: &RecordingInfo, timeline:
         filter += &format!("[0:v]trim={range},setpts=(PTS-STARTPTS)/{speed}[v{i}];");
         if sound {
             let tempo = if part.speed == 1.0 { String::new() } else { format!(",atempo={speed}") };
-            filter += &format!("[0:a:0]atrim={range},asetpts=PTS-STARTPTS{tempo},aresample=async=1:first_pts=0[a{i}];");
+            let end = encode::whole_numbers(encode::sound_codec(format));
+            filter += &format!("[0:a:0]atrim={range},asetpts=PTS-STARTPTS{tempo},aresample=async=1:first_pts=0{end}[a{i}];");
         }
     }
     for i in 0..parts.len() {

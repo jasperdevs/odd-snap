@@ -36,7 +36,12 @@ pub fn arguments(path: &Path, output: &Path, start: Duration, length: Duration, 
     }
     let fps = info.map_or(30.0, |info| info.fps).round_ties_even() as i32;
     let size = info.map(|info| info.size).unwrap_or_default();
-    args.words(&encode::finished_codec(format, fps, size)).words("-c:a").one(encode::sound_codec(format)).one(output)
+    let sound = encode::sound_codec(format);
+    let args = args.words(&encode::finished_codec(format, fps, size)).words("-c:a").one(sound);
+    match encode::whole_numbers(sound).strip_prefix(',') {
+        Some(filter) => args.words("-af").one(filter).one(output),
+        None => args.one(output),
+    }
 }
 
 /// `output` may be the same file. It is only replaced once the new one is complete.
@@ -91,7 +96,7 @@ mod tests {
             arguments(Path::new(&format!("a.{ending}")), Path::new(&format!("b.{ending}")), s(start), s(5.0), None).text()
         };
         assert_eq!(args("mp4", 0.0), "-y -ss 0 -t 5 -i a.mp4 -map 0:v:0 -map 0:a? -c copy b.mp4");
-        assert!(args("mp4", 1.0).contains("-c:v libx264 -preset faster") && args("mp4", 1.0).ends_with("-movflags +faststart -c:a aac b.mp4"));
+        assert!(args("mp4", 1.0).contains("-c:v libx264 -preset faster") && args("mp4", 1.0).ends_with("-movflags +faststart -c:a aac -af aformat=sample_fmts=s16 b.mp4"));
         assert!(args("webm", 1.0).contains("libvpx-vp9") && args("webm", 1.0).ends_with("-c:a libopus b.webm"));
         assert!(args("gif", 0.0).contains("palettegen"));
         assert_eq!(

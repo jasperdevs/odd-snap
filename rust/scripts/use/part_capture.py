@@ -454,7 +454,7 @@ def _(t):
     same("copied anyway", place_of(wait("a copied picture", copied_picture)), FREE)
 
 
-@check("the editor opens first", "Opens the editor first if that setting is on; off by default", settings={"OpenEditorAfterCapture": True})
+@check("the editor opens first", "Opening the editor right after a capture can be turned on; off by default", "Opens the editor first if that setting is on; off by default", settings={"OpenEditorAfterCapture": True})
 def _(t):
     t.app.capture()
     take(t)

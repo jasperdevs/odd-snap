@@ -478,7 +478,7 @@ def _(t):
         true("nor in the kept drawings", "original" not in parts.namelist())
 
 
-@check("the automatic background", "A new capture that has no background yet gets the automatic one on saving", "A look put on one screenshot does not replace the automatic look", settings={"AddBackdrop": True})
+@check("the automatic background", "A look used for one screenshot does not replace the automatic look", "A new capture that has no background yet gets the automatic one on saving", "A look put on one screenshot does not replace the automatic look", settings={"AddBackdrop": True})
 def _(t):
     e = opened(t, look=LOOK)
     keys("l")

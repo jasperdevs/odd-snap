@@ -27,6 +27,8 @@ type Area = (f32, f32, f32, f32);
 
 const KEYS_PRESSED: f64 = 1.3;
 const BAR_SHOWN: f64 = 1.5;
+/// The keys and the bar are both there.
+const KEYS_LEAVE: f64 = BAR_SHOWN + 0.2;
 const MORE_CLICKED: f64 = 3.1;
 const DRAW_CLICKED: f64 = 4.0;
 const STROKE: (f64, f64) = (4.6, 6.2);
@@ -55,7 +57,7 @@ pub fn step_at(time: f64) -> usize {
 /// Where it is after so many seconds. When nothing should move it stays where all that a step explains can be seen.
 pub fn time(seconds: f64, moves: bool) -> f64 {
     let time = seconds.max(0.0) % LOOP_STARTS[STEPS.len()];
-    if moves { time } else { [2.2, 6.5, DRAG.1 - 0.05, 11.5][step_at(time)] }
+    if moves { time } else { [KEYS_LEAVE, 6.5, DRAG.1 - 0.05, 11.5][step_at(time)] }
 }
 
 /// From 0 to 1, slow at both ends.
@@ -126,7 +128,7 @@ impl Demo {
             scene.preview(&mut picture, away, self.preview.as_ref().expect("made with the desktop"), texts);
         }
         if time < BAR_SHOWN + 0.5 {
-            let shown = progress(time, 0.15, 0.45) * (1.0 - progress(time, BAR_SHOWN + 0.2, BAR_SHOWN + 0.5));
+            let shown = progress(time, 0.15, 0.45) * (1.0 - progress(time, KEYS_LEAVE, BAR_SHOWN + 0.5));
             let is_down = (KEYS_PRESSED..KEYS_PRESSED + 0.3).contains(&time);
             scene.layer(&mut picture, shown, |scene, to| scene.keys(to, keys, is_down));
         }

@@ -76,6 +76,15 @@ jobs:
         run: |
           choco install ffmpeg -y --no-progress | tail -2
           cp "$(find /c/ProgramData/chocolatey/lib/ffmpeg -name ffmpeg.exe | head -1)" "$(find /c/ProgramData/chocolatey/lib/ffmpeg -name ffprobe.exe | head -1)" "$GITHUB_WORKSPACE/built/"
+      # What understands speech is beside the program, as pack.sh puts it there.
+      - name: Speech
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          package=/tmp/whisper.nupkg
+          curl -fsSL --retry 3 -o "$package" https://api.nuget.org/v3-flatcontainer/whisper.net.runtime/1.9.1/whisper.net.runtime.1.9.1.nupkg
+          echo "b5224f0dad44d5eb8233e5d83f4333a8a3fccadc77095f50f361f06d65e0736b *$package" | sha256sum -c -
+          unzip -q -j "$package" 'build/win-x64/*.dll' -d "$GITHUB_WORKSPACE/built"
+          ls "$GITHUB_WORKSPACE/built/whisper.dll" "$GITHUB_WORKSPACE"/built/ggml-{,base-,cpu-}whisper.dll
       - uses: actions/upload-artifact@v4
         with:
           name: Built
@@ -108,7 +117,7 @@ jobs:
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "::warning::The screen stays as it is: $_" }
           New-Item -ItemType Directory -Force C:/use/program, C:/use/ffmpeg | Out-Null
-          Copy-Item C:/built/OddSnap.exe C:/use/program
+          Copy-Item C:/built/OddSnap.exe, C:/built/*whisper.dll C:/use/program
           Move-Item C:/built/ff*.exe C:/use/ffmpeg
           $env:PATH += ';C:\use\ffmpeg'
           python -u rust/scripts/use/run.py "${{ matrix.part }}" --program C:/use/program/OddSnap.exe --names C:/built/names.exe --pictures pictures

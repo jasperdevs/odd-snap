@@ -59,7 +59,7 @@ def tip(e, x, y, reach=(260, 70)):
 
 # Colors
 
-@check("the ring of the color dot", "The colour dot gets a ring only when it is nearly the bar's own colour")
+@check("the ring of the color dot", "The dot gets a ring when it looks like the bar", "The colour dot gets a ring only when it is nearly the bar's own colour")
 def _(t):
     def dot(choices):
         e = opened(t, choices=choices)
@@ -334,9 +334,8 @@ def _(t):
     e.close()
     found = {name: says(t, picture).lower().replace(" ", "") for name, picture in tips.items()}
     # It reads such small letters only about right.
-    share = {name: difflib.SequenceMatcher(None, found[name], wanted).ratio() for name, wanted in (("Copy", "copy(ctrl+c)"), ("Undo", "undo(ctrl+z)"))}
+    share = {name: difflib.SequenceMatcher(None, found[name], wanted).ratio() for name, wanted in (("Copy", "copy(ctrl+c)"), ("Undo", "undo(ctrl+z)"), ("Background", "background(ctrl+b)"))}
     true(f"what they say: {found}, {share}", all("(c" in found[name] and one >= 0.6 for name, one in share.items()))
-    true("one without a shortcut has only its name", "ctrl" not in found["Background"])
 
 
 @check("zoom that is almost the whole picture", "Zoom snaps to fit when within 2%")

@@ -451,7 +451,7 @@ def _(t):
     file = take(t)
     t.app.preview()
     time.sleep(1)
-    row = row_of(t, file)
+    row = wait("history has it", lambda: row_of(t, file))
     same("history", (row["upload_provider"], row["upload_error"]), (None, None))
 
 
@@ -897,7 +897,7 @@ def _(t):
 
 # From the History page
 
-@check("uploading from history", "Uploading from history uses the host chosen now", "It copies the link and says \"Uploaded, Link copied\"", "It replaces the old link and removes the old error", "While uploading it says \"Uploading...\" and can't be pressed",
+@check("uploading from history", "A second upload of the same file says it is already running", "Uploading from history uses the host chosen now", "It copies the link and says \"Uploaded, Link copied\"", "It replaces the old link and removes the old error", "While uploading it says \"Uploading...\" and can't be pressed",
        "Menu: Upload now, Re-upload or Retry upload", "Menu: with an upload it is \"Copy link\", and it copies the link", settings=QUIET)
 def _(t):
     server = web()
@@ -974,7 +974,7 @@ def _(t):
         same("the host", row_of(t, one.path)["upload_provider"], provider)
 
 
-@check("files that can't be sent", "A missing file is marked as a failed upload", "An empty file is refused with advice", "A locked file or missing permission says so", settings=QUIET)
+@check("files that can't be sent", "A missing file is refused with advice", "A missing file is marked as a failed upload", "An empty file is refused with advice", "A locked file or missing permission says so", settings=QUIET)
 def _(t):
     server = web()
     server.answer = link(server)

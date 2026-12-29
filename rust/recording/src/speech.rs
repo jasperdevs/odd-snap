@@ -107,8 +107,22 @@ pub fn write_captions(
         return Ok(Vec::new());
     }
     let mut captions = listener.listen(model, &samples, progress, cancel)?;
-    captions.retain(|caption| loudness(&samples, caption.from, caption.to) >= QUIET);
+    leave_out_quiet(&mut captions, &samples);
     Ok(tidy(captions, all))
+}
+
+/// What is heard in silence was never said. But the last words of a sentence often get their time a little too late, after
+/// they were said, so the end of an unfinished one stays.
+fn leave_out_quiet(captions: &mut Vec<Caption>, samples: &[f32]) {
+    let mut unfinished = None;
+    captions.retain(|caption| {
+        let is_loud = loudness(samples, caption.from, caption.to) >= QUIET;
+        let goes_on = unfinished.take().is_some_and(|end| caption.from <= end + Duration::from_secs(1));
+        if is_loud && !caption.text.trim_end().ends_with(['.', '!', '?', '…', '。', '！', '？']) {
+            unfinished = Some(caption.to);
+        }
+        is_loud || goes_on
+    });
 }
 
 fn loudness(samples: &[f32], from: Duration, to: Duration) -> f64 {
@@ -338,6 +352,20 @@ mod tests {
             assert!(samples.len().abs_diff(2 * RATE) < RATE / 10);
             Ok(self.0.clone())
         }
+    }
+
+    #[test]
+    fn the_end_of_a_sentence_is_kept_when_its_time_is_late() {
+        let samples: Vec<f32> = (0..10 * RATE).map(|i| if i < 3 * RATE { 0.1 } else { 0.0 }).collect();
+        let kept = |rest: &[(f64, f64, &str)]| {
+            let mut captions: Vec<_> = rest.iter().map(|(from, to, text)| caption(*from, *to, text)).collect();
+            leave_out_quiet(&mut captions, &samples);
+            texts(&captions).join("")
+        };
+        assert_eq!(kept(&[(0.0, 3.0, " to the old"), (3.1, 4.0, " bridge."), (4.0, 6.0, " Thank you.")]), " to the old bridge.");
+        assert_eq!(kept(&[(0.0, 3.0, " to the bridge."), (3.0, 5.0, " Thank you.")]), " to the bridge.");
+        assert_eq!(kept(&[(0.0, 3.0, " to the old"), (6.0, 8.0, " Thank you.")]), " to the old");
+        assert_eq!(kept(&[(0.0, 3.0, " to the"), (3.0, 4.0, " old"), (4.0, 5.0, " and")]), " to the old");
     }
 
     #[test]

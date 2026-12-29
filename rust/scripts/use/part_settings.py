@@ -242,7 +242,8 @@ class Pane:
         return [part for part in self.all if part.kind == "list item" and part.is_shown and part.right - part.left > 150 * by and part.left < left + 30 * by and part.right < left + 240 * by]
 
     def go(self, page):
-        item = next((part for part in self.menu() or self.menu(True) if part.name == page), None)
+        # Read again, because the window can be somewhere else by now.
+        item = next((part for part in self.menu(True) if part.name == page), None)
         true(f"the page {page} in {[part.name for part in self.menu()]}", item)
         if item.bottom > self.area[3] - 4:
             # In a low window it is below the edge.
@@ -556,7 +557,7 @@ def _(t):
     time.sleep(1)
     for text in ("ui scale", "ui-skalierung"):
         left = client(window.handle)[0]
-        box = next(part for part in t.app.parts() if part.kind == "edit" and part.is_shown and part.left < left + 220)
+        box = wait("the box to search in", lambda: next((part for part in t.app.parts() if part.kind == "edit" and part.is_shown and part.left < left + 220), None))
         box.click()
         keys("ctrl+a", "delete")
         write(text)
@@ -1740,7 +1741,7 @@ def _(t):
     true("the box shows it", "Win+Shift+S" in rows.keys_of(FULL))
 
 
-@mine("the shortcut for AI", "AI Redirect hotkey: default empty, with a clear button", "AI Redirect hotkey follows the same rules as other shortcuts", "A key already used by a capture tool asks before replacing")
+@mine("the shortcut for AI", "If the shortcut is in use elsewhere, it asks before taking it over", "AI Redirect hotkey: default empty, with a clear button", "AI Redirect hotkey follows the same rules as other shortcuts", "A key already used by a capture tool asks before replacing")
 def _(t):
     begin(t)
     pane = Pane(t, "Uploads")

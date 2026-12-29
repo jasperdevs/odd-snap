@@ -1109,7 +1109,7 @@ def _(t):
         t.app.calm()
 
 
-@seen("sharing a capture that is no file", "Sharing an unsaved capture first makes a temporary PNG", settings={"SaveToFile": False, "SaveHistory": False})
+@seen("sharing a capture that is no file", "The share window opens in the middle of the screen with file and picture", "Share opens the Windows share window", "Sharing an unsaved capture first makes a temporary PNG", settings={"SaveToFile": False, "SaveHistory": False})
 def _(t):
     folder = Path(tempfile.gettempdir())
     before = set(folder.glob("oddsnap_*.png"))
@@ -1224,8 +1224,12 @@ def _(t):
     # The other app may still need that one. Without a drop nobody does.
     dropped = temporary() - before
     window = shoot(t)
-    move(*window.middle)
-    wait("a file is made ready", lambda: temporary() - before - dropped)
+
+    def is_ready():
+        # It can still have been on its way to its place.
+        move(*next((card for card in cards(t) if card.handle == window.handle), window).middle)
+        return temporary() - before - dropped
+    wait("a file is made ready", is_ready)
     press(t, "Close preview")
     gone(window)
     wait("it is deleted", lambda: not temporary() - before - dropped)
@@ -2376,7 +2380,7 @@ def ink(sheet):
     return int(columns[0]), int(rows[0]), int(columns[-1]) + 1, int(rows[-1]) + 1
 
 
-@seen("printing from the preview", "Printing shows the print window of Windows", "Print prints the full-size picture", "Print prints at real size (96 to the inch), smaller when needed, never larger",
+@seen("printing from the preview", "A wide preview or pin prints sideways", "Printing shows the print window of Windows", "Print prints the full-size picture", "Print prints at real size (96 to the inch), smaller when needed, never larger",
       "Paper has margins of 0.4 inch", "Pictures are fitted on the page and never enlarged", buttons=EXTRAS)
 def _(t):
     with Printer() as printer:
@@ -2394,7 +2398,7 @@ def _(t):
             t.app.calm()
 
 
-@seen("printing a pin", "Right click: Print")
+@seen("printing a pin", "A very long preview or pin goes on several sheets", "Right click: Print")
 def _(t):
     # Bands, so that every sheet shows which rows it has.
     picture = Image.new("RGB", (300, 3600))

@@ -1069,7 +1069,7 @@ def _(t):
     true("its length", 1.5 < length_of(files[0]) < 12)
 
 
-@check("signing out while recording", "Signing out or shutting down also waits for the recording, as long as Windows allows", settings=RECORDS)
+@check("signing out while recording", "Signing out or shutting down waits for the recording, as long as the system allows", "Signing out or shutting down also waits for the recording, as long as Windows allows", settings=RECORDS)
 def _(t):
     start_recording(t)
     answer = ctypes.c_size_t()

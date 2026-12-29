@@ -397,7 +397,7 @@ def _(t):
     true("in the right order and time", max(late) - min(late) < 0.4)
 
 
-@check("a recording that cannot be copied", "Failed copy: \"Saved; clipboard copy failed\"", errors=True, settings=PLAIN)
+@check("a recording that cannot be copied", "If a recording can't be copied, the message says it was saved but not copied", "Failed copy: \"Saved; clipboard copy failed\"", errors=True, settings=PLAIN)
 def _(t):
     record(t)
     time.sleep(1)

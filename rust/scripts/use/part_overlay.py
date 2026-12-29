@@ -557,7 +557,7 @@ def lens_is_right(now, x, y, w, h):
 MAGNIFIER = {"ShowCaptureMagnifier": True, "ShowCrosshairGuides": False, "WindowDetection": 0}
 
 
-@check("what the magnifier shows", "Shows 11×11 pixels", "Beyond the edge of the screen it shows black", settings=MAGNIFIER)
+@check("what the magnifier shows", "Outside the screen counts as black", "Shows 11×11 pixels", "Beyond the edge of the screen it shows black", settings=MAGNIFIER)
 def _(t):
     w, h = monitor()
     before = screen()

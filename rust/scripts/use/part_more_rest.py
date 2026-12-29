@@ -141,7 +141,7 @@ def is_spooler(state):
     return win32serviceutil.QueryServiceStatus(SPOOLER)[1] == state
 
 
-@edits("printing that fails", "Failure says \"Printing failed\" with the reason", errors=True)
+@edits("printing that fails", "A failed print shows \"Printing failed\"", "Failure says \"Printing failed\" with the reason", errors=True)
 def _(t):
     if not os.environ.get("GITHUB_ACTIONS"):
         raise Fail("this stops the printing of Windows for a moment, so it only runs on GitHub")

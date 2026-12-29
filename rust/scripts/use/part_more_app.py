@@ -449,12 +449,8 @@ def _(t):
         true("it goes on", copy.is_running() and copy.windows("Edit picture"))
         user32.ShowWindow(editor.handle, 9)
         setup.bring(editor.handle)
-        # The first ones let go of the rectangle and of its tool.
-        for _ in range(4):
-            keys("esc")
-            time.sleep(0.5)
-            if copy.windows(title):
-                break
+        # Esc never closes it, so this is its button.
+        win32gui.PostMessage(editor.handle, win32con.WM_CLOSE, 0, 0)
         true(f"it asks: in front is {win32gui.GetWindowText(front())!r}, the keyboard is at {focus_of(editor.handle)}", wait_or_not(lambda: copy.windows(title)))
         setup.press(tools, "Discard", title)
         copy.no_window("Edit picture")
@@ -1332,6 +1328,8 @@ def _(t):
         half = DATA / "translate-local/env/Lib/site-packages/half of it.txt"
         wait("half of it is there", half.exists, 40)
         has_label(t, LOCAL_BUTTON, "Cancel")
+        # Until then it could be the second half of a double click on Install.
+        time.sleep(0.8)
         pane.see(LOCAL_BUTTON).click()
         wait("it is gone", lambda: not (DATA / "translate-local/env").exists(), 12)
         has_label(t, LOCAL_BUTTON, "Install")

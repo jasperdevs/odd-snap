@@ -780,10 +780,11 @@ def _(t):
         ai(t, CLAUDE, one)
         open_page(t)
         rows_of_menu(t, card(t, "gone.png"))
-        # Its card goes with it, but a menu that is open stays.
-        Path(one.path).unlink()
         t.app.press("Open in", kind="menu item")
-        t.app.press("Claude", kind="menu item")
+        row = t.app.part("Claude", kind="menu item")
+        # Its card and the menu go soon after it, so this has to be fast.
+        Path(one.path).unlink()
+        row.click()
         wait("it says so", lambda: any("no longer on disk" in body for _, body in t.app.messages()), 10)
         time.sleep(3)
         same("pages", [one for one in world.asked if not one.path.endswith("releases.win-x64.json")], [])
