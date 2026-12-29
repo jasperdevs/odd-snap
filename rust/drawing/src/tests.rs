@@ -588,6 +588,20 @@ fn what_is_partly_blacked_out_does_not_come_back() {
     }
 }
 
+#[test]
+fn a_highlight_does_not_color_the_black_that_was_put_on_it() {
+    let white = Image { pixels: vec![0xFFFF_FFFF; 200 * 150], width: 200, height: 150 };
+    let mut on = Drawings::new(Arc::new(white), 1);
+    on.add(Kind::Highlight { rect: Rect::new(20, 20, 100, 60), color: YELLOW });
+    on.add(Kind::Blackout(Rect::new(60, 10, 40, 90)));
+    let whole = Rect::new(0, 0, 200, 150);
+    let expected = on.rendered(whole, &view(), &mut Boxes).unwrap();
+    let document = on.document_of(whole, &view(), &mut Boxes).unwrap();
+    let again = Drawings::open(&document, None, 1, &view(), &mut Boxes).rendered(whole, &view(), &mut Boxes).unwrap();
+    assert_eq!(again.pixels[40 * 200 + 80], 0xFF00_0000);
+    assert!(again.pixels.iter().zip(&expected.pixels).all(|(a, b)| a.to_le_bytes().iter().zip(b.to_le_bytes()).all(|(a, b)| a.abs_diff(b) < 4)));
+}
+
 // Only what changed is drawn again
 
 struct Edits {

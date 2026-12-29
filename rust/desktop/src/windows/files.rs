@@ -130,7 +130,7 @@ pub fn recycle(path: &Path) -> std::io::Result<bool> {
     if !has_recycle_bin(path) {
         return Ok(false);
     }
-    let result = to_the_bin(path, FOF_NOERRORUI);
+    let result = to_the_bin(path, FOF_NOCONFIRMATION | FOF_NOERRORUI);
     // Windows can say that it worked after someone said no to deleting it for good.
     if result != 0 || path.exists() {
         return Err(std::io::Error::other(format!("Windows did not move it to the recycle bin (error 0x{result:X})")));
@@ -147,14 +147,16 @@ fn to_the_bin(path: &Path, more: u32) -> i32 {
         SHFileOperationW(&mut SHFILEOPSTRUCTW {
             wFunc: FO_DELETE,
             pFrom: from.as_ptr(),
-            fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_WANTNUKEWARNING | more) as u16,
+            fFlags: (FOF_ALLOWUNDO | FOF_SILENT | FOF_WANTNUKEWARNING | more) as u16,
             ..std::mem::zeroed()
         })
     }
 }
 
 pub fn delete_asked(path: &Path) -> Result<bool, i32> {
-    how_it_went(to_the_bin(path, 0), path.exists())
+    // Windows does not warn about a file on another computer. There it has to ask as it does for every file.
+    let more = if has_recycle_bin(path) { FOF_NOCONFIRMATION } else { 0 };
+    how_it_went(to_the_bin(path, more), path.exists())
 }
 
 /// Windows can report success after a no, so the file itself is what counts.

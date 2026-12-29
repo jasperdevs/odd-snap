@@ -210,6 +210,7 @@ pub fn open(start: Start) -> Result<()> {
         window.place();
     }
     leave_out(handle);
+    crate::appear::once_drawn(handle);
     // SAFETY: the window is open.
     unsafe {
         ShowWindow(handle, SW_SHOWNORMAL);

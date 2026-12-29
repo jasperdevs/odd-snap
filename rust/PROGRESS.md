@@ -151,6 +151,10 @@ ahead like in 0.11.4. Opened and closed 16 times, what stays stops growing at ab
 - Needs the user: signing, releases, winget and Store.
 
 ## Found in the C# app, not fixed there
+- Windows draws a yellow border around the monitor during a recording, although OddSnap asks for none: a program has to ask for access to that first.
+- "Delete" in the recording editor deletes for good without a question when the file is on another computer.
+- A highlight that is partly blacked out colors the black when the drawings are opened again.
+- A GIF is lost when the disk gets full in its first seconds.
 - A click on OddSnap while it is still starting is lost when that takes longer than 0.8 seconds. In Rust the second start waits.
 - A pasted picture or text that is only partly blacked out is whole again when the file is opened later. In Rust the hidden
   part is gone for good.

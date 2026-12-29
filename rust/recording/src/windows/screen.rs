@@ -9,12 +9,12 @@ use oddsnap_core::geometry::Rect;
 use oddsnap_core::image::Image;
 use oddsnap_core::light::Mapper;
 use std::rc::Rc;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{mpsc, Arc, Condvar, Mutex, Once};
 use std::time::{Duration, Instant};
 use windows::core::{factory, IInspectable, Interface, HSTRING};
 use windows::Foundation::Metadata::ApiInformation;
 use windows::Foundation::TypedEventHandler;
-use windows::Graphics::Capture::{Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession};
+use windows::Graphics::Capture::{Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureAccess, GraphicsCaptureAccessKind, GraphicsCaptureItem, GraphicsCaptureSession};
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Win32::Foundation::{HMODULE, HWND};
@@ -612,6 +612,20 @@ impl Service {
         Self::has("IsBorderRequired")
     }
 
+    /// Windows only leaves it out for a program that asked for that before. It does not ask the person.
+    fn ask_for_no_border() {
+        static ASKED: Once = Once::new();
+        ASKED.call_once(|| {
+            let (tell, answer) = mpsc::channel();
+            // Elsewhere, so that a Windows that never answers holds nothing up.
+            std::thread::spawn(move || {
+                let answer = GraphicsCaptureAccess::RequestAccessAsync(GraphicsCaptureAccessKind::Borderless).and_then(|asked| asked.join());
+                let _ = tell.send(answer.is_ok());
+            });
+            let _ = answer.recv_timeout(Duration::from_secs(2));
+        });
+    }
+
     fn new(device: &ID3D11Device, of: Of, hdr: bool) -> Result<Self> {
         // SAFETY: plain calls with objects that are alive.
         let (device, item) = unsafe {
@@ -639,6 +653,7 @@ impl Service {
             service.session.SetIsCursorCaptureEnabled(false)?;
         }
         if Self::can_hide_border() {
+            Self::ask_for_no_border();
             // If this is not allowed, Windows marks the monitor while it is being read.
             let _ = service.session.SetIsBorderRequired(false);
         }

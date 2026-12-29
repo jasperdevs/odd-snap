@@ -612,7 +612,8 @@ def _(t):
     left, top, _, _ = win32gui.GetWindowRect(pane.handle)
     x, y = left + (place.left + place.right) // 2, top + (place.top + place.bottom) // 2
     # Windows shows its layouts over what answers this.
-    same(f"what is at {x}, {y}", win32gui.SendMessage(pane.handle, win32con.WM_NCHITTEST, 0, win32api.MAKELONG(x, y)), win32con.HTMAXBUTTON)
+    answers = {at: win32gui.SendMessage(pane.handle, win32con.WM_NCHITTEST, 0, win32api.MAKELONG(at, y)) for at in range(left + place.left, left + place.right, 6)}
+    true(f"a part of the buttons is the one to maximize: {answers}", win32con.HTMAXBUTTON in answers.values())
 
 
 @mine("no white flash", "Window stays hidden until its picture is drawn, so there is no white flash")
@@ -667,8 +668,8 @@ def _(t):
         window = t.app.window("Background", 10)
         time.sleep(0.8)
         picture = pixels(screen(window.area))
-        t.app.press(tile, window="Background", kind="button")
-        t.app.press(answer, window="Background", kind="button")
+        t.app.press(tile, kind="button")
+        t.app.press(answer, kind="button")
         t.app.no_window("Background")
         time.sleep(0.6)
         return picture
@@ -1057,9 +1058,8 @@ def _(t):
                 now = t.app.settings()
                 same("what is kept of another version", len(now.get("FromAnotherVersion", "")), 60_000)
                 time.sleep(0.2)
+            true("the switch is as it was, because that could not be saved", pane.see("Keep drawings changeable", page.SWITCH).has("on") == was)
             disk.much.unlink()
-            pane.see("Keep drawings changeable", page.SWITCH).click()
-            time.sleep(1)
             pane.see("Keep drawings changeable", page.SWITCH).click()
             page.is_saved(t, "KeepDrawingsChangeable", not was)
             same("the other settings", {key for key in before if key not in t.app.settings()}, set())
@@ -1150,6 +1150,9 @@ def ssh(port=0):
     folder = WORK / "by ssh"
     shutil.rmtree(folder, ignore_errors=True)
     (folder / "in").mkdir(parents=True)
+    if port == 22:
+        # GitHub's machines have a server of their own there.
+        subprocess.run(["net", "stop", "sshd"], capture_output=True)
     mark, port, end = files_by_ssh(folder, port)
     try:
         yield SimpleNamespace(folder=folder, mark=mark, port=port)

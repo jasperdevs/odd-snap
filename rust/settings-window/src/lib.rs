@@ -10,6 +10,7 @@
 //! Every loop that reads messages asks `takes` first, or Tab and shortcuts do nothing in the window.
 #![cfg(windows)]
 
+mod appear;
 #[allow(warnings, clippy::all)]
 mod bindings;
 mod cards;

@@ -125,3 +125,4 @@ Windows.Win32.UI.Shell.IFileOpenDialog
 !Windows.Foundation.Numerics
 Windows.UI.Color
 Windows.UI.Xaml.Media.SolidColorBrush
+Windows.UI.Xaml.Media.CompositionTarget

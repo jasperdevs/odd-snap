@@ -1370,16 +1370,18 @@ fn left_of(paint: &mut Paint, canvas: &Canvas, drawing: &Arc<Drawing>, black: &[
     if black.iter().any(|area| holds(*area, bounds)) {
         return None;
     }
+    // A magnifier shows what is on the canvas, so it does not get sharper.
+    let scale = if matches!(drawing.kind, Kind::Magnifier { .. }) { 1.0 } else { scale };
     let whole = Rect::new(0, 0, canvas.picture.width, canvas.picture.height);
-    let area = paint.paint_bounds_in(drawing, whole).intersect(whole);
+    // The real picture can be a part of a pixel wider than this.
+    let edge = whole.grow(i32::from(scale != 1.0));
+    let area = paint.paint_bounds_in(drawing, whole).intersect(edge);
     // These change what is below them, and that is black then.
-    let only_changes = matches!(drawing.kind, Kind::Blur(_) | Kind::Highlight { .. } | Kind::Spotlight(_));
+    let only_changes = matches!(drawing.kind, Kind::Blur(_) | Kind::Spotlight(_));
     if only_changes || !black.iter().any(|black| meets(*black, area)) {
         return Some(drawing.clone());
     }
 
-    // A magnifier shows what is on the canvas, so it does not get sharper.
-    let scale = if matches!(drawing.kind, Kind::Magnifier { .. }) { 1.0 } else { scale };
     let on = |at: i32| (at as f32 * scale).round_ties_even() as i32;
     let place = Rect::edges(on(area.x), on(area.y), on(area.right()), on(area.bottom()));
     let mut image = Image { pixels: vec![0; place.w as usize * place.h as usize], width: place.w, height: place.h };

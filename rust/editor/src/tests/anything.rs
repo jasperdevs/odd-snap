@@ -125,6 +125,10 @@ impl Person {
         if list.iter().position(|drawing| matches!(drawing.kind, Kind::Blur(_))).is_some_and(|i| list[i..].iter().any(black)) {
             return;
         }
+        // Where highlights of one color lie on each other they do not get darker, but a picture of one does.
+        if list.iter().filter(|drawing| matches!(drawing.kind, Kind::Highlight { .. })).count() > 1 && list.iter().any(black) {
+            return;
+        }
         let far = |a: u32, b: u32| a.to_le_bytes().iter().zip(b.to_le_bytes()).map(|(a, b)| a.abs_diff(b)).max().unwrap_or(0);
         let (mut off, mut most) = (Rect::EMPTY, 0);
         for (i, (a, b)) in found.pixels.iter().zip(&picture.pixels).enumerate().filter(|(_, (a, b))| far(**a, **b) > 3) {

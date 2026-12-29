@@ -293,9 +293,10 @@ impl Shared {
     }
 }
 
+/// Written twice in a second, so that what is there can be used when the disk gets full.
 fn keep_arguments(size: Size, fps: i32, path: &Path) -> Args {
     Args::new(&format!(
-        "-y -f rawvideo -pix_fmt bgra -s {}x{} -framerate {fps} -i pipe:0 -c:v libx264rgb -preset ultrafast -qp 0 -pix_fmt bgr24",
+        "-y -f rawvideo -pix_fmt bgra -s {}x{} -framerate {fps} -i pipe:0 -c:v libx264rgb -preset ultrafast -qp 0 -pix_fmt bgr24 -cluster_time_limit 500 -flush_packets 1",
         size.w, size.h
     ))
     .one(path)

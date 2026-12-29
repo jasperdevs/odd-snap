@@ -90,6 +90,7 @@ pub(super) fn send(app: &App, path: PathBuf) {
         return;
     }
     app.sounds.play(Heard::UploadStart);
+    begins(app, &path);
     let (uploader, stop, log) = (app.uploads.uploader.clone(), app.stop.clone(), app.log.clone());
     in_background(news, move || {
         let sent = upload(&uploader, &log, &path, to, &settings, &stop);
@@ -117,6 +118,7 @@ pub(super) fn open_in(app: &App, path: PathBuf, shown: Option<Handle>, site: AiC
     if site == AiChat::GoogleLens {
         let settings = settings(&app.values.borrow());
         let (uploader, stop) = (app.uploads.uploader.clone(), app.stop.clone());
+        begins(app, &path);
         let longest = if shown.is_some() { LONGEST_LENS_OF_PREVIEW } else { LONGEST_LENS };
         return in_background(news, move || {
             // The user waits for the page.
@@ -163,7 +165,7 @@ pub(super) fn send_again(app: &App, entry: &Arc<Entry>) {
     if let Some(why) = to.setup_error(&settings, &updates::translator(&app.settings.borrow().language)) {
         return past::tell_upload(app, entry, Upload::NotReady { provider: to.name(), why: &why });
     }
-    app.uploads.running.borrow_mut().insert(path_key(&entry.path));
+    begins(app, &path);
     past::tell_upload(app, entry, Upload::Started);
     past::changed();
     let (uploader, stop, log, entry) = (app.uploads.uploader.clone(), app.stop.clone(), app.log.clone(), Box::new(Entry::clone(entry)));
@@ -173,7 +175,6 @@ pub(super) fn send_again(app: &App, entry: &Arc<Entry>) {
     });
 }
 
-/// Sends a tiny picture, or opens the site. `is_ai`: the button for "AI Redirect".
 /// The settings closed.
 pub(super) fn stop_test(app: &App) {
     if let Some(stop) = app.uploads.test_stop.take() {
@@ -181,6 +182,7 @@ pub(super) fn stop_test(app: &App) {
     }
 }
 
+/// Sends a tiny picture, or opens the site. `is_ai`: the button for "AI Redirect".
 pub(super) fn test(app: &App, is_ai: bool) {
     if app.uploads.test.get() {
         return;
@@ -257,7 +259,21 @@ pub(super) fn open_site(app: &App, address: &str) -> bool {
     is_open
 }
 
+/// Until its news come.
+fn begins(app: &App, path: &Path) {
+    app.uploads.running.borrow_mut().insert(path_key(&path.to_string_lossy()));
+}
+
 fn news(app: &Rc<App>, news: News) {
+    let over = match &news {
+        News::Sent(path, ..) | News::Lens(path, _) => Some(path_key(&path.to_string_lossy())),
+        News::Again(entry, ..) => Some(path_key(&entry.path)),
+        News::Opened(..) => None,
+    };
+    if let Some(over) = over {
+        app.uploads.running.borrow_mut().remove(&over);
+        idle::wait();
+    }
     match news {
         News::Sent(path, to, sent) if sent.success => {
             app.sounds.play(Heard::UploadDone);
@@ -288,8 +304,6 @@ fn news(app: &Rc<App>, news: News) {
             tell_error(app, title, format!("{}\n{}: {why}\n{advice}", saved_to(app, &path), to.name()), &path);
         }
         News::Again(entry, to, sent) => {
-            app.uploads.running.borrow_mut().remove(&path_key(&entry.path));
-            idle::wait();
             let provider = if sent.provider_name.trim().is_empty() { to.name() } else { sent.provider_name.as_str() };
             if sent.success {
                 app.sounds.play(Heard::UploadDone);

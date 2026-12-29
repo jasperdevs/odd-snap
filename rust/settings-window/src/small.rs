@@ -149,6 +149,7 @@ pub fn open(start: Small) -> Result<()> {
         window.is_new.set(!quiet);
         Ok(())
     })?;
+    crate::appear::once_drawn(handle);
     // SAFETY: the window is open.
     unsafe {
         ShowWindow(handle, if quiet { SW_SHOWNOACTIVATE } else { SW_SHOWNORMAL });
