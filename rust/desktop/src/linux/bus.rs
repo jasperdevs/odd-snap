@@ -54,13 +54,6 @@ pub fn wait_for_user<T: Send + 'static>(most: Duration, work: impl FnOnce() -> O
         return done;
     }
     let found = std::cell::RefCell::new(None);
-    super::events::wait_for(most, &|| {
-        match answer.try_recv() {
-            Ok(done) => found.replace(Some(done)),
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => found.replace(Some(None)),
-            Err(std::sync::mpsc::TryRecvError::Empty) => None,
-        };
-        found.borrow().is_some()
-    });
+    super::events::wait_for(most, &|| crate::plain::is_answered(&answer, &mut found.borrow_mut()));
     found.into_inner()?
 }

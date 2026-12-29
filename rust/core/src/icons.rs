@@ -42,6 +42,10 @@ impl IconCache {
     }
 }
 
+/// The arrows of a menu row that opens more, for `render`.
+pub const TO_RIGHT: &str = "F1M8 5.3 8.7 4.6 14.1 10 8.7 15.4 8 14.7 12.7 10Z";
+pub const TO_LEFT: &str = "F1M12 5.3 11.3 4.6 5.9 10 11.3 15.4 12 14.7 7.3 10Z";
+
 pub fn render(path: &str, size: usize) -> Vec<u8> {
     render_on(path, GRID, size)
 }

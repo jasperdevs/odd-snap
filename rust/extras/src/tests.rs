@@ -105,10 +105,10 @@ fn ffmpeg_is_installed_with_its_progress() {
     wait_for("a look", || set.extras.has_ffmpeg() == Some(false));
     assert_eq!(set.row("ffmpeg-install", "install-ffmpeg"), (None, 0, true));
     set.extras.act("install-ffmpeg");
+    // The second half of a double-click. Later it would cancel.
+    set.extras.act("install-ffmpeg");
     set.extras.install_ffmpeg();
     set.wait_for_row("ffmpeg-install", "install-ffmpeg", ("Downloading... 50%", 1, true));
-    // The second half of a double-click.
-    set.extras.act("install-ffmpeg");
     go_on.send(()).unwrap();
     wait_for("FFmpeg", || set.extras.has_ffmpeg() == Some(true));
     let expected = [message("Installing FFmpeg", "This can take a minute. You can keep working."), message("FFmpeg is ready", "You can record MP4, WebM and MKV now.")];

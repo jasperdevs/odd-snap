@@ -9,6 +9,7 @@ desktop.py names                    everything that can be read on the screen
 desktop.py answer <seconds>         shares the first monitor whenever the desktop asks
 """
 import os
+import subprocess
 import sys
 import time
 
@@ -145,7 +146,11 @@ def answer(seconds):
                     states = one.get_state_set()
                     is_chosen = any(states.contains(state) for state in (Atspi.StateType.CHECKED, Atspi.StateType.PRESSED, Atspi.StateType.SELECTED))
                     if not is_chosen and one.get_action_iface() and one.get_n_actions():
-                        one.do_action(0)
+                        if KDE:
+                            # Its window only believes a real click, and does not say where it is. It is in the middle.
+                            subprocess.run(["xdotool", "mousemove", "622", "332", "sleep", "0.3", "click", "1"])
+                        else:
+                            one.do_action(0)
                         print(f"chose {name} ({role})")
                         break
         time.sleep(1)

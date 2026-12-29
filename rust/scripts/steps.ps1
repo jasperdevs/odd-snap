@@ -206,8 +206,10 @@ foreach ($version in 'old', 'new') {
             Click-At 900 500 -Right
             Save-Look '13-editor-menu'
             Press 0x1B
-            Press 0x1B
-            Save-Look '14-editor-question'
+            # Alt+F4 asks what to do with the drawing.
+            Press 0x12, 0x73
+            Save-Look '14-editor-question' 1.5
+            Write-Parts '14-editor-question'
             $discard = Find-Part 'Discard', "Don't save"
             if ($discard) { Click-At @discard }
         }

@@ -129,6 +129,7 @@ cat "$pictures/output.txt"
 echo "The portal said:"; grep -A45 'member=Response' "$pictures/portal.txt" | tail -120
 for kind in png mp4; do find "$HOME" "$data" -name "*.$kind" -newer "$XDG_DATA_HOME/applications/com.jasperdevs.oddsnap.desktop" -size +0 2> /dev/null | grep -v "/work/" | grep . || { echo "FAIL no $kind was saved"; failed=1; }; done
 kill $app 2> /dev/null
+[ "$desktop" = gnome ] && gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval 'Main.overview.hide()' > /dev/null
 sleep 1
 timeout 250 "$here/desktop.py" answer 240 > "$pictures/answers.txt" 2>&1 &
 "$here/within.sh" 230 cargo run --locked -p oddsnap-desktop --example system_check -- "$pictures/system" || failed=1

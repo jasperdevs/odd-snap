@@ -65,7 +65,12 @@ fn request<'a>(bus: &Connection, mut options: Options<'a>, act: impl FnOnce(&Opt
     // Before asking, because the answer can be there right away.
     let mut answers = MessageIterator::for_match_rule(rule, bus, None).ok()?;
     act(&options).inspect_err(|error| super::log("portal", error)).ok()?;
-    let (code, results): (u32, Results) = answers.next()?.ok()?.body().deserialize().ok()?;
+    let Some(answer) = answers.next() else {
+        super::log("portal", "It never answered.");
+        return None;
+    };
+    let read = answer.and_then(|answer| answer.body().deserialize::<(u32, Results)>());
+    let (code, results) = read.inspect_err(|error| super::log("portal", error)).ok()?;
     if code != 0 {
         super::log("portal", if code == 1 { "The user said no." } else { "It did not work." });
     }
@@ -124,7 +129,10 @@ pub fn open_screencast(pointer: bool, permission: Option<String>) -> Option<(Scr
     const CAST: &str = "org.freedesktop.portal.ScreenCast";
     wait_for_user(MINUTE * 2, move || {
         let bus = bus::session()?;
-        let session = open_session(bus, CAST)?;
+        let Some(session) = open_session(bus, CAST) else {
+            super::log("portal", "It opened no session.");
+            return None;
+        };
         let share = || {
             let mut options = Options::from([("types", 1u32.into()), ("multiple", true.into()), ("cursor_mode", if pointer { 2u32 } else { 1 }.into()), ("persist_mode", 2u32.into())]);
             if let Some(permission) = &permission {

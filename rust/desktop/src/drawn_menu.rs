@@ -4,7 +4,7 @@
 use crate::menu::{Corner, Entry, Row};
 use oddsnap_core::canvas::{round_corners, Canvas};
 use oddsnap_core::geometry::{Point, Rect};
-use oddsnap_core::icons::{render, IconCache};
+use oddsnap_core::icons::{render, IconCache, TO_LEFT, TO_RIGHT};
 use oddsnap_core::look::{Look, CONTROL_RADIUS, SURFACE_RADIUS};
 use oddsnap_core::text::{Fonts, Style};
 
@@ -13,9 +13,6 @@ const ROW: i32 = 32;
 const LINE: i32 = 9;
 const PADDING: i32 = 4;
 const ICON: i32 = 16;
-/// The arrows of a row that opens more, on a field of 20 by 20 as the icons.
-const TO_RIGHT: &str = "F1M8 5.3 8.7 4.6 14.1 10 8.7 15.4 8 14.7 12.7 10Z";
-const TO_LEFT: &str = "F1M12 5.3 11.3 4.6 5.9 10 11.3 15.4 12 14.7 7.3 10Z";
 /// So far the pointer may shake before letting go of the button that opened the menu chooses something.
 const SHAKING: i32 = 4;
 
