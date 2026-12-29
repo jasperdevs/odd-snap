@@ -143,6 +143,19 @@ def begin(t, *shots, texts=(), colors=(), codes=(), before=None, search=None, mo
     t.log_start, t.began = 0, time.time()
 
 
+def icon_is_out(program):
+    promote_icon()
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\NotifyIconSettings") as icons:
+        for n in range(winreg.QueryInfoKey(icons)[0]):
+            try:
+                with winreg.OpenKey(icons, winreg.EnumKey(icons, n)) as icon:
+                    if winreg.QueryValueEx(icon, "ExecutablePath")[0].lower() == str(program).lower():
+                        return winreg.QueryValueEx(icon, "IsPromoted")[0] == 1
+            except OSError:
+                pass
+    return False
+
+
 @contextmanager
 def installed(t, errors=False):
     """An installed copy takes the place of the usual one. Only that one takes over what older versions left: a portable
@@ -163,6 +176,10 @@ def installed(t, errors=False):
     t.app = copy
     use(USUAL_DATA, USUAL_HISTORY)
     try:
+        # Windows keeps the icon of a new program behind the arrow, and takes note of another wish when it comes again.
+        copy.start(own.wanted)
+        wait("Windows knows the icon", lambda: icon_is_out(copy.program), 15)
+        copy.stop()
         yield
         bad = [line for line in copy.log().splitlines() if "unexpected:" in line or "[ERROR]" in line and not errors]
         same("what went wrong in its log", bad, [])
@@ -208,7 +225,8 @@ def open_page(t, tab=None, size=(1300, 940)):
     if tab:
         choose(t, "History category", tab)
     time.sleep(0.4)
-    return window
+    # Where it is now, not where it opened.
+    return t.app.window(SETTINGS)
 
 
 def choose(t, box, item):
@@ -848,7 +866,8 @@ def _(t):
     now = datetime.datetime.now()
     since_midnight = (now - now.replace(hour=0, minute=0, second=0)).total_seconds()
     begin(t, shot("a.png", 2), shot("b.png", 5.5 * 60), shot("c.png", 3.5 * 3600), shot("yesterday.png", yesterday), shot("third.png", third), shot("old.png", old))
-    open_page(t)
+    # As high as it can be, so that the last day is in view too.
+    open_page(t, size=(1300, 990))
     says(t, f"6 captures \u00b7 {6 * len(png()) / 1024:.1f} KB")
     parts = [part for part in t.app.parts(SETTINGS) if part.is_shown]
     date = lambda day: f"{day:%B} {day.day}, {day.year}"
@@ -1192,7 +1211,7 @@ def _(t):
     true("the ... is at the right side", dots.right > one.right - 48)
     dots.click()
     wait("its menu", lambda: t.app.find("Delete", kind="menu item"))
-    same("the same with the ...", [part.name for part in t.app.parts() if part.kind == "menu item"], picture)
+    same("the same with the ...", [part.name for part in t.app.parts() if part.kind == "menu item" and part.name != "System"], picture)
     keys("esc")
     moving = ["Upload now", "Edit", "Make smaller", "Open in default app", "Show in folder", "Delete"]
     choose(t, "History category", VIDEOS)
@@ -1226,6 +1245,22 @@ def _(t):
     wait("the file of the video", lambda: [one.lower() for one in copied_files()] == [video.path.lower()])
 
 
+def question_which_app(t):
+    """The parts of the window in which Windows asks for a program. It is in front, or in the middle of the screen."""
+    w, h = monitor()
+    for handle in {front(), win32gui.GetAncestor(win32gui.WindowFromPoint((w // 2, h // 2)), win32con.GA_ROOT)}:
+        process = win32process.GetWindowThreadProcessId(handle)[1] if handle else 0
+        if process in (0, os.getpid(), t.app.process.pid):
+            continue
+        try:
+            parts = driver.App.parts(SimpleNamespace(names=t.app.names, process=SimpleNamespace(pid=process)))
+        except subprocess.TimeoutExpired:
+            continue
+        if {"Just once", "Always"} <= {part.name for part in parts}:
+            return parts
+    return None
+
+
 @check("pin, make smaller, show in folder and the default app", "Menu: Pin on top, for screenshots", "Menu: Make smaller, for screenshots, videos and GIFs", "Menu: Open in default app", "Menu: Show in folder",
        settings={"AutoIndexImages": False})
 def _(t):
@@ -1254,7 +1289,15 @@ def _(t):
     user32.SetForegroundWindow(t.app.window(SETTINGS).handle)
     choose(t, "History category", VIDEOS)
     do(t, card(t, "a video.mkv", "video"), "Open in default app")
-    wait("the other program got the file", lambda: opened.exists() and opened.read_text(encoding="utf-8").lower() == video.path.lower(), 15)
+    got = lambda: opened.exists() and opened.read_text(encoding="utf-8").lower() == video.path.lower()
+    # Windows can ask first which program it is, because this one is new.
+    if wait("the other program got the file, or Windows asks", lambda: got() or question_which_app(t), 15) is not True:
+        time.sleep(0.5)
+        question = question_which_app(t)
+        next(part for part in question if part.is_shown and part.name.startswith("Python")).click()
+        time.sleep(0.4)
+        next(part for part in question if part.is_shown and part.name == "Just once").click()
+    wait("the other program got the file", got, 15)
 
 
 @check("only links to pages are opened", "Only http and https links are opened", settings={"AutoIndexImages": False}, errors=True)

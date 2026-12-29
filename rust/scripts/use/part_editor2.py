@@ -499,6 +499,8 @@ def _(t):
     # "For every screenshot" was on in that window and stayed on, so blue is for all of them now.
     automatic = lambda: (lambda now: (now["AddBackdrop"], now["Backdrop"]["Background"]))(t.app.settings())
     same("the automatic one", automatic(), (True, "blue"))
+    # The look is kept a moment after the picture is saved, and `ready` ends OddSnap at once.
+    same("the look that is kept", kept(e.file)["Look"]["Background"], "blue")
     # A picture with another look than the automatic one: there it is off, and the new look is only for this one.
     ready(t, look=LOOK)
     same("the automatic one is gray again", automatic(), (True, "gray"))

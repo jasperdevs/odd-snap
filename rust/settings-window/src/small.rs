@@ -22,7 +22,7 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::HiDpi::*;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetFocus, VK_ESCAPE, VK_RETURN, VK_SNAPSHOT, VK_TAB};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_ESCAPE, VK_RETURN, VK_SNAPSHOT, VK_TAB};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const TICK: usize = 1;
@@ -627,7 +627,9 @@ impl Window {
         match control {
             Shown::Button { .. } => self.press(root, id),
             Shown::Switch(_) => {
-                find::<ToggleSwitch>(root, id)?.Toggled(&crate::xaml::routed(move |sender| {
+                let switch = find::<ToggleSwitch>(root, id)?;
+                crate::xaml::count_every_click(&switch)?;
+                switch.Toggled(&crate::xaml::routed(move |sender| {
                     let on = sender.cast::<ToggleSwitch>()?.IsOn()?;
                     with(window, |window| {
                         if !matches!(window.shows(id), Some(Shown::Switch(was)) if was == on) {
@@ -912,9 +914,14 @@ pub fn try_view(view: &View) -> Result<usize> {
     Ok(found)
 }
 
-/// Moves the window where it is pressed, except on a control.
+/// Moves the window where it is pressed, except on a control. Not the way of Windows, as if the bar at the top was held:
+/// that waits for messages of the mouse, and XAML gets those of pointers.
 fn moves(on: &FrameworkElement, id: &'static str) -> Result<()> {
-    on.PointerPressed(&PointerEventHandler::new(move |_, pointer: Ref<PointerRoutedEventArgs>| {
+    thread_local! {
+        /// From the pointer to the corner of the window, while it is held.
+        static GRIP: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
+    }
+    on.PointerPressed(&PointerEventHandler::new(move |pressed, pointer: Ref<PointerRoutedEventArgs>| {
         let pointer = pointer.ok()?;
         let is_left = pointer.GetCurrentPoint(None::<&UIElement>)?.Properties()?.IsLeftButtonPressed()?;
         if !is_left || pointer.Handled()? {
@@ -922,13 +929,37 @@ fn moves(on: &FrameworkElement, id: &'static str) -> Result<()> {
         }
         pointer.SetHandled(true)?;
         reported(with(id, |window| {
-            // SAFETY: the window is open. Windows moves it as if the bar at the top was held.
+            let (mut at, mut area) = (POINT { x: 0, y: 0 }, RECT { left: 0, top: 0, right: 0, bottom: 0 });
+            // SAFETY: the window is open.
             unsafe {
-                ReleaseCapture();
-                PostMessageW(window.handle, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
+                GetCursorPos(&mut at);
+                GetWindowRect(window.handle, &mut area);
+            }
+            GRIP.set(Some((area.left - at.x, area.top - at.y)));
+            Ok(())
+        }));
+        pressed.ok()?.cast::<UIElement>()?.CapturePointer(&pointer.Pointer()?)?;
+        Ok(())
+    }))?;
+    on.PointerMoved(&PointerEventHandler::new(move |_, _| {
+        let Some((x, y)) = GRIP.get() else { return Ok(()) };
+        reported(with(id, |window| {
+            let mut at = POINT { x: 0, y: 0 };
+            // SAFETY: the window is open.
+            unsafe {
+                GetCursorPos(&mut at);
+                SetWindowPos(window.handle, null_mut(), at.x + x, at.y + y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             }
             Ok(())
         }));
+        Ok(())
+    }))?;
+    on.PointerReleased(&PointerEventHandler::new(move |released, _| {
+        GRIP.set(None);
+        released.ok()?.cast::<UIElement>()?.ReleasePointerCaptures()
+    }))?;
+    on.PointerCaptureLost(&PointerEventHandler::new(move |_, _| {
+        GRIP.set(None);
         Ok(())
     }))?;
     Ok(())

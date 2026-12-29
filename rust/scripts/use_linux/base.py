@@ -49,6 +49,8 @@ OPENED = WORK / "opened.txt"
 SETTINGS, EDITOR, RECENT = "OddSnap Settings", "Edit picture", "Recent captures"
 W, H = 1920, 1080
 FREE = (300, 300, 620, 480)
+# What the desktop says its color is.
+ACCENT = (51, 102, 230)
 # What every check starts with, unless it asks for something else.
 USUAL = {
     "HasCompletedSetup": True, "MuteSounds": True, "WriteDiagnosticLogs": True, "InterfaceLanguage": "en", "ShowNewsAfterUpdate": False,
@@ -564,11 +566,23 @@ def resize(handle, left, top, w, h):
 
 # The page behind
 
+# With this a window of `page.py` belongs to the window manager, still without a title bar. One that does not is above the
+# capture screen for good and takes its clicks, and OddSnap does not find it as a window, as the C# app does not either.
+MANAGED = """import runpy, sys, tkinter
+def managed(window, _):
+    window.attributes("-type", "splash")
+    window.attributes("-topmost", True)
+tkinter.Tk.overrideredirect = managed
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")"""
+
+
 class Page:
     def __init__(self, kind, *more):
         WORK.mkdir(exist_ok=True)
         self.log = WORK / f"{kind}-{time.time_ns()}.jsonl"
-        self.process = subprocess.Popen([sys.executable, str(HERE / "page.py"), kind, str(self.log), *map(str, more)])
+        how = ["-c", MANAGED] if "managed" in more else []
+        self.process = subprocess.Popen([sys.executable, *how, str(HERE / "page.py"), kind, str(self.log), *map(str, more)])
         self.title = {"pattern": "Page", "long": "Long page", "notes": "Notes"}.get(kind) or str(more[0])
         wait(f"the {kind} page", lambda: any(event["what"] == "ready" for event in self.heard()), 30)
         time.sleep(0.4)
@@ -899,8 +913,12 @@ class App:
         with open(self.output, "ab") as output:
             self.process = subprocess.Popen([self.program, *arguments], env=self.environment() | more, stdout=output, stderr=output, cwd=WORK)
         try:
-            wait("the icon in the panel", lambda: not self.is_running() or self.tray_item(), 25)
+            began = time.time()
+            wait("the icon in the panel", lambda: not self.is_running() or self.tray_item() or time.time() - began > 4 and self.setup(), 25)
         except Fail as why:
+            # The setup comes before the icon, as in the C# app: with settings that say nothing it is a new account.
+            if self.setup():
+                return time.sleep(0.5)
             # Where it hangs.
             subprocess.run(["sudo", "gdb", "-p", str(self.process.pid), "-batch", "-ex", "thread apply all bt 40"], timeout=120)
             raise Fail(f"{why}; process {self.process.pid}, icons {self.desktop.items}, asked for {self.desktop.told}\n{self.log()[-3000:]}\n{self.output.read_text(errors='replace')[-2000:]}") from None
@@ -945,8 +963,17 @@ class App:
         time.sleep(0.3)
         return started
 
+    def setup(self):
+        """The window of the first start, once its buttons can be read."""
+        try:
+            return next((window for window in self.windows("OddSnap") if window.kind == "managed"), None) if self.find("Next", "Skip setup") else None
+        except GLib.Error:
+            return None
+
     def answers(self):
-        """Its main thread does something: it fills the menu."""
+        """Its main thread does something: it fills the menu. There is none during the setup."""
+        if not self.tray_item():
+            return bool(self.setup())
         try:
             self.about_menu("AboutToShow", GLib.Variant("(i)", (0,)))
             return bool(self.about_menu("GetLayout", GLib.Variant("(iias)", (0, -1, [])))[1][2])
@@ -1034,15 +1061,46 @@ class App:
         hits = [part for part in self.parts(window) if part.name in names and (kind in (None, part.kind) or part.kind in ALSO.get(kind, ())) and part.is_shown]
         return next((part for part in hits if part.kind != "label"), hits[0] if hits else None)
 
+    def area_bar(self):
+        """The bar beside an area that is changed before the capture. It is drawn into the capture screen, so it is found by
+        its blue button, which the page has nowhere. Gives its window, itself, that button and the place of the X."""
+        large = self.overlay()
+        button = box_of(screen(), ACCENT, 12) if large else None
+        # What is chosen on the other bars is as blue, but not as wide. Two at once are neither.
+        if button is None or not 28 <= button[3] - button[1] <= 34 or not 60 <= button[2] - button[0] <= 300:
+            return None
+        left, top, right, bottom = button
+        return large, (left - 110, top - 4, right + 40, bottom + 4), button, (right + 6, top + 2, right + 34, bottom - 2)
+
     def find_drawn(self, *names, window=None):
         """A button or a word in the small windows that OddSnap draws."""
+        beside = self.area_bar() if window in (None, "OddSnap") else None
+        if beside:
+            large, whole, button, cancel = beside
+            said = words(whole)
+            if "Cancel" in names:
+                return drawn(cancel, large)
+            return next((drawn(button, large) for name in names if find_words(name, said)), None)
         for one in reversed(self.windows()):
             # GTK has its own way, and reading a whole window of the editor would take too long.
             if window not in (None, one.title) or one.title in (SETTINGS, EDITOR) or one.inner != (0, 0) or one.size[0] * one.size[1] > 700_000:
                 continue
+            # The dark panes around a recording. Reading them takes longer than a countdown.
+            if one.title == "OddSnap" and one.kind == "free" and one.size[0] >= 1000:
+                continue
+            for name in names:
+                # A question has the word of its red button in the title too, and white on red is not always read.
+                if one.kind == "managed" and bare(one.title).startswith(bare(name)) and one.title.endswith("?"):
+                    left, top, right, bottom = one.area[2] - 120, one.area[3] - 52, one.area[2] - 24, one.area[3] - 20
+                    if is_near(color_at(left + 8, top + 8), (196, 43, 28), 24):
+                        return drawn((left, top, right, bottom), one)
             said = self.said(one)
             # The bar of a countdown is as high, and has words on it.
-            if one.title == "OddSnap" and one.kind == "free" and one.size[1] == 40 and not find_words("Cancel", said):
+            if one.title == "OddSnap" and one.kind == "free" and one.size[1] == 40 and find_words("Start now", said):
+                # Here Cancel can be only an X.
+                if "Cancel" in names:
+                    return drawn((one.area[2] - 34, one.area[1] + 6, one.area[2] - 6, one.area[3] - 6), one)
+            elif one.title == "OddSnap" and one.kind == "free" and one.size[1] == 40 and not find_words("Cancel", said):
                 # The bar of a recording has only pictures. Its dot is red, but not while it is paused.
                 red = pixels(screen(one.area))
                 is_paused = not ((red[..., 0] > 200) & (red[..., 1] < 90) & (red[..., 2] < 90)).any()
@@ -1089,6 +1147,10 @@ class App:
     def says(self, text, window=None, seconds=8.0):
         """The window that has these words, and where they are."""
         def look():
+            beside = self.area_bar() if window in (None, "OddSnap") else None
+            if beside:
+                place = find_words(text, words(beside[1]))
+                return (Window(**vars(beside[0]) | {"area": beside[1]}), place) if place else None
             for one in reversed(self.windows()):
                 if window in (None, one.title) and one.size[0] < W:
                     place = find_words(text, self.said(one))
@@ -1245,7 +1307,14 @@ class Tools(SimpleNamespace):
     def picture(self, ending="png", count=1, seconds=8.0):
         with Image.open(self.file(ending, count, seconds)) as picture:
             picture.load()
-            return picture
+            # Older versions of PIL can't end `with` twice for the same one.
+            found = picture.copy()
+            found.format = picture.format
+            return found
+
+    def snap(self, name):
+        """The screen as it is now, beside the pictures of the checks."""
+        screen().save(self.out / f"{name}-{time.time_ns() // 10**9}.jpg", quality=80)
 
     def new_log(self):
         return self.app.log()[self.log_start:]
@@ -1271,13 +1340,38 @@ def file_dialog(t, seconds=10):
 def answer_file(t, name, dialog=None):
     """Types a path or a name and says yes."""
     dialog = dialog or file_dialog(t)
-    write(str(name))
-    time.sleep(0.4)
+
+    def field():
+        return next((part for part in t.app.parts(dialog.title) if part.kind in ALSO["edit"] and part.is_shown), None)
+
+    # To open a file there is no field at first. When it only comes with the first letter, others get lost.
+    if not field():
+        keys("ctrl+l")
+        try:
+            wait("the field for a name", field, 4)
+        except Fail:
+            print("      no field for a name can be read")
     for _ in range(3):
+        keys("ctrl+a", "delete")
+        write(str(name), 0.03)
+        time.sleep(0.4)
+        typed = field()
+        if typed is None or typed.text in (str(name), ""):
+            break
+        # GTK can have added the rest of another name, which is selected then.
+        keys("delete")
+        if field().text == str(name):
+            break
+    else:
+        raise Fail(f"the field for a name has {field().text!r}, not {str(name)!r}")
+    is_gone = lambda: dialog.handle not in [window.handle for window in t.app.windows()]
+    for _ in range(3):
+        # The first can be for the list of names below the field.
         keys("enter")
-        time.sleep(0.6)
-        if dialog.handle not in [window.handle for window in t.app.windows()]:
-            return
+        try:
+            return wait("the window to choose a file is gone", is_gone, 2)
+        except Fail:
+            pass
     raise Fail("the window to choose a file stays open")
 
 
@@ -1468,6 +1562,19 @@ def helpers():
         file.chmod(0o755)
 
 
+def free_keys():
+    """Openbox takes Print Screen for a program that is not here, and dragging with Alt to move a window. Desktops where
+    OddSnap can have them do not."""
+    text = Path("/etc/xdg/openbox/rc.xml").read_text(encoding="utf-8")
+    text = re.sub(r'<keybind key="(?:[A-Z]-)*Print">.*?</keybind>', "", text, flags=re.S)
+    text = re.sub(r'<mousebind button="A-(?:Left|Middle|Right)".*?</mousebind>', "", text, flags=re.S)
+    file = CONFIG / "openbox" / "rc.xml"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+    subprocess.run(["openbox", "--reconfigure"], check=True, timeout=20)
+    time.sleep(1)
+
+
 def run_all(program, out, only=None):
     out.mkdir(parents=True, exist_ok=True)
     lines = features()
@@ -1476,6 +1583,7 @@ def run_all(program, out, only=None):
     for folder in (HOME, WORK / "bin"):
         folder.mkdir(parents=True, exist_ok=True)
     helpers()
+    free_keys()
     same("the screen", (root().get_geometry().width, root().get_geometry().height), (W, H))
     desktop = Desktop()
     ask(desktop.bus, "org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", "Set", GLib.Variant("(ssv)", ("org.a11y.Status", "IsEnabled", GLib.Variant("b", True))), 20)
@@ -1487,7 +1595,7 @@ def run_all(program, out, only=None):
         if only and only.lower() not in one.name.lower():
             continue
         began, why = time.time(), None
-        tools = Tools(app=app, page=page, desktop=desktop, log_start=0, began=began)
+        tools = Tools(app=app, page=page, desktop=desktop, log_start=0, began=began, out=out)
         try:
             if one.fresh or one.settings != app.wanted or not app.is_running():
                 app.start(one.settings, is_new=one.fresh)

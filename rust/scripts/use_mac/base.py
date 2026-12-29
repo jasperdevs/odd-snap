@@ -423,7 +423,10 @@ def front():
     """The program that has the keyboard."""
     found = ask(AX.AXUIElementCreateSystemWide(), "AXFocusedApplication")
     if found is None:
-        return None
+        # Not every program tells who it is. The Dock always knows.
+        name = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True).stdout.strip()
+        told = subprocess.run(["lsappinfo", "info", "-only", "pid", name], capture_output=True, text=True).stdout if name else ""
+        return int(told.split("=")[1]) if "=" in told else None
     error, process = AX.AXUIElementGetPid(found, None)
     return None if error else process
 
@@ -553,7 +556,9 @@ class App:
         DATA.mkdir(parents=True, exist_ok=True)
         # Nothing stays of the check before this one.
         self.wanted = settings or {}
-        (DATA / "settings.json").write_text(json.dumps(USUAL | self.wanted), encoding="utf-8")
+        # None: as if it was never set.
+        wanted = {name: value for name, value in (USUAL | self.wanted).items() if value is not None}
+        (DATA / "settings.json").write_text(json.dumps(wanted), encoding="utf-8")
         self.launch()
 
     def launch(self, *arguments):

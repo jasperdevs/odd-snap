@@ -1,17 +1,19 @@
 //! The tools with their shortcuts, and where the buttons of a preview are.
 
 use crate::bindings::*;
-use crate::drag;
+use crate::drag::{self, corner};
+use crate::history::left_is_down;
 use crate::keys::{modifiers, ALT};
 use crate::page::{own_picture, quoted};
 use crate::window::{with, Window};
-use crate::xaml::{find, focus, load, on_click, reported, routed, show, to_middle};
+use crate::xaml::{count_every_click, find, focus, load, on_click, reported, routed, show, to_middle};
 use oddsnap_core::preview_buttons::{Button, Slot};
 use oddsnap_core::tools::icon_of;
 use oddsnap_languages::Texts;
 use oddsnap_pages::{words, List, ToolRow, BUTTONS, DRAG_HERE, DROP_HERE, SPOTS};
 use std::fmt::Write;
 use windows_core::{Interface, Ref, Result, HSTRING};
+use windows_numerics::Vector3;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_DOWN, VK_UP};
 
 /// The preview in the picture, in the same proportions as a real one.
@@ -120,7 +122,7 @@ fn preview(at: &dyn Fn(Slot) -> Option<Button>, picked: Option<Button>, texts: &
     let mut text = format!(
         "<Border HorizontalAlignment=\"Center\" CornerRadius=\"8\" Background=\"{{ThemeResource TagFill}}\" \
          BorderBrush=\"{{ThemeResource PaneStroke}}\" BorderThickness=\"1\"><Canvas x:Name=\"preview\" Width=\"{}\" Height=\"{}\" \
-         Background=\"Transparent\" AllowDrop=\"True\" FlowDirection=\"LeftToRight\">",
+         Background=\"Transparent\" FlowDirection=\"LeftToRight\">",
         PREVIEW.0, PREVIEW.1
     );
     for (n, (slot, place)) in SPOTS.iter().enumerate() {
@@ -132,7 +134,7 @@ fn preview(at: &dyn Fn(Slot) -> Option<Button>, picked: Option<Button>, texts: &
                 let edge = if picked == Some(button) { "Accent" } else { "CardStroke" };
                 write!(
                     text,
-                    "<Button x:Name=\"b{}\" {common} CanDrag=\"True\" Background=\"{{ThemeResource PaneFill}}\" \
+                    "<Button x:Name=\"b{}\" {common} Background=\"{{ThemeResource PaneFill}}\" \
                      BorderBrush=\"{{ThemeResource {edge}}}\" ToolTipService.ToolTip=\"{label}\" \
                      AutomationProperties.Name=\"{label}\" AutomationProperties.HelpText=\"{}\">{}</Button>",
                     number_of(button),
@@ -158,7 +160,7 @@ fn preview(at: &dyn Fn(Slot) -> Option<Button>, picked: Option<Button>, texts: &
 
 fn unused(buttons: &[Button], picked: Option<Button>, texts: &Texts) -> String {
     let mut text = String::from(
-        "<Grid x:Name=\"unused\" Background=\"Transparent\" AllowDrop=\"True\" MinHeight=\"40\"><StackPanel Spacing=\"4\">",
+        "<Grid x:Name=\"unused\" Background=\"Transparent\" MinHeight=\"40\"><StackPanel Spacing=\"4\">",
     );
     let takes_off = picked.is_some_and(|picked| !buttons.contains(&picked));
     if takes_off {
@@ -172,7 +174,7 @@ fn unused(buttons: &[Button], picked: Option<Button>, texts: &Texts) -> String {
         let edge = if picked == Some(*button) { "Accent" } else { "CardStroke" };
         write!(
             text,
-            "<Button x:Name=\"b{}\" CanDrag=\"True\" HorizontalAlignment=\"Stretch\" HorizontalContentAlignment=\"Left\" \
+            "<Button x:Name=\"b{}\" HorizontalAlignment=\"Stretch\" HorizontalContentAlignment=\"Left\" \
              Margin=\"0,0,4,4\" Padding=\"8,2\" BorderBrush=\"{{ThemeResource {edge}}}\" AutomationProperties.Name=\"{}\" \
              AutomationProperties.HelpText=\"{}\"><StackPanel Orientation=\"Horizontal\" Spacing=\"8\">{}\
              <TextBlock Style=\"{{StaticResource Small}}\" VerticalAlignment=\"Center\" TextWrapping=\"NoWrap\" \
@@ -270,6 +272,7 @@ impl Window {
 
     fn listen_to_tool(&self, made: &FrameworkElement, id: &'static str, list: List) -> Result<()> {
         if let Ok(switch) = find::<ToggleSwitch>(made, &format!("{id}on")) {
+            count_every_click(&switch)?;
             switch.Toggled(&routed(move |switch| {
                 let on = switch.cast::<ToggleSwitch>()?.IsOn()?;
                 with(|window| window.turn_tool(id, on))
@@ -433,9 +436,75 @@ impl Window {
         focus(&self.in_list(&format!("b{}", number_of(button)))?)
     }
 
+    /// The button itself follows the pointer.
+    fn drag_button(&self, button: Button, element: &UIElement, pointer: &PointerRoutedEventArgs) -> Result<()> {
+        let now = pointer.GetCurrentPoint(&self.room()?)?;
+        let at = now.Position()?;
+        let is_held = now.Properties()?.IsLeftButtonPressed()?;
+        let Some(mut moving) = self.moving.get().filter(|moving| is_held && moving.button == button) else {
+            self.moving.set(Some(Moving { button, from: at, to: at, step: Step::Waits }));
+            return Ok(());
+        };
+        let (x, y) = (at.X - moving.from.X, at.Y - moving.from.Y);
+        if moving.step == Step::Cancelled || moving.step == Step::Waits && x.abs() < 2.0 && y.abs() < 2.0 {
+            return Ok(());
+        }
+        if moving.step == Step::Waits {
+            moving.step = Step::Moves;
+            self.picked.set(None);
+        }
+        moving.to = at;
+        let begins = self.moving.replace(Some(moving)).is_some_and(|before| before.step == Step::Waits);
+        if begins {
+            // Else letting go would also press it.
+            element.ReleasePointerCaptures()?;
+            element.CapturePointer(&pointer.Pointer()?)?;
+        }
+        element.SetTranslation(Vector3 { X: x, Y: y, Z: 0.0 })
+    }
+
+    pub fn moves_button(&self) -> bool {
+        self.moving.get().is_some_and(|moving| moving.step == Step::Moves)
+    }
+
+    /// Where it is now. Without `keep` it goes back, and nothing more happens until the mouse is let go.
+    pub fn drop_button(&self, keep: bool) -> Result<()> {
+        let Some(moving) = self.moving.take().filter(|moving| moving.step == Step::Moves) else { return Ok(()) };
+        self.in_list::<UIElement>(&format!("b{}", number_of(moving.button)))?.SetTranslation(Vector3::default())?;
+        if !keep {
+            self.moving.set(Some(Moving { step: Step::Cancelled, ..moving }));
+            return Ok(());
+        }
+        for name in ["preview", "unused"] {
+            let place: FrameworkElement = self.in_list(name)?;
+            let corner = corner(&place.cast()?, &self.room()?)?;
+            let (x, y) = (moving.to.X - corner.X, moving.to.Y - corner.Y);
+            if (0.0..place.ActualWidth()?).contains(&f64::from(x)) && (0.0..place.ActualHeight()?).contains(&f64::from(y)) {
+                return self.put(moving.button, (name == "preview").then(|| nearest(x, y)));
+            }
+        }
+        self.refresh()
+    }
+
     fn put_picked(&self, slot: Option<Slot>) -> Result<()> {
         self.picked.get().map_or(Ok(()), |button| self.put(button, slot))
     }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Step {
+    Waits,
+    Moves,
+    Cancelled,
+}
+
+/// A button of the preview under the pointer, which can be dragged. Its places are in the room of the page.
+#[derive(Clone, Copy)]
+pub struct Moving {
+    button: Button,
+    from: Point,
+    to: Point,
+    step: Step,
 }
 
 /// The place that is closest to where a button was let go.
@@ -451,12 +520,17 @@ fn listen_to_buttons(made: &FrameworkElement) -> Result<()> {
     for (n, button) in BUTTONS.iter().map(|b| b.button).enumerate() {
         let Ok(element) = find::<ButtonBase>(made, &format!("b{n}")) else { continue };
         on_click(&element, move |_| with(|window| window.pick(button)))?;
-        // The rows stay as they are while it is dragged: without the button there would be nothing to drag.
-        element.DragStarting(&TypedEventHandler::new(move |_, _| {
-            reported(with(|window| {
-                window.picked.set(Some(button));
-                Ok(())
-            }));
+        // Not the dragging of XAML: that does nothing when OddSnap runs as administrator.
+        element.PointerMoved(&PointerEventHandler::new(move |element, pointer: Ref<PointerRoutedEventArgs>| {
+            let (element, pointer) = (element.ok()?.cast::<UIElement>()?, pointer.ok()?);
+            reported(with(|window| window.drag_button(button, &element, pointer)));
+            Ok(())
+        }))?;
+        element.PointerCaptureLost(&PointerEventHandler::new(|_, _| {
+            // The first one is from when the drag begins, and the mouse is still held then.
+            if !left_is_down() {
+                reported(with(|window| window.drop_button(true)));
+            }
             Ok(())
         }))?;
     }
@@ -467,18 +541,6 @@ fn listen_to_buttons(made: &FrameworkElement) -> Result<()> {
     }
     if let Ok(off) = find::<ButtonBase>(made, "off") {
         on_click(&off, |_| with(|window| window.put_picked(None)))?;
-    }
-    for name in ["preview", "unused"] {
-        let Ok(place) = find::<UIElement>(made, name) else { continue };
-        place.DragOver(&DragEventHandler::new(|_, drag: Ref<DragEventArgs>| {
-            drag.ok()?.SetAcceptedOperation(DataPackageOperation::Move)
-        }))?;
-        place.Drop(&DragEventHandler::new(move |place, drag: Ref<DragEventArgs>| {
-            let at = drag.ok()?.GetPosition(&place.ok()?.cast::<UIElement>()?)?;
-            let slot = (name == "preview").then(|| nearest(at.X, at.Y));
-            reported(with(|window| window.put_picked(slot)));
-            Ok(())
-        }))?;
     }
     Ok(())
 }

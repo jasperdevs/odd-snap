@@ -185,6 +185,7 @@ impl oddsnap_pages::App for Pages {
                 let row = row();
                 let label = match row.button {
                     Button::Cancel => 2,
+                    Button::Update if !row.can_press => 3,
                     Button::Update => 1,
                     _ => 0,
                 };

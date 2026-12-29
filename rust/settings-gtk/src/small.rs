@@ -1,7 +1,7 @@
 //! The small windows: `oddsnap-panels` says what is in them, and this draws it.
 
 use crate::keys::{self, Heard};
-use crate::look::{describe, heading, is_in, label, logo, own_icon, soon, start as start_gtk, texture, turn_left_to_right, Result, Scale};
+use crate::look::{describe, heading, is_in, label, logo, own_icon, relabel, soon, start as start_gtk, texture, turn_left_to_right, Result, Scale};
 use crate::page::{text_in, LongList};
 use crate::{dialogs, sizes, x11};
 use gtk4::prelude::*;
@@ -781,7 +781,7 @@ impl Window {
                 button.connect_clicked(move |button| {
                     with(window, |window| {
                         window.stop_hearing();
-                        button.set_label(&window.press_keys.borrow());
+                        relabel(button, &window.press_keys.borrow());
                         window.hearing.replace(Some((id, button.clone())));
                         keys::listens(true);
                     });
@@ -867,7 +867,7 @@ impl Window {
             _ => None,
         });
         if let Some(keys) = shown {
-            button.set_label(keys);
+            relabel(button, keys);
         }
     }
 
@@ -926,7 +926,7 @@ fn show_control(is_hearing: bool, control: &Control, made: &MadeControl) {
         (Control::Languages { chosen, .. }, MadeControl::Languages(list)) => list.choose(*chosen),
         (Control::Button { label, .. }, MadeControl::Button(button)) => button.set_label(label),
         (Control::Shortcut(keys), MadeControl::Shortcut(button)) if !is_hearing => {
-            button.set_label(keys);
+            relabel(button, keys);
             button.update_property(&[gtk4::accessible::Property::Description(keys)]);
         }
         _ => {}

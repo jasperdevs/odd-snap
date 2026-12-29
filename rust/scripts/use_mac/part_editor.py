@@ -49,8 +49,13 @@ class Editor:
         self.t.app.tool(name)
 
     def save(self, press="cmd+s"):
+        """Gives the file. A picture that is not in the history stays as it is, and becomes a new capture."""
+        before = set(self.t.files())
         keys(press)
         self.t.app.no_window(EDITOR, 12)
+        time.sleep(0.5)
+        self.file = next(iter(set(self.t.files()) - before), self.file)
+        return self.file
 
 
 def paper(name="paper.png"):
@@ -68,7 +73,7 @@ def _(t):
     e = Editor(t, file)
     e.tool("Rectangle")
     e.draw(100, 100, 260, 220)
-    e.save()
+    file = e.save()
     same("the size", opened(file).size, SIZE)
     true("the rectangle is in the file", drawn(file, 90, 90, 270, 230) > 300)
     same("nothing anywhere else", drawn(file, 300, 0, 600, 400), 0)
@@ -80,7 +85,7 @@ def _(t):
     keys("delete")
     e.tool("Line")
     e.draw(350, 300, 520, 330)
-    e.save()
+    file = e.save()
     same("the rectangle is gone", drawn(file, 90, 90, 270, 230), 0)
     true("the line is there", drawn(file, 340, 290, 530, 340) > 200)
     same("kept then", kept(file), ["line"])
@@ -100,7 +105,7 @@ def _(t):
     for name, (x, y) in zip(TOOLS, places):
         e.tool(name)
         e.draw(x, y, x + 110, y + 120)
-    e.save()
+    file = e.save()
     same("kept", kept(file), list(TOOLS.values()))
     for name, (x, y) in zip(TOOLS, places):
         true(f"{name} is in the picture", drawn(file, x, y, x + 111, y + 121) > 150)
@@ -108,7 +113,7 @@ def _(t):
     e.tool("Arrow")
     e.draw(20, 370, 200, 388)
     keys("delete")
-    e.save()
+    file = e.save()
     same("the new arrow was picked, so it is deleted", kept(file), list(TOOLS.values()))
 
 
@@ -120,7 +125,7 @@ def _(t):
     e.draw(60, 60, 200, 60)
     e.tool("Black out")
     e.draw(300, 100, 420, 200)
-    e.save()
+    file = e.save()
     picture = opened(file)
     same("the box is one color", len(set(picture.convert("RGB").crop((304, 104, 416, 196)).getdata())), 1)
     true("another one than the paper", drawn(file, 304, 104, 416, 196) == 112 * 92)
@@ -129,7 +134,7 @@ def _(t):
     keys("delete")
     e.tool("Line")
     e.draw(60, 300, 200, 300)
-    e.save()
+    file = e.save()
     same("it is still there", drawn(file, 304, 104, 416, 196), 112 * 92)
 
 
@@ -153,7 +158,7 @@ def _(t):
     time.sleep(0.3)
     click(*e.at(150, 300)), time.sleep(0.2)
     click(*e.at(350, 300)), time.sleep(0.2)
-    e.save()
+    file = e.save()
     same("kept", kept(file), ["text", "stepnumber", "stepnumber", "emoji", "emoji"])
     for name, area in {"the text": (50, 50, 280, 130), "the first number": (280, 60, 320, 100), "the second": (380, 60, 420, 100), "an emoji": (135, 285, 165, 315)}.items():
         true(f"{name} is in the picture", drawn(file, *area) > 150)
@@ -171,7 +176,7 @@ def _(t):
     t.app.press("Undo")
     e.draw(380, 250, 480, 350)
     keys("cmd+shift+z")
-    e.save()
+    file = e.save()
     same("which are there", [drawn(file, x + 10, y + 10, x + 90, y + 90) > 0 for x, y in ((60, 100), (220, 100), (380, 100), (380, 250))], [True, False, False, True])
 
 
@@ -239,7 +244,7 @@ def _(t):
     e.draw(0, 0, 100, 60)
     keys("cmd+r")
     time.sleep(0.4)
-    e.save()
+    file = e.save()
     picture = opened(file).convert("RGB")
     same("the size", picture.size, (400, 600))
     corner = abs(pixels(picture.crop((345, 5, 395, 95))) - PAPER).max(axis=-1)
@@ -251,7 +256,7 @@ def _(t):
     keys("cmd+z")
     e.tool("Line")
     e.draw(60, 60, 200, 100)
-    e.save()
+    file = e.save()
     same("the size after undo", opened(file).size, SIZE)
 
 
@@ -262,7 +267,7 @@ def _(t):
     copy(Image.new("RGB", (120, 80), (20, 60, 200)))
     keys("cmd+v")
     time.sleep(0.6)
-    e.save()
+    file = e.save()
     same("kept", kept(file), ["image"])
     is_blue = abs(pixels(opened(file)) - (20, 60, 200)).max(axis=-1) < 12
     ys, xs = numpy.nonzero(is_blue)
@@ -276,7 +281,7 @@ def _(t):
     e = Editor(t, None, "paste")
     e.tool("Black out")
     e.draw(100, 100, 200, 200)
-    e.save()
+    file = e.save()
     true("the drawing is in the new file", drawn(t.file("png"), 110, 110, 190, 190) == 6400)
 
 
@@ -286,7 +291,7 @@ def _(t):
     e = Editor(t, file)
     e.tool("Black out")
     e.draw(150, 100, 300, 200)
-    e.save()
+    file = e.save()
     picture = opened(file)
     same("the size", picture.size, (6000, 4000))
     where = numpy.nonzero(abs(pixels(picture)[::4, ::4] - PAPER).max(axis=-1) > 20)
@@ -296,22 +301,23 @@ def _(t):
 
 @check("the file cannot be written", "When saving fails the window stays usable with all changes", errors=True)
 def _(t):
-    folder = WORK / "locked"
-    folder.mkdir(exist_ok=True)
-    file = paper("locked/paper.png")
+    e = Editor(t, paper())
+    e.tool("Line")
+    e.draw(300, 300, 400, 300)
+    file = e.save()
     before = file.read_bytes()
     e = Editor(t, file)
     e.tool("Black out")
     e.draw(100, 100, 200, 200)
-    file.chmod(0o400), folder.chmod(0o500)
+    file.chmod(0o400), file.parent.chmod(0o500)
     try:
         keys("cmd+s")
         time.sleep(2)
         true("the editor is open", t.app.windows(EDITOR))
         same("the file", file.read_bytes(), before)
     finally:
-        folder.chmod(0o700), file.chmod(0o600)
-    e.save()
+        file.parent.chmod(0o700), file.chmod(0o600)
+    file = e.save()
     same("it can be saved then", drawn(file, 110, 110, 190, 190), 6400)
 
 
@@ -401,6 +407,8 @@ def _(t):
     wait("the file is gone", lambda: not file.exists())
     no_preview(t)
     t.app.message("Deleted")
+    # Only the file is deleted. History forgets it when someone opens it.
+    t.app.run("history")
     wait("it is out of the history", lambda: all(row["file_path"] != str(file) for row in t.app.history()))
 
 

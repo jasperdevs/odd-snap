@@ -42,12 +42,21 @@ def becomes(key, wanted):
         raise Fail(f"{key} is {kept(key)!r} in the file, not {wanted!r}") from None
 
 
+def press_page(t, page):
+    """In the list at the left. The title of the window and headings can have the same name."""
+    found = lambda: min((part for part in t.app.parts(SETTINGS) if part.name == page and part.is_shown), key=lambda part: part.left, default=None)
+    part = wait(f"the page {page} in the list", lambda: (lambda one: one if one and one.left < one.window.area[0] + 230 else None)(found()), 8)
+    part.click()
+    time.sleep(0.3)
+    return part
+
+
 def open_page(t, page):
     if not t.app.windows(SETTINGS):
         t.app.run("settings")
         t.app.window(SETTINGS, 15)
         time.sleep(0.8)
-    t.app.press(page, window=SETTINGS)
+    press_page(t, page)
     time.sleep(0.5)
 
 
@@ -162,7 +171,7 @@ def _(t):
     tops = []
     for page, row in (("Previews", "Preview position"), ("Tools", "Toolbar"), ("Capture", "Default capture tool"), ("Recording", "Format"), ("OCR", "Default target language"),
                       ("Stickers", "Add drop shadow"), ("History", "History category"), ("Uploads", None), ("About", "Diagnostic logs"), ("General", "Tray icon left click")):
-        part = t.app.press(page, window=SETTINGS)
+        part = press_page(t, page)
         tops.append((part.top, page))
         time.sleep(0.4)
         if row:

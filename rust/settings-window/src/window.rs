@@ -3,9 +3,10 @@
 use crate::bindings::*;
 use crate::cards;
 use crate::drag::{self, Drag};
+use crate::lists::Moving;
 use crate::{filter, logos, wave};
 use crate::page::{self, name, At, Writer};
-use crate::xaml::{boxed, find, focus, load, on_click, reported, routed, set_text, show, to_middle, Room};
+use crate::xaml::{boxed, count_every_click, find, focus, load, on_click, reported, routed, set_text, show, to_middle, Room};
 use crate::dialogs::choose_folder;
 use crate::history::{self, Gallery, Mail};
 use crate::look::{self, Look};
@@ -106,6 +107,7 @@ pub struct Window {
     pub hearing: RefCell<Option<Hearing>>,
     /// The button of a preview that gets another place.
     pub picked: Cell<Option<Button>>,
+    pub moving: Cell<Option<Moving>>,
     /// The tool in whose row the pointer is.
     pub pointed: Cell<Option<&'static str>>,
     /// What is under the search field: the line that shows it, its page and where it is there.
@@ -462,6 +464,7 @@ impl Window {
             filled: RefCell::default(),
             hearing: RefCell::new(None),
             picked: Cell::new(None),
+            moving: Cell::new(None),
             pointed: Cell::new(None),
             found: RefCell::default(),
             in_results: Cell::new(false),
@@ -720,6 +723,7 @@ impl Window {
     }
 
     fn show_page(&self, p: usize) -> Result<()> {
+        self.drop_button(false)?;
         self.drop_tool(false)?;
         self.keep_texts()?;
         self.say_problem("")?;
@@ -806,7 +810,9 @@ impl Window {
         let changed = move || with(|window| window.changed(p, at, control));
         match &control.kind {
             Kind::Switch => {
-                find::<ToggleSwitch>(page, &name)?.Toggled(&routed(move |_| {
+                let switch = find::<ToggleSwitch>(page, &name)?;
+                count_every_click(&switch)?;
+                switch.Toggled(&routed(move |_| {
                     with(|window| match window.built.borrow().get(&p) {
                         Some(page) => window.say_switch(page, at),
                         None => Ok(()),
@@ -1108,7 +1114,7 @@ impl Window {
                 }
                 if let Ok(description) = find::<TextBlock>(page, &format!("d{g}_{r}")) {
                     let says = self.says(row, &here, &texts);
-                    let parts = page::web_of(row).and_then(|_| page::around_version(&says));
+                    let parts = page::web_of(row).and_then(|_| page::around_link(&says, &texts));
                     show(&description, !says.is_empty() && parts.is_none())?;
                     if page::web_of(row).is_some() {
                         show(&find::<UIElement>(page, &format!("v{g}_{r}"))?, parts.is_some())?;

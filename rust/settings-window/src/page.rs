@@ -173,7 +173,7 @@ impl Writer<'_> {
             write!(inside, "<TextBlock Style=\"{{StaticResource Text}}\" Text=\"{}\"/>", self.text(row.title)).unwrap();
         }
         if web_of(row).is_some() {
-            // The version is a link. See `around_version`.
+            // The version is a link. See `around_link`.
             let part = |end: &str, more: &str| format!("<TextBlock x:Name=\"d{g}_{r}{end}\" Style=\"{{StaticResource Small}}\"{more}/>");
             write!(
                 inside,
@@ -333,8 +333,13 @@ impl Writer<'_> {
     }
 }
 
-/// "Version 1.2 · Up to date" in three parts, with the version in the middle. Spaces at an end would not be shown.
-pub fn around_version(says: &str) -> Option<[String; 3]> {
+/// "Version 1.2 · Up to date" in three parts, with the version, which is the link, in the middle. What is not there yet has
+/// a link to its website. Spaces at an end would not be shown.
+pub fn around_link(says: &str, texts: &Texts) -> Option<[String; 3]> {
+    let hold = |parts: [&str; 3]| Some(parts.map(|part| part.replace(' ', "\u{a0}")));
+    if says == texts.translate("Not installed") {
+        return hold([&format!("{says} · "), &texts.translate("Website"), ""]);
+    }
     // That one has no page to download it from.
     if says.ends_with("Microsoft Store") {
         return None;
@@ -342,7 +347,7 @@ pub fn around_version(says: &str) -> Option<[String; 3]> {
     let is_version = |word: &&str| word.starts_with(|c: char| c.is_ascii_digit()) && word.contains('.');
     let version = says.split_whitespace().find(is_version)?;
     let (before, after) = says.split_once(version)?;
-    Some([before, version, after].map(|part| part.replace(' ', "\u{a0}")))
+    hold([before, version, after])
 }
 
 /// Only on Windows, OddSnap's own version links to where it comes from too.
@@ -410,10 +415,12 @@ pub mod tests {
 
     #[test]
     fn the_version_is_the_link() {
-        assert_eq!(around_version("Version 0.11.4 · Up to date").unwrap(), ["Version\u{a0}", "0.11.4", "\u{a0}·\u{a0}Up\u{a0}to\u{a0}date"]);
-        assert_eq!(around_version("Checking..."), None);
-        assert_eq!(around_version("Version 0.11.4 · Microsoft Store"), None);
-        assert_eq!(around_version("Not installed"), None);
+        let texts = Texts::new("de", "en");
+        assert_eq!(around_link("Version 0.11.4 · Up to date", &texts).unwrap(), ["Version\u{a0}", "0.11.4", "\u{a0}·\u{a0}Up\u{a0}to\u{a0}date"]);
+        assert_eq!(around_link("Checking...", &texts), None);
+        assert_eq!(around_link("Version 0.11.4 · Microsoft Store", &texts), None);
+        let missing = around_link(&texts.translate("Not installed"), &texts).unwrap();
+        assert_eq!((missing[1].as_str(), missing[2].as_str()), ("Website", ""));
     }
 
     /// Good enough for what is written here: every element ends, and no attribute is there twice.

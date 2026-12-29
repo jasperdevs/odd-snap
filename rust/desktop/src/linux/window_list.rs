@@ -65,7 +65,17 @@ pub fn at(area: Rect) -> Option<Handle> {
 
 pub fn active() -> Option<u32> {
     let x = x::any()?;
-    x.number(x.root, "_NET_ACTIVE_WINDOW").filter(|window| *window != 0)
+    let ask = || x.number(x.root, "_NET_ACTIVE_WINDOW").filter(|window| *window != 0);
+    let mut window = ask();
+    if window.is_some_and(surface::was_hidden) {
+        // The window manager still has to give the keyboard to the one below.
+        let end = Instant::now() + Duration::from_millis(500);
+        while window.is_none_or(surface::was_hidden) && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(5));
+            window = ask();
+        }
+    }
+    window
 }
 
 pub fn in_front(except: Handle) -> Result<(Handle, Rect), &'static str> {

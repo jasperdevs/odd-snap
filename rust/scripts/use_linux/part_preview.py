@@ -55,7 +55,7 @@ class Nothing:
 
 
 NAMES = [
-    "a time that is too short and one that is too long", "pointing at it stops the clock", "it slides away", "one after another", "more than fit", "sizes of the preview",
+    "pointing at it stops the clock", "it slides away", "one after another", "more than fit", "sizes of the preview",
     "the button of one that is kept open", "it closes after copying", "a click on one without a file", "only copied", "neither copied nor shown",
     "nothing would be left of it", "saving failed", "only in the history", "every type", "a quality outside 1 to 100", "a longest side that is too small",
     "a file that would be too large", "odd names", "a PDF from the preview", "a pin is dragged and resized", "the wheel on a pin", "the keys of a pin",
@@ -64,6 +64,27 @@ NAMES = [
 ]
 preview = borrow("preview", NAMES, cards=cards, press=press, is_there=is_there, Motion=Nothing, shot=screen, work_area=lambda: (0, 0, W, H),
                  put_away=lambda *_: let_go(), shell_folders=lambda: [], answer_name=lambda path, title=None: answer_file(SimpleNamespace(app=App.now), path))
+
+
+@check("a time that is too short and one that is too long", "Time can be set from 1 to 10 seconds; other values are pulled into that range", settings=preview.CLEAN)
+def _(t):
+    for seconds, least, most in ((0.1, 0.95, 2), (60, 9, 11.5)):
+        preview.again(t, ToastDurationSeconds=seconds)
+        t.app.wanted = None
+        t.app.capture()
+        drag(*FREE)
+        # To look for windows takes a part of a second. It came after the last look without it, and before the first with it.
+        new, before, until = None, time.time(), time.time() + 5
+        while new is None:
+            true("a preview", time.time() < until)
+            now = time.time()
+            new = next((one for one in cards(t) if one.size[1] >= 100), None)
+            before = before if new else now
+        began = time.time()
+        wait("it closes", lambda: not is_there(new), 14, 0.02)
+        longest, shortest = time.time() - before, time.time() - began
+        print("     ", f"with {seconds} seconds it stayed {shortest:.2f} to {longest:.2f}")
+        true(f"with {seconds} seconds it stayed {shortest:.2f} to {longest:.2f}", longest > least and shortest < most)
 
 
 @check("the preview does not disturb", "It is always on top and not in the taskbar", "A missing folder is made")
@@ -107,7 +128,7 @@ def _(t):
     folder = WORK / "saved"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
-    for name, wanted, kind in (("a.jpg", "a.jpg", "JPEG"), ("b.txt", "b.txt", "PNG"), ("c", "c.png", "PNG"), ("d.webp", "d.webp", "WEBP")):
+    for name, wanted, kind in (("a.jpg", "a.jpg", "JPEG"), ("b.txt", "b.txt.png", "PNG"), ("c", "c.png", "PNG"), ("d.webp", "d.webp", "WEBP")):
         window = preview.shoot(t)
         press(t, "Save preview")
         dialog = file_dialog(t)
@@ -138,6 +159,9 @@ def _(t):
     true("the message", "shot.png" in t.app.message("Deleted"))
     wait("the preview closes", lambda: not is_there(window))
     same("the file is there", file.exists(), False)
+    # The history looks for what is gone once it is opened, as in the C# app.
+    t.app.run("history")
+    t.app.window(SETTINGS, 12)
     wait("it is out of the history", lambda: all(row["file_path"] != str(file) for row in t.app.history()))
 
 

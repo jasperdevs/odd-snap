@@ -68,9 +68,36 @@ pub(crate) fn ending(path: &str) -> String {
     name.rfind('.').map_or(String::new(), |dot| name[dot + 1..].to_lowercase())
 }
 
-/// `C:\`, `\\server\share\` or `/`. Empty for a path that does not start at one.
+/// `C:\`, `\\server\share\` or `/`, and there also the folder where another disk is, such as `/media/me/USB`.
+/// Empty for a path that does not start at one.
 pub(crate) fn root(path: &str) -> PathBuf {
-    Path::new(path).components().take_while(|part| matches!(part, Component::Prefix(_) | Component::RootDir)).collect()
+    let path = Path::new(path);
+    if let Some(disk) = disk(path) {
+        return disk;
+    }
+    path.components().take_while(|part| matches!(part, Component::Prefix(_) | Component::RootDir)).collect()
+}
+
+/// Nothing for a file on the disk of the system.
+fn disk(path: &Path) -> Option<PathBuf> {
+    if cfg!(windows) {
+        return None;
+    }
+    let parts: Vec<_> = path.components().collect();
+    let name = |n: usize| parts.get(n).and_then(|part| part.as_os_str().to_str());
+    let length = match (name(1)?, name(2)?) {
+        ("run", "media") => 5,
+        ("media", _) => 4,
+        ("mnt" | "Volumes", _) => 3,
+        _ => return None,
+    };
+    // A file right in one of these is on the disk of the system.
+    (parts.len() > length).then(|| parts[..length].iter().collect())
+}
+
+/// Whether the drive or disk is there. The folder of a disk that was taken out can stay, but there is nothing in it.
+pub(crate) fn is_root_there(path: &str) -> bool {
+    root(path).is_dir() && disk(Path::new(path)).is_none_or(|disk| std::fs::read_dir(disk).is_ok_and(|mut files| files.next().is_some()))
 }
 
 pub(crate) fn is_within(path: &str, folder: &str) -> bool {
@@ -119,6 +146,18 @@ mod tests {
         assert_ne!(stable_key(r"C:\Temp\a.png"), stable_key(r"C:\Temp\b.png"));
         assert_eq!(stable_key(r"C:\Temp\a.png"), stable_key(r"C:\Temp\sub\..\a.png"));
         assert_eq!(stable_key(r"C:\Temp\a.png"), stable_key("C:/Temp/a.png"));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_disk_that_is_not_there_is_not_the_disk_of_the_system() {
+        for (path, start) in [
+            ("/home/me/a.png", "/"), ("/media/me/USB/shots/a.png", "/media/me/USB"), ("/run/media/me/USB/a.png", "/run/media/me/USB"),
+            ("/mnt/b/a.png", "/mnt/b"), ("/Volumes/USB/a.png", "/Volumes/USB"), ("/mnt/a.png", "/"), ("/media/a.png", "/"), ("a.png", ""),
+        ] {
+            assert_eq!(root(path), Path::new(start), "{path}");
+        }
+        assert!(is_root_there("/a.png") && !is_root_there("/media/nobody/not there/a.png"));
     }
 
     #[cfg(windows)]

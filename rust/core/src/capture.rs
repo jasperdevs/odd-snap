@@ -264,22 +264,21 @@ impl CaptureScreen {
         if !self.tip_is_shown {
             return None;
         }
-        let (text, button, bar) = match &self.adjust {
+        match &self.adjust {
             Some(adjust) => {
                 let (text, button) = adjust.controls.tip()?;
-                (text, button, adjust.controls.area)
+                let size = labels::tip(&self.look, &mut *self.fonts.borrow_mut(), &text);
+                Some((adjust.controls.place_of_tip(size, button), text))
             }
-            None if self.bar_is_hidden() => return None,
+            None if self.bar_is_hidden() => None,
             None => {
                 let (action, button) = self.bar.buttons[self.hovered?];
                 let text = self.name_of(action)?.tip.clone();
                 let size = labels::tip(&self.look, &mut *self.fonts.borrow_mut(), &text);
                 let anchor = self.bar.side.across(button, self.bar.area);
-                return Some((self.bar.side.place(anchor, size, self.look.px(8), self.look.px(4), self.size), text));
+                Some((self.bar.side.place(anchor, size, self.look.px(8), self.look.px(4), self.size), text))
             }
-        };
-        let size = labels::tip(&self.look, &mut *self.fonts.borrow_mut(), &text);
-        Some((labels::place_tip(&self.look, size, button, bar, self.size), text))
+        }
     }
 
     pub fn bar(&self) -> &Bar {

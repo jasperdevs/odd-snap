@@ -15,21 +15,6 @@ FEW = {
 base.KEYS |= {"scroll": 0x91, "\\": 0xDC, "=": 0xBB}
 
 
-def move(x, y):
-    """As a mouse that says itself where it is. The controls of Windows do not hear of a place set with SetCursorPos, so nothing
-    could be dragged, no tip came, and the rows of their menus took no click."""
-    # The whole desktop is 65536 wide and high.
-    left, top, width, height = (user32.GetSystemMetrics(n) for n in (76, 77, 78, 79))
-    to = lambda at, start, size: -(-(int(at) - start) * 65536 // size)
-    for by in (3, 0):
-        user32.mouse_event(0x1 | 0x4000 | 0x8000, to(max(x - by, left), left, width), to(y, top, height), 0, 0)
-        time.sleep(0.012)
-
-
-# Its clicks and drags move this way too. Each file of checks runs in a program of its own.
-base.move = move
-
-
 def beside(app):
     """Where a copy that is not installed keeps its files."""
     return Path(app.program).parent / "OddSnap"
@@ -437,8 +422,17 @@ def _(t):
     title = next(part for part in pane.all if TEXT(part) and part.name == "General" and part.left > pane.area[0] + 200)
     # The page has 24 beside the sidebar.
     true(f"the page begins at {title.left - pane.area[0]}", abs(title.left - pane.area[0] - 244) <= 3)
-    x, y = area[2] - 1, area[3] - 1
-    drag(x, y, area[0] + 60, area[1] + 60)
+    # Where Windows says that the corner is, not only the edge beside it.
+    hits = {}
+    for by in range(6, -8, -1):
+        x, y = area[2] + by, area[3] + by
+        below = win32gui.WindowFromPoint((x, y))
+        if win32gui.GetAncestor(below, 2) == pane.handle:
+            hits[by] = win32gui.SendMessage(below, 0x84, 0, (y & 0xFFFF) << 16 | x & 0xFFFF)
+    corner = [by for by, hit in hits.items() if hit == 17]
+    true(f"there is a corner to pull at: {hits}", corner)
+    by = corner[len(corner) // 2]
+    drag(area[2] + by, area[3] + by, area[0] + 60, area[1] + 60)
     time.sleep(0.5)
     w, h = size_of(win32gui.GetWindowRect(pane.handle))
     true(f"{w} x {h} is 500 x 440", abs(w - 500) <= 2 and abs(h - 440) <= 2)
@@ -950,9 +944,12 @@ def _(t):
     same("the words after a restart", pane.see("Words to hide", EDIT).value, "secret*, Ünal")
     # Now there are words, so the keyboard stays where it is.
     pane.flip("Hide private info", "HidePrivateInfo", False)
+    # Two fast clicks have a check of their own.
+    time.sleep(1)
     pane.flip("Hide private info", "HidePrivateInfo", True)
     time.sleep(0.3)
     true("the box does not take the keyboard", not any(part.name == "Words to hide" and part.has("keyboard") for part in pane.read()))
+    time.sleep(1)
     pane.flip("Hide private info", "HidePrivateInfo", False)
     pane.read()
     true("the words are hidden again", not pane.is_there("Words to hide", EDIT))
@@ -1700,8 +1697,10 @@ def _(t):
     time.sleep(0.4)
     drag(500, 400, 700, 560)
     time.sleep(0.4)
-    found = screen((520, 420, 680, 540))
-    true("the letter took the tool for blurring", differs(found, Image.fromarray(pattern((520, 420, 680, 540)).astype("uint8"))) > 0.5)
+    # On the page every row has another green. Blurring makes blocks of about 14 rows that are the same.
+    green = pixels(screen((520, 420, 680, 540)))[..., 1]
+    same_below = float((green[1:] == green[:-1]).mean())
+    true(f"the letter took the tool for blurring: {same_below:.2f} is the same as the row below", same_below > 0.8)
     keys("esc", "esc")
 
 

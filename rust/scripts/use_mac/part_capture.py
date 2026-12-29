@@ -114,6 +114,9 @@ def _(t):
         t.app.no_overlay()
         time.sleep(0.6)
         same(f"the program with the keyboard after {how}", front(), t.page.process.pid)
+        since = time.time()
+        keys("k")
+        wait("the page hears a key", lambda: t.page.heard(since, "key"), 3)
 
 
 @check("center and its shapes", "The area grows both ways from the point where the drag starts", "A plain click does nothing and stays open",
@@ -201,11 +204,11 @@ def _(t):
     same("with a double click", FROM_PAGE(t), FREE)
     t.app.capture()
     drag(*FREE)
-    drag(700, 500, 900, 620)
+    drag(700, 400, 900, 520)
     time.sleep(0.3)
     t.app.press("Capture")
     t.app.no_overlay()
-    same("another area, with the button", FROM_PAGE(t, 2), (700, 500, 900, 620))
+    same("another area, with the button", FROM_PAGE(t, 2), (700, 400, 900, 520))
     for how in ("esc", "Cancel"):
         t.app.capture()
         drag(*FREE)
@@ -220,7 +223,9 @@ def _(t):
 def _(t):
     names = ("Arrow", "Curved arrow", "Line", "Rectangle", "Circle", "Draw", "Highlight", "Black out", "Blur")
     t.app.capture()
-    for n, name in enumerate(names):
+    # Blur is over an edge of the page, for it leaves smooth colors as they are.
+    places = [*range(len(names) - 1), 9]
+    for n, name in zip(places, names):
         t.app.tool(name)
         x, y = 200 + n % 5 * 140, 260 + n // 5 * 160
         drag(x, y, x + 110, y + 90)
@@ -229,7 +234,7 @@ def _(t):
     area = (180, 240, 900, 540)
     t.app.take(*area)
     off = changed(t.picture(), area, 8)
-    for n, name in enumerate(names):
+    for n, name in zip(places, names):
         x, y = 20 + n % 5 * 140, 20 + n // 5 * 160
         count = int(off[y:y + 90, x:x + 110].sum())
         true(f"{name} drew something ({count} pixels)", count > 120)

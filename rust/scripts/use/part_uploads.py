@@ -222,7 +222,7 @@ def link_of(t, file, seconds=12):
             time.sleep(0.5)
             late = link()
         raise Fail(f"{why}; asked: {asked}; after {time.time() - began:.0f} seconds: {late}; {t.new_log()[-600:]}; curl: {tried.returncode} {tried.stderr[-700:]}") from None
-    true(f"it went well: {found}", str(found).startswith("https:"))
+    true(f"it went well: {found}", str(found).startswith(("https:", "ftp:")))
     return found
 
 
@@ -849,9 +849,17 @@ def _(t):
     at = HISTORY / time.strftime("%Y-%m") / "huge.mp4"
 
     def grow():
-        with open(at, "wb") as file:
-            file.truncate(5 * GB + 1)
+        # It takes no room on the disk, so Windows is not busy with it.
+        file = win32file.CreateFile(str(at), win32file.GENERIC_WRITE, 0, None, win32file.CREATE_ALWAYS, 0, None)
+        try:
+            win32file.DeviceIoControl(file, 0x900C4, None, 0)
+            win32file.SetFilePointer(file, 5 * GB + 1, win32file.FILE_BEGIN)
+            win32file.SetEndOfFile(file)
+        finally:
+            file.Close()
 
+    # One start with a new history. After that only the service is another one.
+    begin(t, shot("huge.mp4", 60, 3, b"-"), before=grow)
     for to, name, fields in (
         (WEBDAV, "WebDAV", {"WebDavUrl": server.url("/dav"), "WebDavUsername": "me"}),
         (S3, "S3", {"S3Endpoint": server.url(), "S3Bucket": "b", "S3AccessKey": "a", "S3SecretKey": "s"}),
@@ -859,21 +867,31 @@ def _(t):
         (AZURE, "Azure Blob", {"AzureBlobSasUrl": server.url("/c?sig=1")}),
         (FTP, "FTP", {"FtpUrl": "ftp://localhost:1", "FtpUsername": "me"}),
     ):
-        ready(t, to, shot("huge.mp4", 60, 3, b"-"), before=grow, **fields)
-        open_page(t, VIDEOS)
+        t.app.stop()
+        with sqlite3.connect(HISTORY / "history.db") as base:
+            base.execute("update history_entries set upload_error = null")
+        base.close()
+        t.app.start(t.own | {"ImageUploadDestination": to, "ImageUploadSettings": fields})
+        began = time.time()
+        try:
+            open_page(t, VIDEOS)
+        except Fail as why:
+            busy = subprocess.run(["powershell.exe", "-NoProfile", "-Command", "Get-Process | Sort-Object CPU -Descending | Select-Object -First 6 Name, CPU | Out-String"],
+                                  capture_output=True, text=True, errors="replace").stdout
+            raise Fail(f"{name}: {why}; after {time.time() - began:.0f} seconds OddSnap answers: {t.app.answers()}; busiest: {' '.join(busy.split())}") from None
         do(t, card(t, "huge.mp4", "video"), "Upload now")
         same("why", error_of(t, at), f"File too large (5120MB). {name} limit is 5120MB.")
-        # Someone can still be looking at it for its small picture.
-        t.app.stop()
+    t.app.stop()
 
-        def is_gone():
-            try:
-                at.unlink(missing_ok=True)
-                return True
-            except PermissionError:
-                return False
+    def is_gone():
+        try:
+            at.unlink(missing_ok=True)
+            return True
+        except PermissionError:
+            return False
 
-        wait("the large file is deleted", is_gone, 15)
+    # Someone can still be looking at it for its small picture.
+    wait("the large file is deleted", is_gone, 15)
     same("requests", (server.asked, server.questions), ([], []))
 
 

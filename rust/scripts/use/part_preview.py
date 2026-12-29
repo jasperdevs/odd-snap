@@ -207,6 +207,33 @@ def explorers():
     return [window for window in windows_of() if window.kind == "CabinetWClass"]
 
 
+# How long the first window of Explorer took, once there was one.
+_warm = None
+
+
+def warm_explorer(t):
+    """Opens and closes another folder, once. The first window of Explorer on a new machine can forget what to choose."""
+    global _warm
+    if _warm is not None:
+        return
+    folder, began = WORK / "another folder", time.time()
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "a file.txt").write_text("a", encoding="utf-8")
+    subprocess.Popen(["explorer.exe", str(folder)])
+    find = lambda: next((window for path, _, window in shell_folders() if path.lower() == str(folder).lower()), None)
+    try:
+        window = wait("the first window of Explorer", find, 60, every=0.4)
+        time.sleep(2)
+        window.Quit()
+        wait("it is closed", lambda: not find(), 15, every=0.4)
+        _warm = f"warm after {time.time() - began:.0f} seconds"
+    except Exception as why:
+        # What comes next says whether that matters.
+        _warm = f"not warm: {why}"
+    print("      Explorer is", _warm)
+    t.page.to_front()
+
+
 def shown_in_folder(t, file):
     """Explorer has it chosen. Asked in two ways, because not every window of it tells the first one."""
     def told():
@@ -229,7 +256,7 @@ def shown_in_folder(t, file):
         while time.time() < end and not told():
             time.sleep(0.4)
         t.snap("explorer-of-the-check")
-        raise Fail(f"{why}; Explorer said {first}; asked from the check, it is {'' if told() else 'not '}chosen after {time.time() - began - 30:.0f} seconds: {facts()}") from None
+        raise Fail(f"{why}; Explorer was {_warm or 'never opened before'}; it said {first}; asked from the check, it is {'' if told() else 'not '}chosen after {time.time() - began - 30:.0f} seconds: {facts()}") from None
 
 
 # Files and pictures
@@ -301,8 +328,11 @@ def text_of(handle):
 
 
 def name_in(window):
-    """The file name that a dialog suggests."""
-    return next((text for text in map(text_of, inside(window, "Edit")) if text), "")
+    """The file name that a dialog suggests. It comes a moment after the dialog."""
+    end = time.time() + 4
+    while not (name := next((text for text in map(text_of, inside(window, "Edit")) if text), "")) and time.time() < end:
+        time.sleep(0.1)
+    return name
 
 
 def types_in(window):
@@ -1090,6 +1120,7 @@ def _(t):
 
 @seen("a click on a preview", "A click opens the folder with the file selected", "Show in folder selects the file in Explorer")
 def _(t):
+    warm_explorer(t)
     window = shoot(t)
     file = t.file()
     click(*window.middle)
@@ -1108,6 +1139,7 @@ def _(t):
 
 @seen("show in folder", "Show in folder opens the folder with the file selected", buttons=EXTRAS)
 def _(t):
+    warm_explorer(t)
     # Something else is there too, and a name that has to be written with care.
     shoot(t)
     t.file()
@@ -1227,6 +1259,7 @@ def _(t):
 
 @seen("the folder opens after each capture", "Opening the folder after each capture can be turned on; off by default", settings={"RevealAfterCapture": True})
 def _(t):
+    warm_explorer(t)
     t.app.capture()
     drag(*FREE)
     t.app.no_overlay()
@@ -1920,6 +1953,7 @@ def recent_menu(t, at, button="left"):
 @seen("the menu of a row", "Menu (right-click or ...): Edit, Pin on top, Copy, Copy file path, Show in folder, Open in default app, Open in AI, Delete",
       "Pin on top and Open in AI are not there for recordings", "Recordings are copied as a file")
 def _(t):
+    warm_explorer(t)
     files = many(1)
     video = made_video("clip.mp4", 1)
     shown = recent(t, [(files[0], 0), (video, 3)])

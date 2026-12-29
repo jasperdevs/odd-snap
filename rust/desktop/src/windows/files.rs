@@ -11,7 +11,9 @@ use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime};
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 use windows_sys::Win32::UI::Shell::*;
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SW_SHOWNORMAL};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    DispatchMessageW, GetForegroundWindow, GetWindowThreadProcessId, PeekMessageW, PM_REMOVE, SW_SHOWNORMAL,
+};
 
 /// For the name of the file. Empty if Windows does not tell.
 pub fn process_in_front() -> String {
@@ -115,6 +117,15 @@ pub fn show_in_folder(path: &Path) {
             let place = ILCreateFromPathW(super::wide(&path.to_string_lossy()).as_ptr());
             let is_shown = !place.is_null() && SHOpenFolderAndSelectItems(place, 0, null(), 0) >= 0;
             ILFree(place);
+            // Explorer chooses the file after its window is there, and this thread has to be there for that.
+            let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while is_shown && std::time::Instant::now() < end {
+                let mut message = std::mem::zeroed();
+                while PeekMessageW(&mut message, null_mut(), 0, 0, PM_REMOVE) != 0 {
+                    DispatchMessageW(&message);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
             is_shown
         };
         if !is_shown {

@@ -619,8 +619,9 @@ def _(t):
 @check("Quit asks about a changed picture", "Quit asks \"Discard changes?\" when an editor has unsaved changes")
 def _(t):
     file = WORK / "changed.png"
-    plain((600, 400), (240, 240, 240), file)
-    editor = Editor(t, file, (240, 240, 240))
+    # Not the gray of the squares behind the picture.
+    plain((600, 400), (60, 120, 200), file)
+    editor = Editor(t, file, (60, 120, 200))
     editor.tool("Rectangle")
     editor.drag(150, 100, 350, 250)
     t.app.tray("Quit")
@@ -630,5 +631,5 @@ def _(t):
     true("it still runs", t.app.is_running() and t.app.windows(EDITOR))
     t.app.tray("Quit")
     t.app.says("Discard changes?")
-    t.app.press_words("Discard")
+    t.app.press("Discard", window="Discard changes?")
     same("how it ended", t.app.wait_end(), 0)

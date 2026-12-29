@@ -145,7 +145,8 @@ def move(x, y):
     # The whole desktop is 65536 wide and high.
     left, top, width, height = (user32.GetSystemMetrics(n) for n in (76, 77, 78, 79))
     to = lambda at, start, size: -(-(int(at) - start) * 65536 // size)
-    for by in (3, 0):
+    # With a button held every place counts, so there it goes straight.
+    for by in (0,) if win32api.GetAsyncKeyState(1) < 0 or win32api.GetAsyncKeyState(2) < 0 else (3, 0):
         user32.mouse_event(0x1 | 0x4000 | 0x8000, to(max(x - by, left), left, width), to(y, top, height), 0, 0)
         time.sleep(0.015)
     at = wintypes.POINT()

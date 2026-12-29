@@ -62,8 +62,15 @@ elif asked.shares:
 elif asked.look:
     sys.path.insert(0, str(HERE))
     import base
+    checks = []
     for part in PARTS:
+        # Each alone, as when it runs: one that uses the tools of another leaves out its checks.
+        for name in [name for name in sys.modules if name.startswith("part_")]:
+            del sys.modules[name]
+        base.CHECKS.clear()
         importlib.import_module(f"part_{part}")
+        checks += base.CHECKS
+    base.CHECKS[:] = checks
     lines = base.features()
     known = (HERE.parents[1] / "pages/src/keys.rs").read_text(encoding="utf-8")
     for one in base.CHECKS:

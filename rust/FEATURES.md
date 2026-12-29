@@ -1850,7 +1850,7 @@ Not counted above. Copy them only on purpose.
 - [~] Only history's own files are deleted; files saved elsewhere stay (Services/HistoryService.IO.cs:289; W/M/L)
 - [~] "Also delete the saved files" moves those to the Recycle Bin; off by default (Models/AppSettings.cs:274; W)
 - [~] On a drive without a Recycle Bin those files stay (Services/RecordingDeletion.cs:31; W)
-- [-] On Mac and Linux "Also delete the saved files" leaves them where they are (Services/RecordingDeletion.cs:31; M/L)
+- [~] On Mac and Linux "Also delete the saved files" moves them to the trash; the C# app left them where they are (Services/RecordingDeletion.cs:31; M/L)
 
 ### History: repair and older versions
 - [~] A damaged history file is rebuilt from what can still be read (Services/History/HistoryRepair.cs:40; W/M/L)
@@ -2139,7 +2139,7 @@ Not counted above. Copy them only on purpose.
 - [~] Hosts that are not set up are skipped (App/App.Upload.cs:460; W/M/L)
 - [~] From the preview, Lens gives up after 25 seconds (UI/ToastWindow.xaml.cs:22; W/M/L)
 - [~] The Lens link is saved in history (App/App.Upload.cs:273; W/M/L)
-- [~] A missing capture says it was moved or deleted (App/App.Upload.cs:218; W/M/L)
+- [~] A missing capture says it was moved or deleted (App/App.Upload.cs:218; W/M/L) (Rust: says that the file is no longer on disk, with its name)
 - [~] If no browser opens, it says so (App/App.Upload.cs:346; W/M/L)
 - [~] A test button tries the AI choice and opens it (UI/Settings/SettingsWindow.UploadsAndMisc.cs:485; W/M/L)
 - [~] A shortcut for AI captures can be set; none by default (Models/AppSettings.cs:289; W/M/L)
@@ -2148,7 +2148,7 @@ Not counted above. Copy them only on purpose.
 ## 5. Settings, sounds, languages, look
 
 ### Settings window
-- [~] Settings is one window named "OddSnap Settings", 800 x 640 (UI/SettingsWindow.xaml:8; W/M/L)
+- [~] Settings is one window named "OddSnap Settings", 800 x 640 (UI/SettingsWindow.xaml:8; W/M/L) (Rust: named "Settings" on Windows and the Mac)
 - [~] Smallest window size is 500 x 440 (UI/SettingsWindow.xaml:10; W/M/L)
 - [~] Opening height is 75% of the free screen height, never under 480 or over 634 (UI/Settings/SettingsWindow.Sidebar.cs:19; W/M/L)
 - [~] Window stays 12 inside the edges of the free screen area (UI/SettingsWindow.xaml.cs:230; W/M/L)
@@ -2342,7 +2342,6 @@ Not counted above. Copy them only on purpose.
 - [x] Each row has a picture, a name, a shortcut, a switch and a menu (UI/Settings/SettingsWindow.Toolbar.cs:67; W/M/L)
 - [~] Tools without a switch: the capture actions and other shortcuts (UI/Settings/SettingsWindow.Toolbar.cs:131; W/M/L)
 - [~] The drag handle only shows on the row under the mouse (UI/Settings/SettingsWindow.Toolbar.cs:107; W/M/L)
-- [~] All tools are on by default (Models/ToolDef.cs:121; W/M/L)
 - [~] A switched-off tool has a grayer name (UI/Settings/SettingsWindow.Toolbar.cs:153; W/M/L)
 - [~] Turning off the last capture tool is refused: "Keep at least one capture tool enabled." (UI/ToolListBuilder.cs:90; W/M/L)
 - [~] Drag rows to reorder, also between toolbar and More menu (UI/Settings/ToolRowDrag.cs:131; W/M/L)
@@ -2553,7 +2552,7 @@ Not counted above. Copy them only on purpose.
 - [x] Save capture history: on or off, default on (UI/SettingsWindow.xaml:3810, Models/AppSettings.cs:249; W/M/L) seen: M
 - [~] Auto-clear history: Never, 1 day, 7 days, 30 days, 3 months; default Never (UI/SettingsWindow.xaml:3830, Models/AppSettings.cs:273; W/M/L)
 - [~] Choosing an auto-clear time clears old items at once (UI/Settings/SettingsWindow.Recording.cs:104; W/M/L)
-- [~] Also delete the saved files: on or off, default off, goes to the Recycle Bin; on Mac and Linux it does nothing yet (UI/SettingsWindow.xaml:3872, Models/AppSettings.cs:274; W/M/L)
+- [~] Also delete the saved files: on or off, default off, goes to the Recycle Bin, or the trash on Mac and Linux (UI/SettingsWindow.xaml:3872, Models/AppSettings.cs:274; W/M/L)
 - [x] Show image search bar: on or off, default on (UI/SettingsWindow.xaml:3897, Models/AppSettings.cs:276; W/M/L) seen: M
 - [x] Find screenshots by their text: on or off, default on (UI/SettingsWindow.xaml:3917, Models/AppSettings.cs:279; W/M/L) seen: M
 - [~] Search index: Reset cache button, asks first (UI/SettingsWindow.xaml:3937; W/M/L)

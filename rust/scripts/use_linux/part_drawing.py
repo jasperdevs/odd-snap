@@ -83,6 +83,8 @@ first.Editor.button, first.Editor.press = drawn_button, drawn_press
 first.to_front = to_front
 first.STANDARD["TextFontFamily"] = "DejaVu Sans"
 second = borrow("editor2", SECOND, to_front=to_front, file_window=file_window, work_area=lambda: (0, 0, W, H))
+# Without what other checks left: drawings are found by what is in the file, and theirs is the same.
+next(one for one in CHECKS if one.name == "drawings are not kept").fresh = True
 
 
 @check("turning and flipping with the keys and the menu", "Rotate right (Ctrl+R) (Capture/RegionOverlayForm.EditorImage", "Rotate left (Ctrl+Shift+R)", "Flip sideways", "Flip upside down",

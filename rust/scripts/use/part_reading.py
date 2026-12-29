@@ -748,17 +748,23 @@ def _(t):
         began = time.time()
         wait("the message that there is no code in a text", lambda: ("Scan", "No QR/barcode found") in t.app.messages(), 20)
         print("     ", f"a text took {time.time() - began:.1f} seconds")
+    same("the clipboard", clipboard_kinds(), [])
+    same("history", len(t.app.history("code_entries")), before)
     t.app.calm()
     with Shown(t, Image.fromarray(noise), (200, 100)) as shown:
         take(t, "scan", shown.place)
         same("while it works", t.app.message("Scan"), "Reading code...")
-        # Squares of noise look like parts of codes everywhere, so this is the slowest that there is.
+        # Squares of noise look like parts of codes everywhere, so this is the slowest that there is. It gives up after 30 seconds.
+        # Some of it can be a code by chance, and then that is what it says.
         began = time.time()
         true("OddSnap answers meanwhile", t.app.answers())
-        wait("the message that there is no code in noise", lambda: ("Scan", "No QR/barcode found") in t.app.messages(), 150)
-        print("     ", f"noise took {time.time() - began:.1f} seconds")
-    same("the clipboard", clipboard_kinds(), [])
-    same("history", len(t.app.history("code_entries")), before)
+        ends = lambda: next((one for one in t.app.messages() if one != ("Scan", "Reading code...")), None)
+        try:
+            said = wait("an answer for noise", ends, 45)
+        except Fail as why:
+            raise Fail(f"{why}; it runs: {t.app.is_running()}, copied: {copied_text()!r}, codes: {t.app.history('code_entries')[before:]}")
+        print("     ", f"noise took {time.time() - began:.1f} seconds: {said}")
+        true(f"what it says: {said}", said == ("Scan", "No QR/barcode found") or said[0] in ("QR Code copied", "Barcode copied"))
 
 
 @check("the clipboard is taken while a code is read", "If copying fails it says \"QR Code found\" or \"Barcode found\"", errors=True, settings=READ)

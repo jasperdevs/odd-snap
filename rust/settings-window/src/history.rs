@@ -1031,12 +1031,9 @@ impl Gallery {
     /// Dragging starts a few pixels away from where the button went down.
     fn pointer_moved(&self, window: &Window, key: &str, card: &UIElement) -> Result<()> {
         let mut now = POINT::default();
-        // SAFETY: fills in the point, and only reads which buttons are down.
-        let down = unsafe {
-            GetCursorPos(&mut now);
-            let left = if GetSystemMetrics(SM_SWAPBUTTON) != 0 { VK_RBUTTON } else { VK_LBUTTON };
-            GetAsyncKeyState(i32::from(left)) < 0
-        };
+        // SAFETY: fills in the point.
+        unsafe { GetCursorPos(&mut now) };
+        let down = left_is_down();
         let Some(from) = self.pressed_at.get().filter(|_| down) else {
             self.pressed_at.set(down.then_some(now));
             return Ok(());
@@ -1056,6 +1053,15 @@ impl Gallery {
             })
         });
         Ok(())
+    }
+}
+
+/// Of the mouse, also for who has changed its buttons.
+pub fn left_is_down() -> bool {
+    // SAFETY: only reads.
+    unsafe {
+        let left = if GetSystemMetrics(SM_SWAPBUTTON) != 0 { VK_RBUTTON } else { VK_LBUTTON };
+        GetAsyncKeyState(i32::from(left)) < 0
     }
 }
 

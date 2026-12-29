@@ -83,6 +83,22 @@ pub fn on_click(button: &ButtonBase, run: impl Fn(IInspectable) -> Result<()> + 
     Ok(())
 }
 
+/// Two fast clicks on a switch are two clicks. Its own parts would make one double click of them, that nothing hears.
+pub fn count_every_click(switch: &ToggleSwitch) -> Result<()> {
+    fn each(part: &DependencyObject) -> Result<()> {
+        if let Ok(part) = part.cast::<UIElement>() {
+            part.SetIsDoubleTapEnabled(false)?;
+        }
+        for n in 0..VisualTreeHelper::GetChildrenCount(part)? {
+            each(&VisualTreeHelper::GetChild(part, n)?)?;
+        }
+        Ok(())
+    }
+    // It has no parts before that.
+    switch.Loaded(&routed(|sender| each(&sender.cast()?)))?;
+    Ok(())
+}
+
 pub fn routed(run: impl Fn(IInspectable) -> Result<()> + Send + 'static) -> RoutedEventHandler {
     RoutedEventHandler::new(move |sender, _| {
         reported(run(sender.ok()?.clone()));

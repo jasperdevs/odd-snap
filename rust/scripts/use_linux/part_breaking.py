@@ -59,15 +59,25 @@ def _(t):
         (DATA / "settings.json").chmod(0o600)
 
 
-@check("a capture while the settings are open", "The settings window hides before a capture")
+@check("a capture while the settings are open", "Settings and other windows are in screenshots by default", "With that setting off, they are left out")
 def _(t):
+    t.app.run("settings")
+    at_x, at_y = t.app.window(SETTINGS, 12).middle
+    time.sleep(0.8)
+    area = (at_x - 60, at_y - 40, at_x + 60, at_y + 40)
+    was = screen(area)
+    t.app.capture()
+    t.take(area)
+    true("the settings are in the picture", differs(t.picture(), was) < 0.02 and differs(t.picture(), page_picture(area)) > 0.5)
+    t.app.start({"ShowOddSnapUiInScreenshots": False})
     t.app.run("settings")
     at_x, at_y = t.app.window(SETTINGS, 12).middle
     time.sleep(0.8)
     t.app.capture()
     area = (at_x - 60, at_y - 40, at_x + 60, at_y + 40)
     t.take(area)
-    same("the page, not the settings", place_of(t.picture()), area)
+    same("the page, not the settings", place_of(t.picture(count=2)), area)
+    true("the settings are still open", t.app.windows(SETTINGS))
 
 
 @check("a capture while an editor asks about its changes")

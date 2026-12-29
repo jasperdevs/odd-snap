@@ -53,7 +53,8 @@ def _(t):
 
 @check("a click takes the window", "A plain click takes the outlined window", "Window detection takes the topmost window under the mouse")
 def _(t):
-    with Page("plain", "Below", "#c83214", "400x300+500+250", "free"), Page("plain", "Above", "#1432c8", "300x200+700+400", "free"):
+    with Page("plain", "Below", "#c83214", "400x300+500+250", "managed", "free"), Page("plain", "Above", "#1432c8", "300x200+700+400", "managed", "free") as above:
+        above.to_front()
         for n, (at_x, at_y, size, color) in enumerate(((560, 300, (400, 300), (200, 50, 20)), (800, 500, (300, 200), (20, 50, 200)))):
             t.app.capture()
             move(at_x + 4, at_y)
@@ -83,7 +84,7 @@ def _(t):
 
 @check("without finding windows a click takes everything", "On by default; the setting turns it off (", "A plain click with nothing outlined takes the whole capture screen", settings=QUIET)
 def _(t):
-    with Page("plain", "Not found", "#c83214", "400x300+500+250", "free"):
+    with Page("plain", "Not found", "#c83214", "400x300+500+250", "managed", "free"):
         t.app.capture()
         click(700, 400)
         t.app.no_overlay()
@@ -261,13 +262,16 @@ def _(t):
     bar, _ = t.app.says("Capture")
     said = " ".join(word for word, _ in t.app.said(bar))
     true(f"the size is there: {said}", "320" in said and "180" in said)
-    true(f"Cancel too: {said}", find_words("Cancel", t.app.said(bar)))
+    # Cancel is only an X, as in the C# app: dark lines on the light bar.
+    cancel = t.app.part("Cancel")
+    drawn_there = pixels(screen(cancel.area).convert("L"))
+    true(f"an X for Cancel: {int(drawn_there.min())} to {int(drawn_there.max())}", int(drawn_there.max()) - int(drawn_there.min()) > 100)
     t.app.press_words("Capture")
     t.app.no_overlay()
     same("where", place_of(t.picture()), FREE)
     t.app.capture()
     drag(*FREE)
-    t.app.press_words("Cancel")
+    t.app.press("Cancel")
     t.app.no_overlay()
     time.sleep(0.5)
     same("files", len(t.files()), 1)
@@ -417,8 +421,11 @@ def _(t):
         true(f"a line {name}: {line.mean():.2f}", line.mean() > 0.97)
         true(f"nothing beside it {name}: {beside.mean():.2f}", beside.mean() < 0.03)
     true("it is one pixel wide", changed[598:603, 300].sum() == 1 and changed[800, 898:903].sum() == 1)
-    colors = {tuple(color) for color in seen[600, 40:880].tolist()}
-    true(f"one color: {len(colors)}", len(colors) <= 2)
+    # As in the C# app the page is seen through it: 150 of 255 are the accent color, and the rest is the page.
+    for name, line, page in (("across", seen[600, 40:880], pattern((40, 600, 880, 601))[0]), ("across on the right", seen[600, 920:1880], pattern((920, 600, 1880, 601))[0]),
+                             ("down", seen[640:1040, 900], pattern((900, 640, 901, 1040))[:, 0]), ("down above", seen[120:580, 900], pattern((900, 120, 901, 580))[:, 0])):
+        off = abs(line - (page * 105 + numpy.array(ACCENT) * 150) / 255).max()
+        true(f"the accent color {name}: {off:.1f} off", off <= 2.5)
     same("the gap", int(changed[600, 896:905].sum()), 0)
     keys("esc")
 

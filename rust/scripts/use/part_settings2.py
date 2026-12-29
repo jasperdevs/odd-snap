@@ -1,16 +1,20 @@
 """More of the settings: services for uploads, the file with the settings, export and import, languages, light and dark, sizes."""
-import http.server
+import sys
 import threading
 import winreg
 
 import base
 from base import *
 
-_before = len(CHECKS)
+_before, _known = len(CHECKS), set(sys.modules)
 from part_settings import *
+from part_uploads import web
 
-# Those belong to the other file.
+# Those belong to the other files, which are read once more for their own when all files are counted.
 del CHECKS[_before:]
+for _name in set(sys.modules) - _known:
+    if _name.startswith("part_"):
+        del sys.modules[_name]
 
 TEXTS = HERE.parents[2] / "src/OddSnap/Localization"
 PAGE_NAMES = ["General", "Previews", "Tools", "Capture", "Recording", "OCR", "Stickers", "History", "Uploads", "About"]
@@ -231,49 +235,31 @@ def _(t):
 
 @mine("a test upload to a server on this computer", "Test upload sends a tiny picture to the chosen service", "A good test shows \"Upload works\" with the link", "A bad test shows the service name and the reason", errors=True)
 def _(t):
-    got, answers = [], []
-
-    class Server(http.server.BaseHTTPRequestHandler):
-        def do_POST(self):
-            got.append((self.headers.get("X-Test"), self.rfile.read(int(self.headers.get("Content-Length", 0)))))
-            status, text = answers[0]
-            self.send_response(status)
-            self.send_header("Content-Length", str(len(text)))
-            self.end_headers()
-            self.wfile.write(text)
-
-        def log_message(self, *_):
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        address = f"http://127.0.0.1:{server.server_port}"
-        link = f"{address}/tiny.png"
-        begin(t, {"ImageUploadDestination": 19, "ImageUploadSettings": {"CustomUploadUrl": f"{address}/up", "CustomFileFormName": "photo", "CustomResponseUrlPath": "data.link", "CustomHeaders": "X-Test: yes"}})
-        pane = Pane(t, "Uploads")
-        answers.append((200, json.dumps({"data": {"link": link}}).encode()))
-        pane.see("Test upload", BUTTON).click()
-        began, says = time.time(), []
-        while time.time() - began < 60 and not any(title == "Upload works" for title, _ in says):
-            time.sleep(0.3)
-            says += [one for one in t.app.messages() if one not in says]
-        took = f"after {time.time() - began:.0f} seconds it says {says}, and {len(got)} came to the server; {t.app.log()[-500:]}"
-        true(f"the link is in the message; {took}", any(title == "Upload works" and link in text for title, text in says))
-        true(f"it does not take long; {took}", time.time() - began < 20)
-        header, body = got[0]
-        same("the header", header, "yes")
-        true("the name of the field", b'name="photo"' in body or b"name=photo" in body)
-        start = body.index(b"\x89PNG")
-        with Image.open(io.BytesIO(body[start:])) as picture:
-            true(f"a tiny picture: {picture.size}", max(picture.size) <= 64)
-        answers[0] = (500, b"the disk is full")
-        pane.see("Test upload", BUTTON).click()
-        text = t.app.message("Upload failed")
-        true(f"the service is in {text!r}", "Custom HTTP" in text)
-        true(f"the reason is in {text!r}", "500" in text or "the disk is full" in text)
-    finally:
-        server.shutdown()
+    # Only https is allowed, in C# too.
+    server = web()
+    link = server.url("/tiny.png")
+    server.answer = 200, json.dumps({"data": {"link": link}})
+    begin(t, {"ImageUploadDestination": 19, "ImageUploadSettings": {"CustomUploadUrl": server.url("/up"), "CustomFileFormName": "photo", "CustomResponseUrlPath": "data.link", "CustomHeaders": "X-Test: yes"}})
+    pane = Pane(t, "Uploads")
+    pane.see("Test upload", BUTTON).click()
+    began, says = time.time(), []
+    while time.time() - began < 60 and not says:
+        time.sleep(0.3)
+        says = t.app.messages()
+    took = f"after {time.time() - began:.0f} seconds it says {says}, and {len(server.asked)} came to the server; {t.app.log()[-500:]}"
+    true(f"the link is in the message; {took}", any(title == "Upload works" and link in text for title, text in says))
+    true(f"it does not take long; {took}", time.time() - began < 20)
+    one = server.asked[0]
+    same("the header", one.headers.get("X-Test"), "yes")
+    true("the name of the field", b'name="photo"' in one.body or b"name=photo" in one.body)
+    with Image.open(io.BytesIO(one.body[one.body.index(b"\x89PNG"):])) as picture:
+        true(f"a tiny picture: {picture.size}", max(picture.size) <= 64)
+    server.answer = 500, "the disk is full"
+    pane.see("Test upload", BUTTON).click()
+    text = t.app.message("Upload failed", 20)
+    # C# calls it that in messages, and "Custom HTTP" in the list.
+    true(f"the service is in {text!r}", text.startswith("Custom: "))
+    true(f"the reason is in {text!r}", "500" in text or "the disk is full" in text)
 
 
 # The file

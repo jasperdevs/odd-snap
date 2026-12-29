@@ -12,7 +12,7 @@ class Clock:
         self.page = t.page
 
     def __enter__(self):
-        self.process = subprocess.Popen([sys.executable, str(HERE / "page.py"), "clock", str(WORK / "clock.jsonl"), *map(str, film.CLOCK)])
+        self.process = subprocess.Popen([sys.executable, "-c", MANAGED, str(HERE / "page.py"), "clock", str(WORK / "clock.jsonl"), *map(str, film.CLOCK)])
 
         def is_there():
             now = film.told(screen(film.CLOCK))
@@ -43,7 +43,7 @@ class Scroller:
             parts.append(WORK / f"{name}.png")
             Image.fromarray(picture if len(picture) else numpy.zeros((1, 700, 3), numpy.uint8)).save(parts[-1])
         log = WORK / f"scroller-{time.time_ns()}.jsonl"
-        self.process = subprocess.Popen([sys.executable, str(HERE / "page.py"), "scroller", str(log), *map(str, parts), *(str(self.how[name]) for name in ("header", "footer", "top"))])
+        self.process = subprocess.Popen([sys.executable, "-c", MANAGED, str(HERE / "page.py"), "scroller", str(log), *map(str, parts), *(str(self.how[name]) for name in ("header", "footer", "top"))])
         try:
             wait("the page that scrolls", log.exists, 20)
         except Exception:
@@ -70,11 +70,11 @@ def start_without_ffmpeg(t):
 
 
 def open_edit(t):
-    """The button in the middle at the bottom of the preview."""
-    left, _, right, bottom = t.app.preview().area
-    move((left + right) // 2, bottom - 60)
+    """The button in the middle at the bottom of the picture. Below that are two lines of text, which a capture has not."""
+    left, _, right, bottom = wait("the preview", lambda: next((one for one in reversed(t.app.corner()) if one.size[1] >= 100), None)).area
+    move((left + right) // 2, bottom - 130)
     time.sleep(0.4)
-    click((left + right) // 2, bottom - 24)
+    click((left + right) // 2, bottom - 90)
 
 
 def edited(t, clip=None):
@@ -97,7 +97,7 @@ def save_edit(t, how="ctrl+s", seconds=90):
 
 
 NAMES = [
-    "what moves is recorded, at the right time", "a page that stands still", "a very short one, and one stopped at once", "Stop with a double click",
+    "what moves is recorded, at the right time", "a page that stands still", "Stop with a double click",
     "two recordings, and the first is not touched", "history has it, or not", "in a folder of the month", "Pause leaves no gap", "Discard deletes it",
     "the bar can be dragged", "Stop takes everything away at once", "another one starts while the last is saved",
     "quitting saves what is recorded", "a program that is killed loses little", "Tab and Shift+Tab change the format", "a very small area is ignored", "the whole screen",
@@ -107,9 +107,19 @@ NAMES = [
     "by default no clicks and no keys", "typed text when all keys are wanted", "the ends are cut by themselves", "one that is too short is not cut",
     "the start is cut, as a new file", "scrolling with the wheel", "up is not joined", "a scrolling capture is thrown away",
 ]
+
+
+def pressed(t, *acts, **how):
+    """As on Windows, and says what it found, which tells what was shown when it is too much."""
+    shown = in_keys(t, *acts, **how)
+    print("     ", "shown:", [(one.place, round(one.seconds, 2)) for one in shown])
+    return shown
+
+
 film = borrow("recording", NAMES, Clock=Clock, Scroller=Scroller, without_ffmpeg=start_without_ffmpeg, edited=edited, save=save_edit,
               # What it says is drawn; the file is looked at instead.
               is_long=lambda *_, **__: time.sleep(0.4))
+in_keys, film.keys_in = film.keys_in, pressed
 PLAIN, AREA, bar, record, stop, saved = (getattr(film, name) for name in ("PLAIN", "AREA", "bar", "record", "stop", "saved"))
 
 
@@ -192,6 +202,25 @@ def _(t):
     shown = film.clocks(file)
     late = [film.when(n) - at for at, n in shown]
     true(f"{len(shown)} pictures at the right time", len(shown) > 10 and max(late) - min(late) < 0.4)
+
+
+@check("a very short one, and one stopped at once", errors=True, settings=PLAIN)
+def _(t):
+    film.chooser(t)
+    drag(*AREA)
+    wait("the bar", lambda: bar(t.app), 10)
+    stop(t)
+    # As on Windows: there may be no picture yet, and then it has to say so. That is drawn here.
+    said = lambda: [one for one in t.app.corner() if find_words("Recording error", t.app.said(one))]
+    told = wait("a file, or a message", lambda: copied_files() or [Said(" ".join(word for word, _ in t.app.said(one))) for one in said()], 20)
+    print("     ", "stopped at once:", told)
+    t.app.calm()
+    copy()
+    record(t)
+    stop(t)
+    file = saved(t)
+    film.is_from(film.first(file), 400, 300)
+    true("shorter than 2 seconds", film.about(file)["length"] < 2)
 
 
 @check("the end is cut", "O sets the end here", "Save replaces the original; Ctrl+S", settings=PLAIN)

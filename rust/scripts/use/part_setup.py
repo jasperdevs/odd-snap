@@ -7,7 +7,6 @@ import winreg
 
 import win32file
 
-import base
 from base import *
 
 FREE = (300, 300, 620, 480)
@@ -23,21 +22,6 @@ START_MENU = APP_DATA / "Microsoft/Windows/Start Menu/Programs/OddSnap.lnk"
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 LIST = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\OddSnap"
 LOOKS = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-
-
-def move(x, y):
-    """As a mouse that says itself where it is. The controls of Windows do not hear of a place set with SetCursorPos, so nothing
-    could be dragged, no tip came, and the rows of their menus took no click."""
-    # The whole desktop is 65536 wide and high.
-    left, top, width, height = (user32.GetSystemMetrics(n) for n in (76, 77, 78, 79))
-    to = lambda at, start, size: -(-(int(at) - start) * 65536 // size)
-    for by in (3, 0):
-        user32.mouse_event(0x1 | 0x4000 | 0x8000, to(max(x - by, left), left, width), to(y, top, height), 0, 0)
-        time.sleep(0.012)
-
-
-# Its clicks and drags move this way too. Each file of checks runs in a program of its own.
-base.move = move
 
 
 def manifest(folder, version=VERSION):
@@ -1018,6 +1002,8 @@ def _(t):
     try:
         notes.to_front()
         write("Seven green houses")
+        # The line that blinks would be read as a part of the last letter.
+        keys(*["enter"] * 6)
         time.sleep(0.4)
         same("what is written there", notes.text().strip(), "Seven green houses")
         left, top, right, _ = win32gui.GetWindowRect(notes.window)

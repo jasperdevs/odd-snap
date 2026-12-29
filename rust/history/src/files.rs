@@ -94,7 +94,7 @@ impl CaptureFiles {
         if self.connected.contains(&root) {
             return true;
         }
-        let connected = root.is_empty() || paths::root(path).is_dir();
+        let connected = root.is_empty() || paths::is_root_there(path);
         if connected { &mut self.connected } else { &mut self.disconnected }.insert(root);
         connected
     }
@@ -117,7 +117,7 @@ impl CaptureFiles {
             return false;
         }
         let root = root_key(path);
-        if root.is_empty() || !self.disconnected.contains(&root) && paths::root(path).is_dir() {
+        if root.is_empty() || !self.disconnected.contains(&root) && paths::is_root_there(path) {
             return true;
         }
         self.disconnected.insert(root);

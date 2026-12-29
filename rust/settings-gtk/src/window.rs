@@ -1,7 +1,7 @@
 //! The window itself, its menu and its pages. There is one at a time, on the thread that opened it.
 
 use crate::history::{is_there, Gallery};
-use crate::look::{describe, glyph, icon, is_in, label, logo, quoted, soon, start as start_gtk, tip, to_middle, Result, Scale};
+use crate::look::{describe, glyph, icon, is_in, label, logo, quoted, relabel, soon, start as start_gtk, tip, to_middle, Result, Scale};
 use crate::page::{is_button, list_of, put_tag, take_tag, text_in, At, Built, Made, Says, Writer};
 use crate::{dialogs, glyphs, keys, sizes, x11};
 use gtk4::prelude::*;
@@ -903,7 +903,7 @@ impl Window {
             enabled &= state.enabled;
             if let Made::Button(button) = made {
                 let label = state.label.checked_sub(1).and_then(|n| later.get(n)).unwrap_or(label);
-                button.set_label(&texts.translate(label));
+                relabel(button, &texts.translate(label));
             }
         }
         if made.whole().get_sensitive() != enabled {
@@ -917,7 +917,7 @@ impl Window {
         }
         let (modifiers, key) = self.values().shortcut(tool);
         let text = key_names::shortcut(modifiers, key, HERE).unwrap_or_else(|| texts.translate(words::ADD_SHORTCUT).into_owned());
-        button.set_label(&text);
+        relabel(button, &text);
         // A screen reader says the name of the tool, and then this.
         button.update_property(&[gtk4::accessible::Property::Description(&text)]);
     }

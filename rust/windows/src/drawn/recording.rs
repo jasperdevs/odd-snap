@@ -87,7 +87,7 @@ pub fn is_paused() -> Option<bool> {
 }
 
 fn buttons(text: &dyn Fn(&str) -> String, paused: Option<bool>) -> Vec<Button> {
-    let button = |id, icon, label: &str, shortcut, primary| Button { id, icon, label: text(label), shortcut, primary, shows_label: paused.is_none() };
+    let button = |id, icon, label: &str, shortcut, primary| Button { id, icon, label: text(label), shortcut, primary, shows_label: paused.is_none() && primary };
     match paused {
         None => vec![button("start", "record", "Start now", "Enter", true), button("cancel", "close", "Cancel", "Esc", false)],
         Some(paused) => vec![

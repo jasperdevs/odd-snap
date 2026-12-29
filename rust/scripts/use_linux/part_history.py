@@ -28,14 +28,36 @@ def show_picture(picture):
 NAMES = [
     "own copies when nothing is saved as a file", "an own copy as a JPEG", "a saved capture is only listed",
     "a history file that is busy", "quitting while the history file is busy", "deleted texts are wiped from the file", "90 days are cleared at the start",
-    "clearing by age with the files elsewhere", "a history file with a broken page", "a file that is no database at all",
+    "a history file with a broken page", "a file that is no database at all",
     "a repair that loses nothing keeps no copy, and pictures are read again", "days, ages and the count", "the list stays where it is after deleting",
     "small pictures are kept, and new ones made", "a click, Enter and Space open a capture", "a double click opens one editor", "copying from the menu",
     "deleting one from the menu and with the key", "very long names", "clear all asks three times", "texts are copied, opened and searched",
     "colors are copied and found by what they are", "the search field for images can be hidden", "what the search of pictures finds", "the exact words",
     "what is read again, and what never", "a new screenshot is read by itself", "a capture while the page is open",
 ]
-past = borrow("history", NAMES, choose=choose, show_picture=show_picture, READER="tesseract-v1")
+past = borrow("history", NAMES, choose=choose, show_picture=show_picture, READER="tesseract-v1", SETTINGS=SETTINGS)
+_shot = past.shot
+
+
+def shot(*what, path=None, **more):
+    """A drive of Windows that is not there is a disk that is not there. Here `Q:` would only be a name in the folder."""
+    return _shot(*what, path=path and re.sub(r"^[A-Z]:/", "/media/not-there/", path.replace("\\", "/")), **more)
+
+
+past.shot = shot
+
+
+@check("clearing by age with the files elsewhere", settings={"AutoIndexImages": False, "HistoryRetention": 1, "HistoryRetentionRecyclesFiles": True})
+def _(t):
+    # The C# app leaves them on Linux, which was a mistake: here they go to the trash of the desktop.
+    name = f"outside {time.time_ns()}.png"
+    old, young = past.shot(name, 3 * past.DAY, folder=past.OUTSIDE), past.shot("young.png", 60, folder=past.OUTSIDE)
+    past.begin(t, old, young)
+    wait("the old one left history", lambda: past.names_in_db(t) == ["young.png"], 15)
+    wait("the file is gone", lambda: not Path(old.path).exists())
+    same("it is whole in the trash", (TRASH / "files" / name).read_bytes() == old.data, True)
+    true("the trash knows where it was", (TRASH / "info" / f"{name}.trashinfo").exists())
+    true("the young one stays", Path(young.path).exists())
 
 
 @check("deleting some that are selected", "The found text of a deleted capture is deleted too", "What was drawn on a deleted capture is deleted too", "Delete selected asks once",
@@ -86,15 +108,15 @@ def _(t):
     wait("the pin has the color", lambda: color_at(*pin.middle) == past.GREEN)
 
 
-@check("a capture whose file is gone", settings={"AutoIndexImages": False})
+@check("a capture whose file is gone", "They stay listed when their drive is just not connected", settings={"AutoIndexImages": False})
 def _(t):
     # On a disk that is not there it stays on the page.
     past.begin(t, past.shot("gone.png", 60, path="/media/not-there/x/gone.png"), past.shot("here.png", 70))
     past.open_page(t)
     time.sleep(1)
-    if any(part.name.endswith("gone.png") for part in past.cards(t)):
-        past.card(t, "gone.png").click()
-        true("it says so", "gone.png" in t.app.message("File missing"))
+    same("both are kept", past.names_in_db(t), ["gone.png", "here.png"])
+    past.card(t, "gone.png").click()
+    true("it says so", "gone.png" in t.app.message("File missing"))
     same("no editor", t.app.windows(EDITOR), [])
     past.card(t, "here.png").click()
     t.app.window(EDITOR)

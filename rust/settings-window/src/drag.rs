@@ -39,7 +39,7 @@ pub struct Drag {
 }
 
 /// Everything is measured in the room of the page.
-fn corner(of: &UIElement, room: &UIElement) -> Result<Point> {
+pub fn corner(of: &UIElement, room: &UIElement) -> Result<Point> {
     of.TransformToVisual(room)?.TransformPoint(Point::default())
 }
 
@@ -82,7 +82,7 @@ pub fn listen(handle: &UIElement, id: &'static str, from: List) -> Result<()> {
 }
 
 impl Window {
-    fn room(&self) -> Result<UIElement> {
+    pub fn room(&self) -> Result<UIElement> {
         find(&self.root.borrow(), "page")
     }
 
@@ -262,12 +262,12 @@ impl Window {
 
     /// While a row is held, no key does anything but Escape, which puts it back.
     pub fn drag_takes(&self, message: &MSG) -> bool {
-        let is_held = self.drag.borrow().as_ref().is_some_and(|drag| drag.lifted.is_some());
+        let is_held = self.moves_button() || self.drag.borrow().as_ref().is_some_and(|drag| drag.lifted.is_some());
         if !is_held || !(WM_KEYFIRST..=WM_KEYLAST).contains(&message.message) {
             return false;
         }
         if message.message == WM_KEYDOWN && message.wParam == usize::from(VK_ESCAPE) {
-            reported(self.drop_tool(false));
+            reported(self.drop_button(false).and_then(|()| self.drop_tool(false)));
         }
         true
     }

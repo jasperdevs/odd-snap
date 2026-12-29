@@ -1106,7 +1106,8 @@ fn was_read(app: &Rc<App>, read: Read) {
             });
             let end = code.text.char_indices().nth(100).map(|(end, _)| end);
             let body = end.map_or(code.text.clone(), |end| format!("{}...", &code.text[..end]));
-            app.show(Message { title, body, picture, ..Default::default() });
+            // It was heard when the reading began.
+            app.show_quietly(Message { title, body, picture, ..Default::default() });
         }
     }
 }

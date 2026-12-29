@@ -84,10 +84,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [start, capture, editor, recording, settings]
+        part: [start, capture, editor, recording, settings, more_capture, more_drawing, more_pages]
     runs-on: macos-15
     name: Use ${{ matrix.part }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     defaults:
       run:
         shell: bash
@@ -132,7 +132,7 @@ jobs:
           sudo sqlite3 "$db" "SELECT service, client, auth_value FROM access WHERE service IN ('kTCCServiceAccessibility', 'kTCCServiceScreenCapture', 'kTCCServicePostEvent', 'kTCCServiceListenEvent');" || true
           sudo killall tccd || true
       - name: Use it
-        timeout-minutes: 22
+        timeout-minutes: 40
         env:
           PYTHONUTF8: 1
         run: python -u rust/scripts/use_mac/run.py "${{ matrix.part }}" --program "$HOME/OddSnap.app" --pictures pictures

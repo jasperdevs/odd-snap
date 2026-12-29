@@ -256,10 +256,18 @@ pub fn quoted(row: &impl IsA<adw::PreferencesRow>, text: &str) -> glib::GString 
 
 /// What a screen reader says. An empty help is left out.
 pub fn describe(widget: &impl IsA<gtk4::Accessible>, name: &str, help: &str) {
+    // The text that is shown in it would be said instead of the name.
+    widget.reset_relation(gtk4::AccessibleRelation::LabelledBy);
     widget.update_property(&[gtk4::accessible::Property::Label(name)]);
     if !help.is_empty() {
         widget.update_property(&[gtk4::accessible::Property::Description(help)]);
     }
+}
+
+/// Another text for a button that has a name from [`describe`], which GTK would forget.
+pub fn relabel(button: &(impl IsA<gtk4::Button> + IsA<gtk4::Accessible>), text: &str) {
+    button.set_label(text);
+    button.reset_relation(gtk4::AccessibleRelation::LabelledBy);
 }
 
 pub fn tip(widget: &impl IsA<gtk4::Widget>, text: &str) {

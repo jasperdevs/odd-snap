@@ -81,7 +81,8 @@ thread_local! {
 
 /// The windows that pictures of the screen should not have, for any thread.
 struct Kept {
-    area: Rect,
+    /// Nothing for one of GTK, which is moved without us.
+    area: Option<Rect>,
     is_shown: bool,
     in_captures: InCaptures,
     /// How many pictures are being taken without it.
@@ -130,9 +131,14 @@ pub fn is_kept_out(window: Window) -> bool {
     kept(|all| all.get(&window).is_some_and(|kept| is_out(kept.in_captures)))
 }
 
+/// One of ours that was just hidden can have the keyboard for a moment longer, as far as the window manager says.
+pub fn was_hidden(window: Window) -> bool {
+    OPEN.with_borrow(|open| open.get(&window).is_some_and(|own| !own.is_shown))
+}
+
 /// Whether one of those is at this place of the screen now.
 pub fn has_kept_out(at: Point) -> bool {
-    kept(|all| all.values().any(|kept| kept.is_shown && kept.area.contains(at)))
+    kept(|all| all.values().any(|kept| kept.is_shown && kept.area.is_some_and(|area| area.contains(at))))
 }
 
 fn is_out(in_captures: InCaptures) -> bool {
@@ -227,7 +233,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
     if start.is_click_through {
         set_shape(x, window, SK::INPUT, Some(&[]));
     }
-    let kept_out = Kept { area, is_shown: false, in_captures: start.in_captures, hidden: 0, shape: None };
+    let kept_out = Kept { area: Some(area), is_shown: false, in_captures: start.in_captures, hidden: 0, shape: None };
     if start.in_captures != InCaptures::Always {
         kept(|all| all.insert(window, kept_out));
     }
@@ -591,7 +597,7 @@ pub fn set_opacity(window: Handle, opacity: f32) {
 
 /// Remembers it for everyone who asks. Whether something changed.
 fn resized(window: Handle, area: Rect) -> bool {
-    kept(|all| all.get_mut(&id(window)).map(|kept| kept.area = area));
+    kept(|all| all.get_mut(&id(window)).map(|kept| kept.area = Some(area)));
     let Some((before, is_solid)) = with(window, |own| (std::mem::replace(&mut own.area, area), !own.start.blends)) else { return false };
     if let Some(x) = x::main().filter(|_| is_solid && (before.w, before.h) != (area.w, area.h)) {
         say_solid(x, id(window), area);
@@ -862,9 +868,22 @@ pub fn drag(window: Handle, file: &Path, picture: Option<&Image>) -> Result<bool
     done
 }
 
-/// X cannot leave a window out of pictures.
+/// X cannot leave a window out of pictures, so they are hidden for each. Those of GTK that are open now are found here.
 pub fn keep_out(keeps: bool) {
+    use gtk4::prelude::*;
     KEEPS_OUT.store(keeps, std::sync::atomic::Ordering::Relaxed);
+    if !gtk4::is_initialized_main_thread() {
+        return;
+    }
+    let number = |window: &gtk4::Widget| Some(window.downcast_ref::<gtk4::Window>()?.surface()?.downcast::<gdk4_x11::X11Surface>().ok()?.xid() as Window);
+    let open: Vec<Window> = gtk4::Window::list_toplevels().iter().filter_map(number).collect();
+    kept(|all| {
+        // Not one that is hidden right now: it is shown again after the picture.
+        all.retain(|window, kept| kept.area.is_some() || kept.hidden > 0 || open.contains(window));
+        for window in open {
+            all.entry(window).or_insert(Kept { area: None, is_shown: true, in_captures: InCaptures::Usually, hidden: 0, shape: None });
+        }
+    });
 }
 
 /// Nobody sees it, but it is still there.
@@ -888,7 +907,9 @@ pub fn hide_in(area: Option<Rect>) -> Vec<Handle> {
     let hidden = kept(|all| {
         let mut hidden = Vec::new();
         for (window, kept) in all.iter_mut() {
-            if is_out(kept.in_captures) && kept.is_shown && area.is_none_or(|area| !area.intersect(kept.area).is_empty()) {
+            // One that is closed has no place any more.
+            let is_there = |place: Rect| area.is_none_or(|area| !area.intersect(place).is_empty());
+            if is_out(kept.in_captures) && kept.is_shown && kept.area.or_else(|| x.area(*window)).is_some_and(is_there) {
                 kept.hidden += 1;
                 if kept.hidden == 1 {
                     vanish(x, *window);

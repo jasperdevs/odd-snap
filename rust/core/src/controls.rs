@@ -186,10 +186,16 @@ impl Controls {
         round_window((self.area.w, self.area.h), self.look.px(SURFACE_RADIUS), self.look.surface, |to| self.draw(to, icons, fonts, corner))
     }
 
+    /// Never over the area that is captured, when there is room elsewhere.
+    pub fn place_of_tip(&self, size: (i32, i32), button: Rect) -> Rect {
+        let place = if self.area.y < self.region.y { labels::place_tip_above } else { labels::place_tip };
+        place(&self.look, size, button, self.area, self.screen)
+    }
+
     /// The tip of the button under the pointer as a window by itself, and its place.
     pub fn tip_picture(&self, fonts: &mut dyn Fonts) -> Option<(Rect, Image)> {
         let (text, button) = self.tip()?;
-        let place = labels::place_tip(&self.look, labels::tip(&self.look, fonts, &text), button, self.area, self.screen);
+        let place = self.place_of_tip(labels::tip(&self.look, fonts, &text), button);
         let radius = self.look.px(CONTROL_RADIUS);
         let here = Rect::new(0, 0, place.w, place.h);
         Some((place, round_window((place.w, place.h), radius, self.look.surface, |to| labels::draw_tip(to, &self.look, fonts, &text, here))))
@@ -347,6 +353,17 @@ mod tests {
         assert_eq!(place(Rect::new(500, 0, 400, 1080)), Rect::new(916, 520, 300, 40));
         assert_eq!(place(Rect::new(1000, 0, 920, 1080)), Rect::new(684, 520, 300, 40));
         assert_eq!(place(SCREEN), Rect::new(810, 12, 300, 40));
+    }
+
+    #[test]
+    fn a_tip_is_not_over_what_is_recorded() {
+        for region in [Rect::new(500, 300, 400, 300), Rect::new(500, 10, 400, 300), Rect::new(500, 60, 400, 900)] {
+            let c = controls(region);
+            let tip = c.place_of_tip((80, 24), c.buttons[1].1);
+            assert!(tip.intersect(c.area).is_empty() && SCREEN.intersect(tip) == tip, "{region:?}: {tip:?}");
+            // Only a bar right at the top has no room above it.
+            assert!(tip.intersect(region).is_empty() || c.area.y < 30, "{region:?}: {tip:?}");
+        }
     }
 
     #[test]

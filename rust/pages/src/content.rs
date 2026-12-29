@@ -1289,7 +1289,7 @@ fn about() -> Vec<Group> {
                     button("Open release", "update")
                         .name("Open or install update")
                         .hint("Open or install the latest release")
-                        .later(&["Update", "Cancel"])
+                        .later(&["Update", "Cancel", "Updating..."])
                         .shown(Rule::Fact(Fact::NewVersion)),
                 )
                 .live("update"),

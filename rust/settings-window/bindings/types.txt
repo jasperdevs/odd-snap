@@ -6,13 +6,9 @@ Windows.Foundation.Point
 Windows.Foundation.PropertyValue
 Windows.Foundation.Size
 Windows.Storage.Streams.IBuffer
-Windows.ApplicationModel.DataTransfer.DataPackageOperation
 Windows.System.VirtualKey
 Windows.UI.Xaml.Application
 Windows.UI.Xaml.DependencyObject
-Windows.UI.Xaml.DragEventArgs
-Windows.UI.Xaml.DragEventHandler
-Windows.UI.Xaml.DragStartingEventArgs
 Windows.UI.Xaml.ElementTheme
 Windows.UI.Xaml.FlowDirection
 Windows.UI.Xaml.FocusState

@@ -1,6 +1,7 @@
 //! Pressing a new shortcut.
 
 use crate::key_codes::{self, ESCAPE, TAB};
+use crate::look::relabel;
 use crate::window::{with, Window};
 use gtk4::glib::translate::IntoGlib;
 use gtk4::prelude::*;
@@ -113,7 +114,7 @@ impl Window {
 
     pub fn hear(&self, tool: &'static str, button: &gtk4::Button) {
         self.stop_hearing();
-        button.set_label(&self.texts().translate(words::PRESS_KEYS));
+        relabel(button, &self.texts().translate(words::PRESS_KEYS));
         self.hearing.replace(Some(Hearing { tool, button: button.clone() }));
         listens(true);
     }

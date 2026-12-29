@@ -136,6 +136,17 @@ def clocks(file):
     return good
 
 
+def is_in_time(late):
+    """`late`: for each picture, what the clock in it says minus when it is shown. The clock is a program too and can stand still
+    for a moment, so a few pictures may be further off."""
+    low, high = numpy.percentile(late, [5, 95])
+    half = len(late) // 2
+    drift = numpy.median(late[half:]) - numpy.median(late[:half])
+    facts = f"most within {high - low:.2f} s, all within {max(late) - min(late):.2f} s, {drift:+.2f} s from the first half to the second"
+    print("     ", facts)
+    true(f"the time in it is right: {facts}; {[round(float(one - low), 2) for one in late]}", high - low < 0.35 and max(late) - min(late) < 0.6 and abs(drift) < 0.15)
+
+
 def around(values):
     """The middle of numbers that start again after 255."""
     angles = values * (2 * math.pi / 256)
@@ -269,7 +280,7 @@ def _(t):
     same("sound", found["sound"], None)
     shown = [(at, when(n)) for at, n in clocks(file)]
     late = [real - at for at, real in shown]
-    true(f"the time in it is right: {min(late):.2f} to {max(late):.2f}", max(late) - min(late) < 0.35)
+    is_in_time(late)
     true(f"it only goes on", all(b[1] >= a[1] for a, b in zip(shown, shown[1:])))
     true(f"it ends when it was stopped: {ended - shown[-1][1]:.2f}", -0.6 < ended - shown[-1][1] < 0.5)
     true(f"it starts at once: {shown[0][1] - began:.2f}", shown[0][1] < began + 0.8)
@@ -1052,7 +1063,7 @@ def _(t):
     same("how often", data[where + 13:where + 15], b"\0\0")
     shown = clocks(file)
     late = [when(n) - at for at, n in shown]
-    true(f"the time in it is right: {min(late):.2f} to {max(late):.2f}", max(late) - min(late) < 0.35)
+    is_in_time(late)
     steps = numpy.diff([at for at, _ in shown])
     true(f"{len(shown)} pictures, the shortest {min(steps):.3f} s", min(steps) >= 0.029 and numpy.median(steps) < 0.06)
     t.app.start(PLAIN)
@@ -1990,7 +2001,13 @@ def same_page(picture, expected, columns=slice(None)):
     found = pixels(picture)
     same("the size", found.shape, expected.shape)
     wrong = (found[:, columns] != expected[:, columns]).any(axis=(1, 2))
-    true(f"{int(wrong.sum())} rows are not those of the page, the first is {int(wrong.argmax())}", not wrong.any())
+    if wrong.any():
+        # Which rows of the page they are instead: all from a little higher up means that a picture was half painted.
+        def from_where(y):
+            near = range(max(0, y - 500), min(len(expected), y + 500))
+            return next((other - y for other in sorted(near, key=lambda other: abs(other - y)) if (expected[other, columns] == found[y, columns]).all()), None)
+        rows = numpy.flatnonzero(wrong)
+        raise Fail(f"{len(rows)} rows are not those of the page, from {rows[0]} to {rows[-1]}; row and how far away it is on the page: {[(int(y), from_where(int(y))) for y in rows[:60]]}")
 
 
 @check("scrolling with the wheel", "Enter or Finish ends it", "The result is saved or opened in the editor like other captures", "Screen readers can read it (Capture/CaptureControlBar.cs:95", settings=PLAIN)
@@ -2303,8 +2320,11 @@ def scroller(log, how):
             view[:, -16:] = 235
             thumb = int(at[0] / how.tall * high)
             view[thumb:thumb + high * high // how.tall, -13:-3] = 120
+        whole = ImageWin.Dib(Image.fromarray(numpy.concatenate([header, view, footer])))
         device, paper = win32gui.BeginPaint(window)
-        ImageWin.Dib(Image.fromarray(numpy.concatenate([header, view, footer]))).expose(device)
+        # Right after Windows showed the last one, so that it never shows a half painted one.
+        ctypes.windll.dwmapi.DwmFlush()
+        whole.expose(device)
         win32gui.EndPaint(window, paper)
         return 0
 
@@ -2314,8 +2334,8 @@ def scroller(log, how):
         at[0] = min(max(before - by * how.pace, 0), how.tall - high)
         file.write(json.dumps({"by": by, "time": time.time(), "moved": before != at[0], "top": at[0]}) + "\n")
         file.flush()
+        # Painted when no more turns are waiting.
         win32gui.InvalidateRect(window, None, False)
-        win32gui.UpdateWindow(window)
         return 0
 
     kind = win32gui.WNDCLASS()

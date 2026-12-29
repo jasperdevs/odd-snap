@@ -471,6 +471,21 @@ impl AutoSuggestBox {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -648,6 +663,16 @@ impl AutoSuggestBox {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -686,36 +711,6 @@ impl AutoSuggestBox {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -906,21 +901,6 @@ impl AutoSuggestBox {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -1817,6 +1797,21 @@ impl Button {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -1945,6 +1940,16 @@ impl Button {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -1983,36 +1988,6 @@ impl Button {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -2203,21 +2178,6 @@ impl Button {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -2606,6 +2566,21 @@ impl ButtonBase {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -2734,6 +2709,16 @@ impl ButtonBase {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -2772,36 +2757,6 @@ impl ButtonBase {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -2992,21 +2947,6 @@ impl ButtonBase {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -3325,6 +3265,21 @@ impl Canvas {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -3464,6 +3419,16 @@ impl Canvas {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -3502,36 +3467,6 @@ impl Canvas {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -3722,21 +3657,6 @@ impl Canvas {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -4131,6 +4051,21 @@ impl ComboBox {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -4344,6 +4279,16 @@ impl ComboBox {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -4382,36 +4327,6 @@ impl ComboBox {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -4602,21 +4517,6 @@ impl ComboBox {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -5021,6 +4921,21 @@ impl ContentControl {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -5149,6 +5064,16 @@ impl ContentControl {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -5187,36 +5112,6 @@ impl ContentControl {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -5407,21 +5302,6 @@ impl ContentControl {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -5822,6 +5702,21 @@ impl ContentDialog {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -5950,6 +5845,16 @@ impl ContentDialog {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -5988,36 +5893,6 @@ impl ContentDialog {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -6208,21 +6083,6 @@ impl ContentDialog {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -6694,6 +6554,21 @@ impl Control {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -6822,6 +6697,16 @@ impl Control {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -6860,36 +6745,6 @@ impl Control {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -7082,21 +6937,6 @@ impl Control {
             .ok()
         }
     }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<TypedEventHandler<UIElement, ContextRequestedEventArgs>>,
@@ -7256,58 +7096,6 @@ impl windows_core::RuntimeType for CornerRadius {
     const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
         b"struct(Windows.UI.Xaml.CornerRadius;f8;f8;f8;f8)",
     );
-}
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct DataPackageOperation(pub u32);
-impl DataPackageOperation {
-    pub const None: Self = Self(0u32);
-    pub const Copy: Self = Self(1u32);
-    pub const Move: Self = Self(2u32);
-    pub const Link: Self = Self(4u32);
-    pub const NewTarget: Self = Self(1073741824u32);
-    pub const BackgroundTarget: Self = Self(536870912u32);
-}
-impl windows_core::TypeKind for DataPackageOperation {
-    type TypeKind = windows_core::CopyType;
-}
-impl windows_core::RuntimeType for DataPackageOperation {
-    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
-        b"enum(Windows.ApplicationModel.DataTransfer.DataPackageOperation;u4)",
-    );
-}
-impl DataPackageOperation {
-    pub const fn contains(&self, other: Self) -> bool {
-        self.0 & other.0 == other.0
-    }
-}
-impl core::ops::BitOr for DataPackageOperation {
-    type Output = Self;
-    fn bitor(self, other: Self) -> Self {
-        Self(self.0 | other.0)
-    }
-}
-impl core::ops::BitAnd for DataPackageOperation {
-    type Output = Self;
-    fn bitand(self, other: Self) -> Self {
-        Self(self.0 & other.0)
-    }
-}
-impl core::ops::BitOrAssign for DataPackageOperation {
-    fn bitor_assign(&mut self, other: Self) {
-        self.0.bitor_assign(other.0)
-    }
-}
-impl core::ops::BitAndAssign for DataPackageOperation {
-    fn bitand_assign(&mut self, other: Self) {
-        self.0.bitand_assign(other.0)
-    }
-}
-impl core::ops::Not for DataPackageOperation {
-    type Output = Self;
-    fn not(self) -> Self {
-        Self(self.0.not())
-    }
 }
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -7510,246 +7298,6 @@ impl windows_core::RuntimeName for DesktopWindowXamlSourceTakeFocusRequestedEven
 }
 unsafe impl Send for DesktopWindowXamlSourceTakeFocusRequestedEventArgs {}
 unsafe impl Sync for DesktopWindowXamlSourceTakeFocusRequestedEventArgs {}
-#[repr(transparent)]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DragEventArgs(windows_core::IUnknown);
-windows_core::imp::interface_hierarchy!(
-    DragEventArgs,
-    windows_core::IUnknown,
-    windows_core::IInspectable
-);
-windows_core::imp::required_hierarchy!(DragEventArgs, RoutedEventArgs);
-impl DragEventArgs {
-    pub fn Handled(&self) -> windows_core::Result<bool> {
-        let this = self;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Handled)(
-                windows_core::Interface::as_raw(this),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn SetHandled(&self, value: bool) -> windows_core::Result<()> {
-        let this = self;
-        unsafe {
-            (windows_core::Interface::vtable(this).SetHandled)(
-                windows_core::Interface::as_raw(this),
-                value,
-            )
-            .ok()
-        }
-    }
-    pub fn GetPosition<P0>(&self, relativeto: P0) -> windows_core::Result<Point>
-    where
-        P0: windows_core::Param<UIElement>,
-    {
-        let this = self;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).GetPosition)(
-                windows_core::Interface::as_raw(this),
-                relativeto.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn SetAcceptedOperation(&self, value: DataPackageOperation) -> windows_core::Result<()> {
-        let this = &windows_core::Interface::cast::<IDragEventArgs2>(self)?;
-        unsafe {
-            (windows_core::Interface::vtable(this).SetAcceptedOperation)(
-                windows_core::Interface::as_raw(this),
-                value,
-            )
-            .ok()
-        }
-    }
-}
-impl windows_core::RuntimeType for DragEventArgs {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_class::<Self, IDragEventArgs>();
-}
-unsafe impl windows_core::Interface for DragEventArgs {
-    type Vtable = <IDragEventArgs as windows_core::Interface>::Vtable;
-    const IID: windows_core::GUID = <IDragEventArgs as windows_core::Interface>::IID;
-}
-impl windows_core::RuntimeName for DragEventArgs {
-    const NAME: &'static str = "Windows.UI.Xaml.DragEventArgs";
-}
-unsafe impl Send for DragEventArgs {}
-unsafe impl Sync for DragEventArgs {}
-windows_core::imp::define_interface!(
-    DragEventHandler,
-    DragEventHandler_Vtbl,
-    0x2ab1a205_1e73_4bcf_aabc_57b97e21961d
-);
-impl windows_core::RuntimeType for DragEventHandler {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_interface::<Self>();
-}
-impl DragEventHandler {
-    pub fn new<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<DragEventArgs>,
-            ) -> windows_core::Result<()>
-            + Send
-            + 'static,
-    >(
-        invoke: F,
-    ) -> Self {
-        let com = DragEventHandlerBox {
-            vtable: &DragEventHandlerBox::<F>::VTABLE,
-            count: windows_core::imp::RefCount::new(1),
-            invoke,
-        };
-        unsafe { core::mem::transmute(windows_core::imp::Box::new(com)) }
-    }
-}
-#[repr(C)]
-#[doc(hidden)]
-pub struct DragEventHandler_Vtbl {
-    base__: windows_core::IUnknown_Vtbl,
-    Invoke: unsafe extern "system" fn(
-        this: *mut core::ffi::c_void,
-        sender: *mut core::ffi::c_void,
-        e: *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-}
-#[repr(C)]
-struct DragEventHandlerBox<
-    F: Fn(
-            windows_core::Ref<windows_core::IInspectable>,
-            windows_core::Ref<DragEventArgs>,
-        ) -> windows_core::Result<()>
-        + Send
-        + 'static,
-> {
-    vtable: *const DragEventHandler_Vtbl,
-    invoke: F,
-    count: windows_core::imp::RefCount,
-}
-impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<DragEventArgs>,
-            ) -> windows_core::Result<()>
-            + Send
-            + 'static,
-    > DragEventHandlerBox<F>
-{
-    const VTABLE: DragEventHandler_Vtbl = DragEventHandler_Vtbl {
-        base__: windows_core::IUnknown_Vtbl {
-            QueryInterface: Self::QueryInterface,
-            AddRef: Self::AddRef,
-            Release: Self::Release,
-        },
-        Invoke: Self::Invoke,
-    };
-    unsafe extern "system" fn QueryInterface(
-        this: *mut core::ffi::c_void,
-        iid: *const windows_core::GUID,
-        interface: *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT {
-        unsafe {
-            let this = this as *mut *mut core::ffi::c_void as *mut Self;
-            if iid.is_null() || interface.is_null() {
-                return windows_core::HRESULT(-2147467261);
-            }
-            *interface = if *iid == <DragEventHandler as windows_core::Interface>::IID
-                || *iid == <windows_core::IUnknown as windows_core::Interface>::IID
-                || *iid == <windows_core::imp::IAgileObject as windows_core::Interface>::IID
-            {
-                &mut (*this).vtable as *mut _ as _
-            } else if *iid == <windows_core::imp::IMarshal as windows_core::Interface>::IID {
-                (*this).count.add_ref();
-                return windows_core::imp::marshaler(
-                    core::mem::transmute(&mut (*this).vtable as *mut _ as *mut core::ffi::c_void),
-                    interface,
-                );
-            } else {
-                core::ptr::null_mut()
-            };
-            if (*interface).is_null() {
-                windows_core::HRESULT(-2147467262)
-            } else {
-                (*this).count.add_ref();
-                windows_core::HRESULT(0)
-            }
-        }
-    }
-    unsafe extern "system" fn AddRef(this: *mut core::ffi::c_void) -> u32 {
-        unsafe {
-            let this = this as *mut *mut core::ffi::c_void as *mut Self;
-            (*this).count.add_ref()
-        }
-    }
-    unsafe extern "system" fn Release(this: *mut core::ffi::c_void) -> u32 {
-        unsafe {
-            let this = this as *mut *mut core::ffi::c_void as *mut Self;
-            let remaining = (*this).count.release();
-            if remaining == 0 {
-                let _ = windows_core::imp::Box::from_raw(this);
-            }
-            remaining
-        }
-    }
-    unsafe extern "system" fn Invoke(
-        this: *mut core::ffi::c_void,
-        sender: *mut core::ffi::c_void,
-        e: *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT {
-        unsafe {
-            let this = &mut *(this as *mut *mut core::ffi::c_void as *mut Self);
-            (this.invoke)(
-                core::mem::transmute_copy(&sender),
-                core::mem::transmute_copy(&e),
-            )
-            .into()
-        }
-    }
-}
-#[repr(transparent)]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DragStartingEventArgs(windows_core::IUnknown);
-windows_core::imp::interface_hierarchy!(
-    DragStartingEventArgs,
-    windows_core::IUnknown,
-    windows_core::IInspectable
-);
-windows_core::imp::required_hierarchy!(DragStartingEventArgs, RoutedEventArgs);
-impl DragStartingEventArgs {
-    pub fn GetPosition<P0>(&self, relativeto: P0) -> windows_core::Result<Point>
-    where
-        P0: windows_core::Param<UIElement>,
-    {
-        let this = self;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).GetPosition)(
-                windows_core::Interface::as_raw(this),
-                relativeto.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-}
-impl windows_core::RuntimeType for DragStartingEventArgs {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_class::<Self, IDragStartingEventArgs>();
-}
-unsafe impl windows_core::Interface for DragStartingEventArgs {
-    type Vtable = <IDragStartingEventArgs as windows_core::Interface>::Vtable;
-    const IID: windows_core::GUID = <IDragStartingEventArgs as windows_core::Interface>::IID;
-}
-impl windows_core::RuntimeName for DragStartingEventArgs {
-    const NAME: &'static str = "Windows.UI.Xaml.DragStartingEventArgs";
-}
-unsafe impl Send for DragStartingEventArgs {}
-unsafe impl Sync for DragStartingEventArgs {}
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Duration {
@@ -8528,6 +8076,21 @@ impl FrameworkElement {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -8668,6 +8231,16 @@ impl FrameworkElement {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -8706,36 +8279,6 @@ impl FrameworkElement {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -8926,21 +8469,6 @@ impl FrameworkElement {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -11817,22 +11345,10 @@ pub struct IControlOverrides_Vtbl {
         *mut core::ffi::c_void,
         *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
-    pub OnDragEnter: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-    pub OnDragLeave: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-    pub OnDragOver: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-    pub OnDrop: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    OnDragEnter: usize,
+    OnDragLeave: usize,
+    OnDragOver: usize,
+    OnDrop: usize,
 }
 windows_core::imp::define_interface!(
     IControlOverrides6,
@@ -12154,122 +11670,6 @@ pub struct IDesktopWindowXamlSourceTakeFocusRequestedEventArgs_Vtbl {
     pub Request: unsafe extern "system" fn(
         *mut core::ffi::c_void,
         *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-}
-windows_core::imp::define_interface!(
-    IDragEventArgs,
-    IDragEventArgs_Vtbl,
-    0xb440c7c3_02b4_4980_9342_25dae1c0f188
-);
-impl windows_core::RuntimeType for IDragEventArgs {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_interface::<Self>();
-}
-#[repr(C)]
-#[doc(hidden)]
-pub struct IDragEventArgs_Vtbl {
-    pub base__: windows_core::IInspectable_Vtbl,
-    pub Handled:
-        unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
-    pub SetHandled:
-        unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
-    Data: usize,
-    SetData: usize,
-    pub GetPosition: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut Point,
-    ) -> windows_core::HRESULT,
-}
-windows_core::imp::define_interface!(
-    IDragEventArgs2,
-    IDragEventArgs2_Vtbl,
-    0x26336658_2917_411d_bfc3_2f22471cbbe7
-);
-impl windows_core::RuntimeType for IDragEventArgs2 {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_interface::<Self>();
-}
-#[repr(C)]
-#[doc(hidden)]
-pub struct IDragEventArgs2_Vtbl {
-    pub base__: windows_core::IInspectable_Vtbl,
-    DataView: usize,
-    DragUIOverride: usize,
-    Modifiers: usize,
-    pub AcceptedOperation: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut DataPackageOperation,
-    ) -> windows_core::HRESULT,
-    pub SetAcceptedOperation: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        DataPackageOperation,
-    ) -> windows_core::HRESULT,
-    GetDeferral: usize,
-}
-windows_core::imp::define_interface!(
-    IDragEventArgs3,
-    IDragEventArgs3_Vtbl,
-    0xd04fc3c6_8119_427a_8152_5f9550cc0416
-);
-impl windows_core::RuntimeType for IDragEventArgs3 {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_interface::<Self>();
-}
-#[repr(C)]
-#[doc(hidden)]
-pub struct IDragEventArgs3_Vtbl {
-    pub base__: windows_core::IInspectable_Vtbl,
-    pub AllowedOperations: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut DataPackageOperation,
-    ) -> windows_core::HRESULT,
-}
-windows_core::imp::define_interface!(
-    IDragStartingEventArgs,
-    IDragStartingEventArgs_Vtbl,
-    0x6800d3fa_90b8_46f9_8e30_5ac25f73f0f9
-);
-impl windows_core::RuntimeType for IDragStartingEventArgs {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_interface::<Self>();
-}
-#[repr(C)]
-#[doc(hidden)]
-pub struct IDragStartingEventArgs_Vtbl {
-    pub base__: windows_core::IInspectable_Vtbl,
-    pub Cancel:
-        unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
-    pub SetCancel: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
-    Data: usize,
-    DragUI: usize,
-    GetDeferral: usize,
-    pub GetPosition: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut Point,
-    ) -> windows_core::HRESULT,
-}
-windows_core::imp::define_interface!(
-    IDragStartingEventArgs2,
-    IDragStartingEventArgs2_Vtbl,
-    0xd855e08e_44b6_4211_bd0b_7fddbb6e8231
-);
-impl windows_core::RuntimeType for IDragStartingEventArgs2 {
-    const SIGNATURE: windows_core::imp::ConstBuffer =
-        windows_core::imp::ConstBuffer::for_interface::<Self>();
-}
-#[repr(C)]
-#[doc(hidden)]
-pub struct IDragStartingEventArgs2_Vtbl {
-    pub base__: windows_core::IInspectable_Vtbl,
-    pub AllowedOperations: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut DataPackageOperation,
-    ) -> windows_core::HRESULT,
-    pub SetAllowedOperations: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        DataPackageOperation,
     ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_interface!(
@@ -19940,32 +19340,16 @@ pub struct IUIElement_Vtbl {
     ) -> windows_core::HRESULT,
     pub RemoveLostFocus:
         unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
-    pub DragEnter: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut i64,
-    ) -> windows_core::HRESULT,
+    DragEnter: usize,
     pub RemoveDragEnter:
         unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
-    pub DragLeave: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut i64,
-    ) -> windows_core::HRESULT,
+    DragLeave: usize,
     pub RemoveDragLeave:
         unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
-    pub DragOver: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut i64,
-    ) -> windows_core::HRESULT,
+    DragOver: usize,
     pub RemoveDragOver:
         unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
-    pub Drop: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut i64,
-    ) -> windows_core::HRESULT,
+    Drop: usize,
     pub RemoveDrop: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
     pub PointerPressed: unsafe extern "system" fn(
         *mut core::ffi::c_void,
@@ -20152,21 +19536,13 @@ pub struct IUIElement3_Vtbl {
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
     pub SetCanDrag:
         unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
-    pub DragStarting: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut i64,
-    ) -> windows_core::HRESULT,
+    DragStarting: usize,
     pub RemoveDragStarting:
         unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
     DropCompleted: usize,
     pub RemoveDropCompleted:
         unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
-    pub StartDragAsync: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    StartDragAsync: usize,
 }
 windows_core::imp::define_interface!(
     IUIElement4,
@@ -21553,6 +20929,21 @@ impl Image {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -21705,6 +21096,16 @@ impl Image {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -21743,36 +21144,6 @@ impl Image {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -21963,21 +21334,6 @@ impl Image {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -22584,6 +21940,21 @@ impl ItemsControl {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -22773,6 +22144,16 @@ impl ItemsControl {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -22811,36 +22192,6 @@ impl ItemsControl {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -23031,21 +22382,6 @@ impl ItemsControl {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -23570,6 +22906,21 @@ impl ListViewBase {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -23823,6 +23174,16 @@ impl ListViewBase {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -23861,36 +23222,6 @@ impl ListViewBase {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -24081,21 +23412,6 @@ impl ListViewBase {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -24627,6 +23943,21 @@ impl MenuFlyoutItem {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -24803,6 +24134,16 @@ impl MenuFlyoutItem {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -24841,36 +24182,6 @@ impl MenuFlyoutItem {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -25061,21 +24372,6 @@ impl MenuFlyoutItem {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -25429,6 +24725,21 @@ impl MenuFlyoutItemBase {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -25557,6 +24868,16 @@ impl MenuFlyoutItemBase {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -25595,36 +24916,6 @@ impl MenuFlyoutItemBase {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -25815,21 +25106,6 @@ impl MenuFlyoutItemBase {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -26165,6 +25441,21 @@ impl MenuFlyoutSubItem {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -26325,6 +25616,16 @@ impl MenuFlyoutSubItem {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -26363,36 +25664,6 @@ impl MenuFlyoutSubItem {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -26583,21 +25854,6 @@ impl MenuFlyoutSubItem {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -26850,6 +26106,21 @@ impl Panel {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -27001,6 +26272,16 @@ impl Panel {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -27039,36 +26320,6 @@ impl Panel {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -27259,21 +26510,6 @@ impl Panel {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -27622,6 +26858,21 @@ impl PasswordBox {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -27796,6 +27047,16 @@ impl PasswordBox {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -27834,36 +27095,6 @@ impl PasswordBox {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -28054,21 +27285,6 @@ impl PasswordBox {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -28669,6 +27885,21 @@ impl Popup {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -28834,6 +28065,16 @@ impl Popup {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -28872,36 +28113,6 @@ impl Popup {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -29092,21 +28303,6 @@ impl Popup {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -29455,6 +28651,21 @@ impl ProgressBar {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -29641,6 +28852,16 @@ impl ProgressBar {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -29679,36 +28900,6 @@ impl ProgressBar {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -29899,21 +29090,6 @@ impl ProgressBar {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -30295,6 +29471,21 @@ impl RangeBase {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -30471,6 +29662,16 @@ impl RangeBase {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -30509,36 +29710,6 @@ impl RangeBase {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -30729,21 +29900,6 @@ impl RangeBase {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -31581,6 +30737,21 @@ impl ScrollViewer {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -31771,6 +30942,16 @@ impl ScrollViewer {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -31809,36 +30990,6 @@ impl ScrollViewer {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -32029,21 +31180,6 @@ impl ScrollViewer {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -32592,6 +31728,21 @@ impl Selector {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -32805,6 +31956,16 @@ impl Selector {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -32843,36 +32004,6 @@ impl Selector {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -33063,21 +32194,6 @@ impl Selector {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -33591,6 +32707,21 @@ impl SplitView {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -33786,6 +32917,16 @@ impl SplitView {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -33824,36 +32965,6 @@ impl SplitView {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -34044,21 +33155,6 @@ impl SplitView {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -34443,6 +33539,21 @@ impl TextBlock {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -34630,6 +33741,16 @@ impl TextBlock {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -34668,36 +33789,6 @@ impl TextBlock {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -34888,21 +33979,6 @@ impl TextBlock {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -35264,6 +34340,21 @@ impl TextBox {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -35508,6 +34599,16 @@ impl TextBox {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -35546,36 +34647,6 @@ impl TextBox {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -35766,21 +34837,6 @@ impl TextBox {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -36650,6 +35706,21 @@ impl ToggleButton {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -36818,6 +35889,16 @@ impl ToggleButton {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -36856,36 +35937,6 @@ impl ToggleButton {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -37076,21 +36127,6 @@ impl ToggleButton {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -37426,6 +36462,21 @@ impl ToggleMenuFlyoutItem {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -37612,6 +36663,16 @@ impl ToggleMenuFlyoutItem {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -37650,36 +36711,6 @@ impl ToggleMenuFlyoutItem {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -37870,21 +36901,6 @@ impl ToggleMenuFlyoutItem {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -38243,6 +37259,21 @@ impl ToggleSwitch {
             .ok()
         }
     }
+    pub fn Loaded<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Loaded)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SizeChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<SizeChangedEventHandler>,
@@ -38407,6 +37438,16 @@ impl ToggleSwitch {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -38445,36 +37486,6 @@ impl ToggleSwitch {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -38665,21 +37676,6 @@ impl ToggleSwitch {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -39343,6 +38339,16 @@ impl UIElement {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn SetIsDoubleTapEnabled(&self, value: bool) -> windows_core::Result<()> {
+        let this = self;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDoubleTapEnabled)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -39381,36 +38387,6 @@ impl UIElement {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).LostFocus)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = self;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragOver)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
-    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<DragEventHandler>,
-    {
-        let this = self;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).Drop)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -39601,21 +38577,6 @@ impl UIElement {
                 value.param().abi(),
             )
             .ok()
-        }
-    }
-    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
-    where
-        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
-    {
-        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).DragStarting)(
-                windows_core::Interface::as_raw(this),
-                handler.param().abi(),
-                &mut result__,
-            )
-            .map(|| result__)
         }
     }
     pub fn ContextRequested<P0>(&self, handler: P0) -> windows_core::Result<i64>

@@ -42,6 +42,13 @@ pub fn place(look: &Look, pointer: Point, selection: Rect, (w, h): (i32, i32), a
     Rect::new(keep(x, area.x, area.right(), w), keep(y, area.y, area.bottom(), h), w, h)
 }
 
+/// The same above the bar when there is room, for a bar that is above what is being captured.
+pub fn place_tip_above(look: &Look, (w, h): (i32, i32), button: Rect, bar: Rect, area: Rect) -> Rect {
+    let below = place_tip(look, (w, h), button, bar, area);
+    let y = bar.y - look.px(8) - h;
+    if y < area.y + look.px(4) { below } else { Rect { y, ..below } }
+}
+
 /// A tip under a button, or above it when there is no room.
 pub fn place_tip(look: &Look, (w, h): (i32, i32), button: Rect, bar: Rect, area: Rect) -> Rect {
     let (gap, margin) = (look.px(8), look.px(4));

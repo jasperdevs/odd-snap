@@ -125,6 +125,8 @@ impl Maker<'_> {
         inside.set_overflow(gtk4::Overflow::Hidden);
         inside.set_focusable(true);
         tip(&inside, &says.tip);
+        // A plain box has no name for a screen reader.
+        inside.set_accessible_role(gtk4::AccessibleRole::Button);
         describe(&inside, &says.name, &says.help);
         let whole = gtk4::Overlay::builder().child(&inside).build();
         let mark = gtk4::Box::builder().halign(gtk4::Align::Start).valign(gtk4::Align::Start).can_target(false).visible(false).build();
@@ -223,6 +225,7 @@ pub fn file(entry: &Entry, info: &Info, details: &str, size: (f64, f64), texts: 
         let sign: gtk4::Widget = match logo {
             Some(logo) => {
                 let around = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+                around.set_accessible_role(gtk4::AccessibleRole::Img);
                 around.add_css_class("oddsnap-sign");
                 around.append(&logo);
                 around.upcast()
