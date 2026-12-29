@@ -23,6 +23,9 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Steps -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(nint how);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern nint FindWindowW(nint kind, string title);
+[DllImport("user32.dll")] static extern bool ShowWindow(nint window, int how);
+public static bool ShowPage(bool shows) { return ShowWindow(FindWindowW(0, "A page to capture"), shows ? 3 : 6); }
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, nuint extra);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte code, uint flags, nuint extra);
 delegate bool Each(nint window, nint extra);
@@ -303,11 +306,12 @@ foreach ($version in 'old', 'new') {
             Copy-Item $made.FullName (Join-Path $Pictures "46-file-$version.png")
             Start-Process $program -ArgumentList 'edit', "`"$($made.FullName)`"" -Wait
             Start-Sleep 2.5
-            # It opens behind the page, because the page was used last. Its icon in the taskbar brings it forward.
-            Click-At 1202 1053; Start-Sleep 1
+            # It opens behind the page, because the page was used last.
+            [Steps.Native]::ShowPage($false) | Out-Null; Start-Sleep 1
             # The drawings are still there: this takes the text away.
             Click-At 900 124; Press ([byte][char] 'V'); Click-At 950 570; Start-Sleep -Milliseconds 300; Save-Look '47-opened-again'
             Press 0x2E; Save-Look '48-one-less'
+            [Steps.Native]::ShowPage($true) | Out-Null
         }
     }
     Stop-All
