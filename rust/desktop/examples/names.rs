@@ -22,6 +22,9 @@ fn main() -> windows::core::Result<()> {
         // Step by step, as Narrator goes. Asking for all at once leaves out what is in a window of the new kind.
         let walker = automation.ControlViewWalker()?;
         let end = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        if let Ok(focused) = automation.GetFocusedElement() {
+            println!("keyboard: {} {}", focused.CurrentLocalizedControlType().unwrap_or_default(), focused.CurrentName().unwrap_or_default());
+        }
         for w in 0..windows.Length()? {
             let window = windows.GetElement(w)?;
             println!("window\t{}", window.CurrentName().unwrap_or_default());

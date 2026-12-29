@@ -5,7 +5,7 @@ use crate::cards;
 use crate::drag::{self, Drag};
 use crate::{filter, logos, wave};
 use crate::page::{self, name, At, Writer};
-use crate::xaml::{boxed, find, focus, load, on_click, reported, routed, set_text, show, to_middle};
+use crate::xaml::{boxed, find, focus, load, on_click, reported, routed, set_text, show, to_middle, Room};
 use crate::dialogs::choose_folder;
 use crate::history::{self, Gallery, Mail};
 use crate::look::{self, Look};
@@ -87,6 +87,7 @@ pub struct Window {
     source: DesktopWindowXamlSource,
     hosted: Hosted,
     pub root: RefCell<FrameworkElement>,
+    room: Room,
     pub built: RefCell<HashMap<usize, FrameworkElement>>,
     /// Choices that only the app knows, as they were when their page was made.
     more: RefCell<HashMap<(usize, At), Vec<Choice>>>,
@@ -103,6 +104,8 @@ pub struct Window {
     pub hearing: RefCell<Option<Hearing>>,
     /// The button of a preview that gets another place.
     pub picked: Cell<Option<Button>>,
+    /// The tool in whose row the pointer is.
+    pub pointed: Cell<Option<&'static str>>,
     /// What is under the search field: the line that shows it, its page and where it is there.
     found: RefCell<Vec<(IInspectable, usize, Hit)>>,
     /// The captures, once someone looked at them.
@@ -433,6 +436,7 @@ impl Window {
         let (inside, source, hosted) = host(handle)?;
         let window = Self {
             root: RefCell::new(load("<Grid/>")?),
+            room: Room::new()?,
             start,
             handle,
             inside,
@@ -449,6 +453,7 @@ impl Window {
             filling: Cell::new(false),
             hearing: RefCell::new(None),
             picked: Cell::new(None),
+            pointed: Cell::new(None),
             found: RefCell::default(),
             history: RefCell::new(None),
             mail: Mail::new(handle),
@@ -598,7 +603,8 @@ impl Window {
         self.held.forget();
         self.held.hold(&root)?;
         self.root.replace(root.clone());
-        self.source.SetContent(&root)?;
+        self.room.hold(&root)?;
+        self.source.SetContent(&self.room.canvas)?;
         // SAFETY: the window is open.
         unsafe { SetWindowTextW(self.handle, wide(&texts.translate(words::SETTINGS)).as_ptr()) };
 
@@ -664,12 +670,10 @@ impl Window {
         };
         let scale = self.scale.get();
         let root = self.root.borrow().clone();
-        let size = |dotted: i32| f64::from(dotted) * 96.0 / f64::from(dots) / scale;
-        root.SetWidth(size(area.right))?;
-        root.SetHeight(size(area.bottom))?;
-        root.SetRenderTransform(&load::<Transform>(&format!("<ScaleTransform ScaleX=\"{scale}\" ScaleY=\"{scale}\"/>"))?)?;
+        let size = |dotted: i32| f64::from(dotted) * 96.0 / f64::from(dots);
+        self.room.fit(size(area.right), size(area.bottom), scale)?;
 
-        let narrow = size(area.right) < f64::from(NARROW);
+        let narrow = size(area.right) / scale < f64::from(NARROW);
         let split: SplitView = find(&root, "split")?;
         let mode = if narrow { SplitViewDisplayMode::Overlay } else { SplitViewDisplayMode::Inline };
         if split.DisplayMode()? != mode {
@@ -747,7 +751,7 @@ impl Window {
             }
             // A control that is missing must not take the page with it.
             reported(self.listen(&page, p, at, control));
-            if let Some(address) = row.web {
+            if let Some(address) = page::web_of(row) {
                 reported(on_click(&find(&page, &format!("w{}_{}", at.0, at.1))?, move |_| {
                     with(|window| {
                         window.start.app.open_web(address);
@@ -780,7 +784,13 @@ impl Window {
         let changed = move || with(|window| window.changed(p, at, control));
         match &control.kind {
             Kind::Switch => {
-                find::<ToggleSwitch>(page, &name)?.Toggled(&routed(move |_| changed()))?;
+                find::<ToggleSwitch>(page, &name)?.Toggled(&routed(move |_| {
+                    with(|window| match window.built.borrow().get(&p) {
+                        Some(page) => window.say_switch(page, at),
+                        None => Ok(()),
+                    })?;
+                    changed()
+                }))?;
             }
             Kind::Choice { filter: true, .. } => {
                 filter::listen(
@@ -1072,9 +1082,9 @@ impl Window {
                 }
                 if let Ok(description) = find::<TextBlock>(page, &format!("d{g}_{r}")) {
                     let says = self.says(row, &here, &texts);
-                    let parts = row.web.and_then(|_| page::around_version(&says));
+                    let parts = page::web_of(row).and_then(|_| page::around_version(&says));
                     show(&description, !says.is_empty() && parts.is_none())?;
-                    if row.web.is_some() {
+                    if page::web_of(row).is_some() {
                         show(&find::<UIElement>(page, &format!("v{g}_{r}"))?, parts.is_some())?;
                     }
                     if let Some(parts) = parts {
@@ -1125,6 +1135,7 @@ impl Window {
                 if switch.IsOn()? != (value == true) {
                     switch.SetIsOn(value == true)?;
                 }
+                self.say_switch(page, at)?;
             }
             Kind::Choice { filter: true, choices, .. } => {
                 let all = self.labels(p, at, control);
@@ -1182,6 +1193,13 @@ impl Window {
             element.SetIsEnabled(enabled)?;
         }
         Ok(())
+    }
+
+    /// The word before a switch.
+    fn say_switch(&self, page: &FrameworkElement, at: At) -> Result<()> {
+        let name = name(at);
+        let word = if find::<ToggleSwitch>(page, &name)?.IsOn()? { words::ON } else { words::OFF };
+        find::<TextBlock>(page, &format!("{name}word"))?.SetText(&HSTRING::from(&*self.texts().translate(word)))
     }
 
     pub fn show_shortcut(&self, button: &ContentControl, tool: &str, texts: &Texts) -> Result<()> {

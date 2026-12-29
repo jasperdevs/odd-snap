@@ -151,6 +151,8 @@ pub struct Editor {
     pressed: Option<Button>,
     focused: Option<Button>,
     waits: bool,
+    /// Another window has the keyboard.
+    is_behind: bool,
     now: u64,
     pieces: Vec<Piece>,
 }
@@ -218,6 +220,7 @@ impl Editor {
             pressed: None,
             focused: None,
             waits: false,
+            is_behind: false,
             now: 0,
             pieces: Vec::new(),
         };
@@ -296,6 +299,11 @@ impl Editor {
             (self.board.word(button.name().0), *place, is_on, state.is_enabled(*button))
         });
         own.chain(self.board.readable().into_iter().map(|(name, place, is_on)| (name, place, is_on, true))).collect()
+    }
+
+    /// The button that the keyboard is on.
+    pub fn focused_place(&self) -> Option<Rect> {
+        self.below.buttons.iter().find(|(button, _)| self.focused == Some(*button)).map(|(_, place)| *place)
     }
 
     // Where everything is
@@ -929,6 +937,12 @@ impl Editor {
 
     // Keys
 
+    /// In a window behind another one the lens would only be in the way, and in the next capture.
+    pub fn set_focused(&mut self, is_focused: bool) -> Change {
+        self.is_behind = !is_focused;
+        self.ask(None)
+    }
+
     pub fn key_up(&mut self, code: u32) {
         if code == keys::SPACE {
             self.space_is_down = false;
@@ -1082,7 +1096,7 @@ impl Editor {
         let mut redraw = change.redraw;
         let chosen = self.cropped().map(|area| (area, self.crop_label().map_or(Rect::EMPTY, |(label, _)| label)));
         // Beside a crop that waits there is nothing to aim at.
-        let hides_lens = self.crop.is_adjusted() && !self.crop.is_dragging();
+        let hides_lens = self.is_behind || self.crop.is_adjusted() && !self.crop.is_dragging();
         if (chosen, hides_lens) != (self.board.chosen, self.board.hides_lens) {
             (self.board.chosen, self.board.hides_lens) = (chosen, hides_lens);
             redraw = redraw.union(self.board.settle(true, None).redraw);

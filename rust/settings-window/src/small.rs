@@ -8,7 +8,7 @@ use crate::look::{stay_flat, Look};
 use crate::motion::{self, Held};
 use crate::page::{own_picture, quoted};
 use crate::window::{colour, free_area, host, kept_inside, wide, Hosted};
-use crate::xaml::{boxed, find, focus, load, on_click, reported, set_text, show};
+use crate::xaml::{boxed, find, focus, load, on_click, reported, set_text, show, Room};
 use oddsnap_core::image::Image as Picture;
 use oddsnap_panels::{Control as Shown, Event, Field, Panel, Part, Press, View};
 use std::cell::{Cell, OnceCell, RefCell};
@@ -28,6 +28,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 const TICK: usize = 1;
 /// Another window came to the front. By now it is known whether it stays there.
 const LEFT: u32 = WM_APP;
+/// It has the keyboard for the first time.
+const READY: u32 = WM_APP + 1;
 /// Around all that is in it.
 const EDGE: i32 = 24;
 
@@ -57,6 +59,7 @@ struct Window {
     source: DesktopWindowXamlSource,
     hosted: Hosted,
     root: OnceCell<FrameworkElement>,
+    room: OnceCell<Room>,
     /// What the page shows now, in `root`. Its controls are only found from here: it was loaded on its own.
     whole: RefCell<Option<FrameworkElement>>,
     /// What the controls show now. A control that says something else was changed by the user.
@@ -72,6 +75,8 @@ struct Window {
     press_keys: RefCell<String>,
     wanted_scale: Cell<f64>,
     hearing: RefCell<Option<(&'static str, ContentControl)>>,
+    /// The first text box gets the keyboard as soon as the window has it.
+    is_new: Cell<bool>,
     picture: RefCell<Option<(WriteableBitmap, i32, i32)>>,
 }
 
@@ -111,7 +116,7 @@ pub fn open(start: Small) -> Result<()> {
             lpszClassName: class.as_ptr(),
             ..std::mem::zeroed()
         });
-        let style = if view.smallest.is_some() { WS_OVERLAPPEDWINDOW } else { WS_CAPTION | WS_SYSMENU };
+        let style = if view.smallest.is_some() { WS_OVERLAPPEDWINDOW & !WS_MAXIMIZEBOX } else { WS_CAPTION | WS_SYSMENU };
         let more = if view.stays_on_top { WS_EX_TOPMOST } else { 0 } | if quiet { WS_EX_TOOLWINDOW } else { 0 };
         let title = wide(&view.title);
         let handle = CreateWindowExW(
@@ -135,6 +140,10 @@ pub fn open(start: Small) -> Result<()> {
     }
     crate::window::leave_out(handle);
     crate::window::hide_icon(handle);
+    with(id, |window| {
+        window.is_new.set(!quiet);
+        Ok(())
+    })?;
     // SAFETY: the window is open.
     unsafe {
         ShowWindow(handle, if quiet { SW_SHOWNOACTIVATE } else { SW_SHOWNORMAL });
@@ -248,6 +257,13 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             (WM_SIZE, Some(window)) => reported(window.fit()),
             (WM_SETFOCUS, Some(window)) => {
                 SetFocus(window.inside);
+                if window.is_new.take() {
+                    PostMessageW(handle, READY, 0, 0);
+                }
+            }
+            (READY, Some(window)) => {
+                reported(window.focus_first());
+                return 0;
             }
             (WM_ACTIVATE, Some(_)) if w & 0xFFFF == WA_INACTIVE as usize => {
                 PostMessageW(handle, LEFT, 0, 0);
@@ -303,6 +319,7 @@ impl Window {
             source,
             hosted,
             root: OnceCell::new(),
+            room: OnceCell::new(),
             whole: RefCell::default(),
             shown: RefCell::default(),
             scale: Cell::new(scale),
@@ -314,6 +331,7 @@ impl Window {
             is_still: Cell::new(false),
             held: Held::default(),
             hearing: RefCell::new(None),
+            is_new: Cell::new(false),
             picture: RefCell::new(None),
         }))
     }
@@ -398,11 +416,10 @@ impl Window {
             GetClientRect(self.handle, &mut area);
             SetWindowPos(self.inside, null_mut(), 0, 0, area.right, area.bottom, SWP_SHOWWINDOW | SWP_NOZORDER | SWP_NOACTIVATE);
         }
-        let Some(root) = self.root.get() else { return Ok(()) };
-        root.SetWidth(f64::from(area.right) / self.dots())?;
-        root.SetHeight(f64::from(area.bottom) / self.dots())?;
+        let Some(room) = self.room.get() else { return Ok(()) };
         let scale = self.scale.get();
-        root.SetRenderTransform(&load::<Transform>(&format!("<ScaleTransform ScaleX=\"{scale}\" ScaleY=\"{scale}\"/>"))?)
+        let size = |dotted: i32| f64::from(dotted) / self.dots() * scale;
+        room.fit(size(area.right), size(area.bottom), scale)
     }
 
     /// Everything of a page.
@@ -419,7 +436,10 @@ impl Window {
             let root: FrameworkElement = load("<Grid Background=\"{ThemeResource WindowFill}\"/>")?;
             let _ = self.root.set(root);
             colour(self.handle, self.root(), self.look.get())?;
-            self.source.SetContent(&self.root().cast::<UIElement>()?)?;
+            let room = Room::new()?;
+            room.hold(self.root())?;
+            self.source.SetContent(&room.canvas)?;
+            let _ = self.room.set(room);
             let id = self.start.id;
             if view.moves_anywhere {
                 self.root().PointerPressed(&PointerEventHandler::new(move |_, pointer: Ref<PointerRoutedEventArgs>| {
@@ -529,7 +549,14 @@ impl Window {
             field.or_else(|| view.buttons.iter().find(|button| button.is_main).map(|button| button.id.to_owned()))
         };
         self.root().UpdateLayout()?;
-        first.map_or(Ok(()), |name| focus(&find(&self.whole(), &name)?))
+        let Some(name) = first else { return Ok(()) };
+        let control: Control = find(&self.whole(), &name)?;
+        focus(&control)?;
+        // Below a long text one goes on writing at its end.
+        if let Some((text, true)) = control.cast::<TextBox>().ok().map(|text| (text.clone(), text.AcceptsReturn().unwrap_or(false))) {
+            text.SetSelectionStart(text.Text()?.len() as i32)?;
+        }
+        Ok(())
     }
 
     fn show_picture(&self) -> Result<()> {
@@ -977,7 +1004,7 @@ fn write_part(part: &Part, in_middle: bool, names: &mut std::ops::RangeFrom<usiz
             format!("<Grid HorizontalAlignment=\"Center\" Margin=\"0,8,0,0\">{}</Grid>", write_control(id, "", control))
         }
         Part::Row { id, icon, title, control, .. } => {
-            let icon = icon.map_or(String::new(), |icon| format!("<Grid Margin=\"0,0,16,0\">{}</Grid>", own_picture(icon)));
+            let icon = icon.map_or(String::new(), |icon| format!("<Grid Margin=\"0,0,16,0\">{}</Grid>", own_picture(icon, 16)));
             format!(
                 "<Border Style=\"{{StaticResource Card}}\" MinHeight=\"56\"><Grid ColumnSpacing=\"12\"><Grid.ColumnDefinitions>\
                  <ColumnDefinition Width=\"Auto\"/><ColumnDefinition/><ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>{icon}\

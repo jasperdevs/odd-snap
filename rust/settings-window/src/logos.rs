@@ -32,7 +32,7 @@ pub fn place(name: &str, size: i32) -> String {
 pub fn choice(name: &str, picture: Picture, label: &str) -> String {
     let before = match picture {
         Picture::Logo(_) => place(name, 16),
-        Picture::Icon(id) => own_picture(id),
+        Picture::Icon(id) => own_picture(id, 16),
     };
     let mut text = String::new();
     write!(

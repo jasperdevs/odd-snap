@@ -578,13 +578,14 @@ impl Writer<'_> {
                 button.add_css_class("flat");
                 Made::PlayButton(button, Some(wave))
             }
-            Kind::Button { label, danger, .. } => {
+            Kind::Button { label, danger, later, .. } => {
                 let button = gtk4::Button::builder().valign(middle).build();
                 if label.is_empty() {
                     button.set_child(Some(&glyph(glyphs::PLAY, width(16))));
                     return Some(Made::PlayButton(button, None));
                 }
-                if *danger {
+                // One that also installs is not red.
+                if *danger && later.is_empty() {
                     button.add_css_class("destructive-action");
                 }
                 Made::Button(button)

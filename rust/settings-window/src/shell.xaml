@@ -2,7 +2,8 @@
 <SplitView x:Name="split" OpenPaneLength="220" IsPaneOpen="True" PaneBackground="Transparent">
 <SplitView.Pane><Grid><Border x:Name="back" Background="{ThemeResource PaneFill}" BorderBrush="{ThemeResource PaneStroke}" BorderThickness="0,0,1,0" Visibility="Collapsed"/><Grid Padding="12,8,8,0"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
 <StackPanel Orientation="Horizontal" Spacing="12" Margin="4,0,4,16"><Path Width="40" Height="36" Fill="{ThemeResource LogoFill}" Data="LOGO"/><StackPanel VerticalAlignment="Center"><TextBlock Style="{StaticResource Section}" Text="OddSnap"/><TextBlock x:Name="version" Style="{StaticResource Small}"/></StackPanel></StackPanel>
-<AutoSuggestBox x:Name="search" Grid.Row="1" Margin="0,0,0,12" QueryIcon="Find" UpdateTextOnSelect="False" MaxSuggestionListHeight="340" PlaceholderText="FIND" AutomationProperties.Name="SEARCH"/>
+<AutoSuggestBox x:Name="search" Grid.Row="1" Margin="0,0,0,12" UpdateTextOnSelect="False" MaxSuggestionListHeight="340" PlaceholderText="FIND" AutomationProperties.Name="SEARCH"><AutoSuggestBox.TextBoxStyle><Style TargetType="TextBox" BasedOn="{StaticResource AutoSuggestBoxTextBoxStyle}"><Setter Property="CornerRadius" Value="4"/><Setter Property="Padding" Value="36,5,6,6"/></Style></AutoSuggestBox.TextBoxStyle></AutoSuggestBox>
+<TextBlock Grid.Row="1" Style="{StaticResource Icon}" FontSize="14" Margin="11,0,0,12" HorizontalAlignment="Left" IsHitTestVisible="False" Text="&#xE721;"/>
 <ListView x:Name="menu" Grid.Row="2" SelectionMode="Single" SingleSelectionFollowsFocus="True" AutomationProperties.Name="SETTINGS">MENU</ListView>
 </Grid></Grid></SplitView.Pane>
 <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>

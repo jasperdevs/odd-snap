@@ -5,7 +5,7 @@
 use super::timeline_bar::format_time;
 use crate::board::{Cursor, Mouse, MouseButton, What};
 use crate::form::Skin;
-use crate::ink::{body, faded, floats, is_dark, secondary, Icons, Ink, Side};
+use crate::ink::{body, faded, secondary, Icons, Ink, Side};
 use crate::keys;
 use crate::line::{self, closest, joins, parts, reads_left_at, Did, Line, Row};
 use crate::menu::Menu;
@@ -13,6 +13,7 @@ use oddsnap_core::canvas::Canvas;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::key_names::Style as System;
 use oddsnap_core::look::CONTROL_RADIUS;
+use oddsnap_core::readable::{Readable, Role};
 use oddsnap_core::text::{Fonts, Style};
 use oddsnap_drawing::Modifiers;
 use oddsnap_recording::captions::Caption;
@@ -257,6 +258,21 @@ impl CaptionList {
     fn box_of(&self, index: usize, y: i32, skin: &Skin) -> Rect {
         let above = skin.px(GAP) + skin.px(TIME);
         Rect::new(self.area.x, y + above, self.area.w, self.heights[index] - above)
+    }
+
+    /// The boxes that were drawn last.
+    pub fn readable(&self, skin: &Skin) -> Vec<Readable> {
+        let (mut boxes, mut y) = (Vec::new(), self.area.y - self.above);
+        for index in self.top..self.captions.len() {
+            if y >= self.area.bottom() {
+                break;
+            }
+            let place = self.box_of(index, y, skin).intersect(self.area);
+            let name = format!("{} {}", skin.word("Captions"), index + 1);
+            boxes.push(Readable { value: self.shown(index), has_focus: self.current == Some(index), ..Readable::new(Role::Field, &name, "", place) });
+            y += self.heights[index];
+        }
+        boxes
     }
 
     fn bring_into_view(&mut self, index: usize, skin: &Skin) {
@@ -592,10 +608,8 @@ impl Drawn {
         let side = if skin.right_to_left { Side::Right } else { Side::Left };
         ink.text(&self.when, &Style::plain(12.0 * look.scale), self.time, side, secondary(look));
         let (area, radius) = (self.area, CONTROL_RADIUS as f32 * look.scale);
-        ink.control(area, look.button);
-        let (x, y, w, h) = floats(area);
-        let edge = if skin.has_contrast { 255 } else if is_dark(look) { 24 } else { 36 };
-        ink.ring((x + 0.5, y + 0.5, w - 1.0, h - 1.0), radius - 0.5, 1.0, faded(look.text, edge));
+        ink.control(area, look.ink(15, 13));
+        ink.to.edge(area, radius, look);
         let current = self.marks.filter(|_| is_enabled);
         if current.is_some() {
             let below = area.bottom() - look.px(2);

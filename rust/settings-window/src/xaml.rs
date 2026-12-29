@@ -15,6 +15,33 @@ pub fn find<T: Interface>(parent: &FrameworkElement, name: &str) -> Result<T> {
     parent.FindName(&HSTRING::from(name)).map_err(missing)?.cast()
 }
 
+/// Everything of a window, in the size that the user chose for OddSnap. What is smaller than its window would be put in the
+/// middle, and what is larger would be cut off, so it is on a canvas, which does neither.
+pub struct Room {
+    pub canvas: UIElement,
+    inside: FrameworkElement,
+}
+
+impl Room {
+    pub fn new() -> Result<Self> {
+        let canvas: FrameworkElement = load("<Canvas><Grid x:Name=\"inside\"/></Canvas>")?;
+        Ok(Self { inside: find(&canvas, "inside")?, canvas: canvas.cast()? })
+    }
+
+    pub fn hold(&self, root: &FrameworkElement) -> Result<()> {
+        let children = self.inside.cast::<Panel>()?.Children()?;
+        children.Clear()?;
+        children.Append(&root.cast::<UIElement>()?)
+    }
+
+    /// The size of the window without the chosen one.
+    pub fn fit(&self, width: f64, height: f64, scale: f64) -> Result<()> {
+        self.inside.SetWidth(width / scale)?;
+        self.inside.SetHeight(height / scale)?;
+        self.inside.SetRenderTransform(&load::<Transform>(&format!("<ScaleTransform ScaleX=\"{scale}\" ScaleY=\"{scale}\"/>"))?)
+    }
+}
+
 pub fn show(element: &impl Interface, show: bool) -> Result<()> {
     let element: UIElement = element.cast()?;
     let to = if show { Visibility::Visible } else { Visibility::Collapsed };

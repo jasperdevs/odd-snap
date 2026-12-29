@@ -480,6 +480,8 @@ pub fn set_readable(window: Handle, parts: Vec<Readable>) {
     let now = surface.readable.borrow();
     if focused(&before) != focused(&now) {
         readable::tell_focus(of(window), &now);
+    } else if let Some(i) = now.iter().position(|part| part.has_focus).filter(|i| before.get(*i).is_some_and(|was| was.value != now[*i].value)) {
+        readable::tell_value(of(window), i);
     }
 }
 

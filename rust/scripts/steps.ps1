@@ -195,7 +195,7 @@ foreach ($version in 'old', 'new') {
         Move-To 1700 900
         Save-Look '10-over-preview'
         # The newest picture, wherever it was saved.
-        $saved = Get-ChildItem $HOME -Filter *.png -Recurse -ErrorAction Ignore | Where-Object LastWriteTime -gt $began | Sort-Object LastWriteTime | Select-Object -Last 1
+        $saved = Get-ChildItem $HOME -Filter *.png -Recurse -ErrorAction Ignore | Where-Object LastWriteTime -gt $began | Where-Object FullName -notmatch 'AppData|thumb' | Sort-Object LastWriteTime | Select-Object -Last 1
         if (-not $saved) { throw 'no picture was saved' }
         if ($saved) {
             Start-Process $program -ArgumentList 'edit', "`"$($saved.FullName)`"" -Wait

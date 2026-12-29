@@ -14,7 +14,7 @@ use windows::Win32::System::Com::{IDispatch, IDispatch_Impl, ITypeInfo, DISPATCH
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
 use windows_sys::Win32::Foundation as sys;
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, PostMessageW, EVENT_OBJECT_FOCUS, OBJID_CLIENT, OBJID_WINDOW, WM_APP};
+use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, PostMessageW, EVENT_OBJECT_FOCUS, EVENT_OBJECT_VALUECHANGE, OBJID_CLIENT, OBJID_WINDOW, WM_APP};
 
 /// A button was pressed without the mouse or the keyboard.
 pub const PRESS: u32 = WM_APP + 40;
@@ -22,6 +22,8 @@ pub const PRESS: u32 = WM_APP + 40;
 const PRESSED: i32 = 0x8;
 const FOCUSED: i32 = 0x4;
 const FOCUSABLE: i32 = 0x10_0000;
+const CHECKED: i32 = 0x10;
+const UNAVAILABLE: i32 = 0x1;
 
 thread_local! {
     /// Screen readers are other programs, and reach this thread only with it.
@@ -54,6 +56,12 @@ pub fn tell_focus(window: sys::HWND, buttons: &[Readable]) {
         // SAFETY: only numbers.
         unsafe { NotifyWinEvent(EVENT_OBJECT_FOCUS, HWND(window), OBJID_CLIENT, i as i32 + 1) };
     }
+}
+
+/// Something was typed in it or chosen.
+pub fn tell_value(window: sys::HWND, button: usize) {
+    // SAFETY: only numbers.
+    unsafe { NotifyWinEvent(EVENT_OBJECT_VALUECHANGE, HWND(window), OBJID_CLIENT, button as i32 + 1) };
 }
 
 /// What the number of a child means: 0 is the bar itself, and the buttons start at 1.
@@ -105,8 +113,16 @@ impl IAccessible_Impl for Reader_Impl {
         })
     }
 
-    fn get_accValue(&self, _: &VARIANT) -> Result<BSTR> {
-        Err(DISP_E_MEMBERNOTFOUND.into())
+    fn get_accValue(&self, of: &VARIANT) -> Result<BSTR> {
+        let number = child(of)?;
+        if number == 0 {
+            return Err(DISP_E_MEMBERNOTFOUND.into());
+        }
+        let button = self.button(number)?;
+        match button.role {
+            Role::Field | Role::Slider | Role::Choice => Ok(BSTR::from(button.value)),
+            _ => Err(DISP_E_MEMBERNOTFOUND.into()),
+        }
     }
 
     fn get_accDescription(&self, of: &VARIANT) -> Result<BSTR> {
@@ -123,6 +139,10 @@ impl IAccessible_Impl for Reader_Impl {
                 Role::Button => ROLE_SYSTEM_PUSHBUTTON,
                 Role::Text => ROLE_SYSTEM_STATICTEXT,
                 Role::Picture => ROLE_SYSTEM_GRAPHIC,
+                Role::Field => ROLE_SYSTEM_TEXT,
+                Role::Check => ROLE_SYSTEM_CHECKBUTTON,
+                Role::Slider => ROLE_SYSTEM_SLIDER,
+                Role::Choice => ROLE_SYSTEM_BUTTONMENU,
             },
         };
         Ok(VARIANT::from(role as i32))
@@ -134,8 +154,10 @@ impl IAccessible_Impl for Reader_Impl {
             return Ok(VARIANT::from(0));
         }
         let button = self.button(number)?;
-        let can_focus = if button.role == Role::Button { FOCUSABLE } else { 0 };
-        Ok(VARIANT::from(can_focus | if button.is_on { PRESSED } else { 0 } | if button.has_focus { FOCUSED } else { 0 }))
+        let is_control = !matches!(button.role, Role::Text | Role::Picture);
+        let on = if button.role == Role::Check { CHECKED } else { PRESSED };
+        let state = [(is_control && !button.is_off, FOCUSABLE), (button.is_on, on), (button.has_focus, FOCUSED), (button.is_off, UNAVAILABLE)];
+        Ok(VARIANT::from(state.into_iter().filter(|(has, _)| *has).fold(0, |all, (_, one)| all | one)))
     }
 
     fn get_accHelp(&self, _: &VARIANT) -> Result<BSTR> {
@@ -165,7 +187,7 @@ impl IAccessible_Impl for Reader_Impl {
     fn get_accDefaultAction(&self, of: &VARIANT) -> Result<BSTR> {
         Ok(match child(of)? {
             0 => BSTR::new(),
-            number if self.button(number)?.role != Role::Button => BSTR::new(),
+            number if matches!(self.button(number)?.role, Role::Text | Role::Picture) => BSTR::new(),
             _ => BSTR::from("Press"),
         })
     }
@@ -217,7 +239,9 @@ impl IAccessible_Impl for Reader_Impl {
 
     fn accDoDefaultAction(&self, of: &VARIANT) -> Result<()> {
         let number = child(of)?;
-        self.button(number)?;
+        if self.button(number)?.is_off {
+            return Err(DISP_E_MEMBERNOTFOUND.into());
+        }
         // Later, because it can close the window while the screen reader still waits.
         // SAFETY: only numbers. A window that is gone only makes this fail.
         unsafe { PostMessageW(self.window.0, PRESS, number - 1, 0) };
@@ -269,6 +293,7 @@ mod tests {
         // SAFETY: an object of this thread, without a window.
         unsafe {
             assert_eq!(reader.accChildCount().unwrap(), 2);
+            assert!(reader.get_accValue(&number(1)).is_err());
             assert_eq!(reader.get_accName(&number(0)).unwrap(), "OddSnap");
             assert_eq!(reader.get_accName(&number(2)).unwrap(), "Close");
             assert!(reader.get_accName(&number(3)).is_err() && reader.get_accName(&number(-1)).is_err());
@@ -281,6 +306,22 @@ mod tests {
             let (mut x, mut y, mut w, mut h) = (0, 0, 0, 0);
             reader.accLocation(&mut x, &mut y, &mut w, &mut h, &number(2)).unwrap();
             assert_eq!((x, y, w, h), (44, 4, 36, 36));
+        }
+    }
+
+    #[test]
+    fn a_screen_reader_hears_what_is_typed_and_what_cannot_be_used() {
+        let field = Readable { value: "640".into(), ..Readable::new(Role::Field, "Width", "", Rect::EMPTY) };
+        let check = Readable { is_on: true, is_off: true, ..Readable::new(Role::Check, "Keep the shape", "", Rect::EMPTY) };
+        let buttons = move || vec![field.clone(), check.clone()];
+        let reader: IAccessible = Reader { window: HWND::default(), name: "OddSnap".into(), buttons: Box::new(buttons) }.into();
+        let number = |n: i32| VARIANT::from(n);
+        // SAFETY: an object of this thread, without a window.
+        unsafe {
+            assert_eq!(reader.get_accValue(&number(1)).unwrap(), "640");
+            let state = |n| i32::try_from(&reader.get_accState(&number(n)).unwrap()).unwrap();
+            assert_eq!((state(1), state(2)), (FOCUSABLE, CHECKED | UNAVAILABLE));
+            assert!(reader.accDoDefaultAction(&number(2)).is_err());
         }
     }
 }

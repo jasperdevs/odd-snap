@@ -8,6 +8,13 @@ pub enum Role {
     Button,
     Text,
     Picture,
+    /// Something to type in.
+    Field,
+    /// It is on or off.
+    Check,
+    Slider,
+    /// It opens a menu to choose from.
+    Choice,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -17,6 +24,8 @@ pub struct Readable {
     /// The tip, when it says more than the name. Of a text it is all of it, also when that was too long to show.
     pub help: String,
     pub role: Role,
+    /// What is typed in it or chosen.
+    pub value: String,
     /// The key that does the same, or nothing.
     pub shortcut: String,
     /// In the window.
@@ -25,6 +34,8 @@ pub struct Readable {
     pub is_on: bool,
     /// The keyboard is on it.
     pub has_focus: bool,
+    /// It cannot be used now.
+    pub is_off: bool,
 }
 
 impl Readable {

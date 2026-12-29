@@ -23,6 +23,7 @@ use oddsnap_core::canvas::Canvas;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::look::{Color, Look};
+use oddsnap_core::readable::{Readable, Role};
 use oddsnap_core::text::Style;
 use oddsnap_drawing::Modifiers;
 use oddsnap_pictures::scale;
@@ -1225,6 +1226,13 @@ impl Pane for RecordingEditor {
             return reaction;
         }
         self.after_form(step)
+    }
+
+    fn readable(&self) -> Vec<Readable> {
+        let skin = &self.form.skin;
+        let timeline = Readable::new(Role::Picture, &skin.word("Timeline"), "", self.bar.area);
+        let captions = if self.captions_are_open { self.list.readable(skin) } else { Vec::new() };
+        std::iter::once(timeline).chain(captions).chain(self.form.readable()).collect()
     }
 
     fn text(&mut self, text: &str) -> Reaction<RecordingAsk> {

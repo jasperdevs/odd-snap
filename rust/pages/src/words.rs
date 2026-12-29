@@ -20,6 +20,8 @@ words! {
     CLEAR_SHORTCUT = "Clear shortcut";
     PRESS_KEYS = "Press keys...";
     ENABLE_TOOL = "Enable tool";
+    ON = "On";
+    OFF = "Off";
     MORE_OPTIONS = "More options";
     MOVE_UP = "Move up";
     MOVE_DOWN = "Move down";

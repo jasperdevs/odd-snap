@@ -776,3 +776,31 @@ fn a_board_draws_only_what_changed() {
         assert!(window == again, "step {i}");
     }
 }
+
+#[test]
+fn a_window_behind_another_one_shows_no_lens() {
+    let mut rig = Rig::new(600, 300);
+    rig.key(u32::from(b'2'), NONE).mouse(What::Move, 500, 350, NONE);
+    assert!(rig.editor.board.lens_at().is_some());
+    let shown = rig.window.clone();
+    let change = rig.editor.set_focused(false);
+    assert_eq!(rig.follow(change).editor.board.lens_at(), None);
+    let all = rig.everything();
+    assert!(rig.window != shown && rig.window == all);
+    // The pointer still goes over it.
+    assert_eq!(rig.mouse(What::Move, 505, 350, NONE).editor.board.lens_at(), None);
+    let change = rig.editor.set_focused(true);
+    assert!(rig.follow(change).editor.board.lens_at().is_some());
+    // And none below a menu.
+    assert_eq!(rig.mouse(What::Leave, 505, 350, NONE).editor.board.lens_at(), None);
+}
+
+#[test]
+fn a_screen_reader_finds_the_buttons_of_the_editor() {
+    let mut on = Rig::new(400, 300);
+    on.key(keys::TAB, NONE).key(keys::TAB, NONE);
+    let parts = crate::pane::Pane::readable(&on.editor);
+    let part = |name: &str| parts.iter().find(|part| part.name == name).unwrap_or_else(|| panic!("no {name}"));
+    assert!(part("Undo").is_off && !part("Copy").is_off);
+    assert_eq!(parts.iter().filter(|part| part.has_focus).count(), 1);
+}

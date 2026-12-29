@@ -171,14 +171,15 @@ impl Writer<'_> {
         if !row.title.is_empty() {
             write!(inside, "<TextBlock Style=\"{{StaticResource Text}}\" Text=\"{}\"/>", self.text(row.title)).unwrap();
         }
-        if row.web.is_some() {
+        if web_of(row).is_some() {
             // The version is a link. See `around_version`.
             let part = |end: &str, more: &str| format!("<TextBlock x:Name=\"d{g}_{r}{end}\" Style=\"{{StaticResource Small}}\"{more}/>");
             write!(
                 inside,
                 "<StackPanel x:Name=\"v{g}_{r}\" Orientation=\"Horizontal\" Margin=\"0,2,0,0\">{}\
                  <HyperlinkButton x:Name=\"w{g}_{r}\">{}</HyperlinkButton>{}</StackPanel>",
-                part("before", ""),
+                // A space at the end of a text takes no room.
+                part("before", " Margin=\"0,0,3,0\""),
                 part("version", " TextDecorations=\"Underline\""),
                 part("after", ""),
             )
@@ -236,7 +237,13 @@ impl Writer<'_> {
         let name = name(at);
         let common = format!("x:Name=\"{name}\" {}", self.spoken(row, control));
         match &control.kind {
-            Kind::Switch => format!("<ToggleSwitch {common} OnContent=\"\" OffContent=\"\" Margin=\"0,0,-10,0\"/>"),
+            // The word is before the switch, where the one of Windows would have it after.
+            Kind::Switch => format!(
+                "<TextBlock x:Name=\"{name}word\" Style=\"{{StaticResource Text}}\" VerticalAlignment=\"Center\" \
+                 AutomationProperties.AccessibilityView=\"Raw\" Text=\"{}\"/>\
+                 <ToggleSwitch {common} OnContent=\"\" OffContent=\"\" Margin=\"0,0,-10,0\"/>",
+                self.text(words::OFF)
+            ),
             Kind::Choice { filter: true, .. } => filter::write(&name, &common, &self.texts.translate(NO_LANGUAGES)),
             Kind::Choice { choices, more, .. } => {
                 let more = more.map(|more| (self.more)(more)).unwrap_or_default();
@@ -322,10 +329,20 @@ impl Writer<'_> {
 
 /// "Version 1.2 · Up to date" in three parts, with the version in the middle. Spaces at an end would not be shown.
 pub fn around_version(says: &str) -> Option<[String; 3]> {
+    // That one has no page to download it from.
+    if says.ends_with("Microsoft Store") {
+        return None;
+    }
     let is_version = |word: &&str| word.starts_with(|c: char| c.is_ascii_digit()) && word.contains('.');
     let version = says.split_whitespace().find(is_version)?;
     let (before, after) = says.split_once(version)?;
     Some([before, version, after].map(|part| part.replace(' ', "\u{a0}")))
+}
+
+/// Only on Windows, OddSnap's own version links to where it comes from too.
+pub fn web_of(row: &Row) -> Option<&'static str> {
+    const LATEST: &str = "https://github.com/jasperdevs/odd-snap/releases/latest";
+    row.web.or((row.live == Some("update")).then_some(LATEST))
 }
 
 /// As the user sees it.
@@ -351,10 +368,10 @@ fn picture(icon: Icon) -> String {
 }
 
 /// One of the Fluent icons that OddSnap brings, which are not in the font of Windows.
-pub fn own_picture(id: &str) -> String {
+pub fn own_picture(id: &str, size: u32) -> String {
     let path = oddsnap_core::icons::outline(id, false).unwrap_or_default();
     format!(
-        "<Viewbox Width=\"16\" Height=\"16\"><Canvas Width=\"20\" Height=\"20\"><Path Fill=\"{{ThemeResource TextFirst}}\" \
+        "<Viewbox Width=\"{size}\" Height=\"{size}\"><Canvas Width=\"20\" Height=\"20\"><Path Fill=\"{{ThemeResource TextFirst}}\" \
          Data=\"{path}\"/></Canvas></Viewbox>"
     )
 }
@@ -389,6 +406,7 @@ pub mod tests {
     fn the_version_is_the_link() {
         assert_eq!(around_version("Version 0.11.4 · Up to date").unwrap(), ["Version\u{a0}", "0.11.4", "\u{a0}·\u{a0}Up\u{a0}to\u{a0}date"]);
         assert_eq!(around_version("Checking..."), None);
+        assert_eq!(around_version("Version 0.11.4 · Microsoft Store"), None);
         assert_eq!(around_version("Not installed"), None);
     }
 

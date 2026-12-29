@@ -251,7 +251,7 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
     }
     let action = action.map(|(text, (text_w, text_h))| {
         let place = turned(Rect::new(x, y + px(8), text_w + px(24), px(32)));
-        to.fill_round(place, radius, if look.is_dark() { look.hover } else { look.button });
+        to.fill_round(place, radius, look.ink(15, 13));
         to.edge(place, radius, look);
         let mask = fonts.draw(text, &plain);
         to.fill_mask(&mask.cover, Rect::new(place.x + px(12), place.y + (place.h - text_h) / 2, text_w, text_h), look.text);

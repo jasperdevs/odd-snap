@@ -3,6 +3,7 @@
 
 desktop.py picture <file.png>       of the whole desktop
 desktop.py click <x> <y>            and drag <x> <y> <x> <y>, only on GNOME
+desktop.py keys <code>...            pressed together, as Linux counts them, only on GNOME
 desktop.py push <name>...           the first button with one of these names, in any program
 desktop.py names                    everything that can be read on the screen
 desktop.py answer <seconds>         shares the first monitor whenever the desktop asks
@@ -82,6 +83,8 @@ class Pointer:
 
 def everything():
     Atspi.init()
+    # One that is busy must not hold up the others.
+    Atspi.set_timeout(700, 1500)
     desktop = Atspi.get_desktop(0)
 
     def below(one, depth):
@@ -143,6 +146,7 @@ def answer(seconds):
         time.sleep(1)
 
 
+sys.stdout.reconfigure(line_buffering=True)
 what, rest = sys.argv[1], sys.argv[2:]
 if what == "picture":
     picture(rest[0])
@@ -154,6 +158,13 @@ elif what == "push":
     sys.exit(0 if push(rest) else 1)
 elif what == "answer":
     answer(float(rest[0]))
+elif what == "keys":
+    pointer = Pointer()
+    for is_down in (True, False):
+        for code in rest if is_down else reversed(rest):
+            pointer.do("NotifyKeyboardKeycode", "(ub)", int(code), is_down)
+            time.sleep(0.05)
+    time.sleep(0.3)
 elif what in ("click", "drag"):
     pointer, at = Pointer(), [int(n) for n in rest]
     pointer.move(at[0], at[1])

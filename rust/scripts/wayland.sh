@@ -21,13 +21,15 @@ pipewire-pulse > /dev/null 2>&1 &
 sleep 1
 if [ "$desktop" = gnome ]; then
     export XDG_CURRENT_DESKTOP=GNOME
+    # The pointer comes from the corner that opens the overview.
+    gsettings set org.gnome.desktop.interface enable-hot-corners false || true
     gsettings set org.gnome.shell welcome-dialog-last-shown-version 999 || true
     # The unsafe mode is only for the pictures that this script takes from outside.
     gnome-shell --headless --unsafe-mode --virtual-monitor 1600x1000 > "$pictures/desktop.txt" 2>&1 &
 else
     export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 QT_QPA_PLATFORM=wayland
     # Otherwise only programs from the list of apps may take pictures. The test version is in no list.
-    export KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1
+    export KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
     # Without a graphics card it draws in a way that gives no pictures. This one is made up.
     sudo modprobe vgem && sleep 1 && sudo chmod a+rw /dev/dri/* && ls /dev/dri
     kwin_wayland --virtual --width 1600 --height 1000 --xwayland --socket wayland-0 > "$pictures/desktop.txt" 2>&1 &
@@ -59,7 +61,19 @@ look() {
 }
 drag() {
     # OddSnap's own windows are those of X on every desktop.
-    if [ "$desktop" = gnome ]; then timeout 20 "$here/desktop.py" drag "$@"; else xdotool mousemove "$1" "$2" mousedown 1 mousemove $((($1 + $3) / 2)) $((($2 + $4) / 2)) mousemove "$3" "$4" mouseup 1; fi
+    if [ "$desktop" = gnome ]; then timeout 20 "$here/desktop.py" drag "$@"; else xdotool mousemove "$1" "$2" sleep 0.3 mousedown 1 sleep 0.2 mousemove $((($1 + $3) / 2)) $((($2 + $4) / 2)) sleep 0.2 mousemove "$3" "$4" sleep 0.3 mouseup 1; fi
+}
+escape() {
+    if [ "$desktop" = gnome ]; then timeout 20 "$here/desktop.py" keys 1; else xdotool key Escape; fi
+    sleep 1
+}
+# Alt+Shift+S, as the desktop itself passes it on.
+shortcut() {
+    if [ "$desktop" = gnome ]; then
+        timeout 20 "$here/desktop.py" keys 56 42 31
+    else
+        gdbus call --session --dest org.kde.kglobalaccel --object-path /component/oddsnap --method org.kde.kglobalaccel.Component.invokeShortcut rect
+    fi
 }
 
 gsettings set org.gnome.desktop.interface toolkit-accessibility true || true
@@ -88,9 +102,10 @@ timeout 20 "$here/desktop.py" names > "$pictures/3-question.txt" 2>&1
 # Its own window comes first, and then the question of GNOME.
 timeout 30 "$here/desktop.py" push Next; sleep 3
 timeout 30 "$here/desktop.py" push Allow; look 4-allowed 4
+escape
 "$program" fullscreen; look 5-whole-screen 4
 sleep 5
-"$program" capture; look 6-capture 4
+shortcut; look 6-capture 4
 drag 300 250 900 650; look 7-captured 3
 sleep 6
 "$program" record; sleep 4
@@ -100,7 +115,7 @@ timeout 15 "$here/desktop.py" answer 10
 look 9-recording 4
 "$program" record; look 10-recorded 6
 kill -0 $app 2> /dev/null || { echo "FAIL the app ended"; failed=1; }
-grep -h 'perf\.\|WARN\|ERROR' "$data"/logs/*.log
+grep -h -A3 'perf\.\|WARN\|ERROR' "$data"/logs/*.log
 cat "$pictures/output.txt"
 for kind in png mp4; do find "$HOME" "$data" -name "*.$kind" -newer "$XDG_DATA_HOME/applications/com.jasperdevs.oddsnap.desktop" -size +0 2> /dev/null | grep -v "/work/" | grep . || { echo "FAIL no $kind was saved"; failed=1; }; done
 kill $app 2> /dev/null

@@ -450,3 +450,16 @@ fn a_tip_comes_after_a_while() {
     one.mouse(What::Move, at, NONE);
     one.mouse(What::Leave, at, NONE);
 }
+
+#[test]
+fn a_screen_reader_finds_what_is_in_a_window() {
+    use oddsnap_core::readable::Role;
+    let mut one = Rig::new(SizeQuestion::new(skin(false), (400, 300)));
+    one.text("20");
+    let parts = one.pane.readable();
+    let field = parts.iter().find(|part| part.name == "Width").unwrap();
+    assert_eq!((field.role, field.value.as_str(), field.has_focus), (Role::Field, "20", true));
+    let button = parts.iter().find(|part| part.name == "Resize" && part.role == Role::Button).unwrap();
+    // A click there is what a screen reader does to press it.
+    assert_eq!((button.is_off, button.middle()), (false, one.middle("Resize")));
+}

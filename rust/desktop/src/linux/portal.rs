@@ -66,6 +66,9 @@ fn request<'a>(bus: &Connection, mut options: Options<'a>, act: impl FnOnce(&Opt
     let mut answers = MessageIterator::for_match_rule(rule, bus, None).ok()?;
     act(&options).inspect_err(|error| super::log("portal", error)).ok()?;
     let (code, results): (u32, Results) = answers.next()?.ok()?.body().deserialize().ok()?;
+    if code != 0 {
+        super::log("portal", if code == 1 { "The user said no." } else { "It did not work." });
+    }
     (code == 0).then_some(results)
 }
 

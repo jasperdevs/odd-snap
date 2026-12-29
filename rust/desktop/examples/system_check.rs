@@ -60,6 +60,10 @@ fn not_here(why: &str) -> Problem {
     Problem::NotHere(why.into())
 }
 
+fn is_wayland() -> bool {
+    std::env::var_os("WAYLAND_DISPLAY").is_some()
+}
+
 fn require(is_true: bool, otherwise: impl Into<String>) -> Checked {
     if is_true { Ok(()) } else { Err(Problem::Wrong(otherwise.into())) }
 }
@@ -243,6 +247,9 @@ fn try_shortcut() -> Checked {
     if !may_press() {
         return Err(not_here("not allowed under Accessibility"));
     }
+    if is_wayland() {
+        return Err(not_here("only the desktop itself can press keys for its shortcuts. scripts/wayland.sh lets it do that"));
+    }
     PRESSED.set(0);
     require(shortcuts::take(1, "check", ALT | SHIFT, u32::from(b'K'), "OddSnap check"), "it was not given")?;
     require(shortcuts::update(), "it was not given in the end")?;
@@ -319,6 +326,9 @@ fn try_flash(folder: &Path, area: Rect) -> Checked {
     let part = Rect::new(area.x + 30, area.y + 20, area.w - 60, area.h - 40);
     if !surface::can_blend() {
         return Err(not_here("nothing puts windows together here, so there is none"));
+    }
+    if is_wayland() {
+        return Err(not_here("no other program of X sees the whole screen"));
     }
     let plain = screen::grab(area, false)?;
     let windows = window_list::all(screen::monitors()[0].area, NO_WINDOW).len();
@@ -634,6 +644,9 @@ fn everything(checks: &mut Checks, area: Rect, red: Handle, heard: &Heard) {
         window_list::in_front(NO_WINDOW).map(drop).map_err(Problem::from)
     });
     checks.check("One window alone", |folder| {
+        if is_wayland() {
+            return Err(not_here("no program can ask for one, so the area around it is taken"));
+        }
         let found = find_window(area).and_then(window_list::at).ok_or("there is none")?;
         let picture = screen::grab_window(found)?;
         save(folder, &picture, "window")?;
@@ -650,7 +663,7 @@ fn everything(checks: &mut Checks, area: Rect, red: Handle, heard: &Heard) {
         require((at.x - to.x).abs() <= 2 && (at.y - to.y).abs() <= 2, format!("{at:?} instead of {to:?}"))?;
         match screen::pointer_picture() {
             None if cfg!(windows) => Err(not_here("Windows shows no pointer on a computer without a mouse")),
-            None if std::env::var_os("WAYLAND_DISPLAY").is_some() => Err(not_here("the desktop itself puts the pointer into its pictures")),
+            None if is_wayland() => Err(not_here("the desktop itself puts the pointer into its pictures")),
             picture => require(picture.is_some_and(|(picture, _)| picture.width > 4), "it has no picture"),
         }
     });

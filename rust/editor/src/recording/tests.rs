@@ -762,3 +762,15 @@ fn a_recording_that_cannot_be_read_can_still_be_cut() {
     rig.key(I, NONE);
     assert_eq!(rig.key(keys::S, CTRL), own(RecordingAsk::Save { as_new: false }));
 }
+
+#[test]
+fn a_screen_reader_finds_the_buttons_and_the_captions() {
+    let mut rig = Rig::new();
+    rig.open_captions(three());
+    let parts = rig.pane.readable();
+    let texts: Vec<&str> = parts.iter().filter(|part| part.role == Role::Field).map(|part| part.value.as_str()).collect();
+    assert_eq!(texts, ["one", "two", "three"]);
+    for name in ["Timeline", "Play", "Split", "Save"] {
+        assert!(parts.iter().any(|part| part.name == name), "no {name}");
+    }
+}

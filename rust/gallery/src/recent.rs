@@ -493,6 +493,7 @@ impl Recent {
         to.fill_mask(&text.cover, in_middle(link, text.width, text.height), ink);
         let left = look.px(16);
         let room = self.size.0 - self.history_width - look.px(EDGE) - left * 2;
+        let style = self::style(look, 12.0);
         let status = wrap(fonts, &self.status, &style, room.max(1), 1).remove(0);
         let status = fonts.draw(&status, &style);
         let at = self.turned(Rect::new(left, link.y + (link.h - status.height) / 2, status.width, status.height));

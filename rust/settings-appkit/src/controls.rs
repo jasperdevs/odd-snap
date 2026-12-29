@@ -196,9 +196,10 @@ impl Piece {
             }
             Kind::Shortcut => Self::Shortcut { keys: look.button(""), clear: look.icon_button("xmark.circle.fill", 12.0, &texts.translate(words::CLEAR_SHORTCUT)) },
             Kind::Folder(label) => Self::Button(look.button(&texts.translate(label))),
-            Kind::Button { label, danger, .. } => {
+            Kind::Button { label, danger, later, .. } => {
                 let button = if label.is_empty() { look.icon_button("play", 13.0, "") } else { look.button(&texts.translate(label)) };
-                if *danger {
+                // One that also installs is not red.
+                if *danger && later.is_empty() {
                     button.setHasDestructiveAction(true);
                     button.setContentTintColor(Some(&NSColor::systemRedColor()));
                 }

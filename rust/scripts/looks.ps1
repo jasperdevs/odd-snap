@@ -55,7 +55,7 @@ $looks = @(
     @{ Name = 'dark'; Light = 0; Scale = 1.0; Language = 'en' }
     @{ Name = '120'; Light = 0; Scale = 1.2; Language = 'en' }
     @{ Name = '140'; Light = 1; Scale = 1.4; Language = 'en' }
-    @{ Name = 'arabic'; Light = 0; Scale = 1.0; Language = 'ar' }
+    @{ Name = 'arabic'; Light = 0; Scale = 1.2; Language = 'ar' }
 )
 $folder = Join-Path $env:APPDATA 'OddSnap'
 $counts = @{}
@@ -85,6 +85,7 @@ foreach ($version in 'old', 'new') {
             Save-Window $app.MainWindowHandle (Join-Path $to ('{0:00}-{1}.png' -f $n, $version))
         }
         Stop-All
+        if ($look.Name -eq 'light') { Get-ChildItem $folder -Filter *.log -Recurse | Get-Content | Select-String 'WARN|ERROR' | ForEach-Object { "$version $($_.Line)" } }
         Remove-Item $folder -Recurse -Force
     }
 }

@@ -818,6 +818,8 @@ impl Gallery {
             self.room.setFrame(ns(Area::new(0.0, 0.0, all.width, y)));
             if let Some(settings) = settings {
                 settings.scroll.setAutomaticallyAdjustsContentInsets(false);
+                // It keeps the room for the title bar otherwise, below the tabs.
+                settings.scroll.setContentInsets(objc2_foundation::NSEdgeInsets { top: 0.0, left: 0.0, bottom: 0.0, right: 0.0 });
                 settings.scroll.setFrame(ns(Area::new(0.0, y, all.width, all.height - y)));
                 settings.place();
             }

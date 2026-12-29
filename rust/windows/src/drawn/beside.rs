@@ -153,7 +153,8 @@ impl Inside {
     /// Something can come above the windows that stay on top, also one of the program that is captured.
     fn stay_on_top(&self) {
         let parts = self.parts.borrow();
-        let floats = parts.dark.iter().chain(&parts.sides).chain(&parts.over).map(|float| float.0);
+        // Not the dark panes: a message that says that something is wrong has to stay above those.
+        let floats = parts.sides.iter().chain(&parts.over).map(|float| float.0);
         // The last one is the highest.
         floats.chain([self.bar.get()]).chain(parts.tip.as_ref().map(|tip| tip.0)).for_each(surface::raise);
         surface::set_timer(self.bar.get(), ON_TOP, ON_TOP_EVERY);

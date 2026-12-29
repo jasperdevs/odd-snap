@@ -11,6 +11,7 @@ use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::labels;
 use oddsnap_core::look::{Color, Look, CONTROL_RADIUS};
+use oddsnap_core::readable::{Readable, Role};
 use oddsnap_core::text::{Fonts, Style};
 use oddsnap_drawing::Modifiers;
 
@@ -724,6 +725,29 @@ impl Form {
         step
     }
 
+    /// What is seen of it now.
+    pub fn readable(&self) -> Vec<Readable> {
+        let seen = |area: Rect, scrolls: bool| if scrolls { self.placed(area, true).intersect(self.scroller.area) } else { area };
+        // The label of a control is its name already.
+        let is_label = |text: &Text| self.items.iter().any(|item| item.is_shown && item.name == text.text);
+        let texts = self.texts.iter().filter(|text| !is_label(text)).map(|text| Readable::new(Role::Text, &text.text, "", seen(text.area, text.scrolls)));
+        let items = self.items.iter().enumerate().filter(|(_, item)| item.is_shown).filter_map(|(index, item)| {
+            let (role, value, is_on) = match &item.control {
+                Control::Button { .. } => (Role::Button, String::new(), false),
+                Control::Tile { is_on, .. } => (Role::Button, String::new(), *is_on),
+                Control::Field { line, .. } => (Role::Field, line.shown(), false),
+                Control::Check { is_on } | Control::Switch { is_on } => (Role::Check, String::new(), *is_on),
+                Control::Slider { value, .. } => (Role::Slider, format!("{value:.0}"), false),
+                Control::Choice { chosen } => (Role::Choice, chosen.clone(), false),
+                Control::Own => return None,
+            };
+            let help = item.tip.as_deref().filter(|tip| *tip != item.name).unwrap_or_default();
+            let part = Readable::new(role, &item.name, help, seen(item.area, item.scrolls));
+            Some(Readable { value, is_on, is_off: !item.is_enabled, has_focus: self.focused == Some(index), ..part })
+        });
+        texts.chain(items).filter(|part| !part.place.is_empty()).collect()
+    }
+
     pub fn caret_area(&self) -> Option<Rect> {
         let index = self.focused?;
         let Control::Field { line, always_left, .. } = &self.items[index].control else { return None };
@@ -958,19 +982,15 @@ impl Form {
         let mut fonts = fonts.borrow_mut();
         let mut ink = Ink { to: canvas, look, fonts: &mut *fonts, icons };
         let (style, radius) = (body(look), CONTROL_RADIUS as f32 * look.scale);
-        let text_color = if item.is_enabled { look.text } else { look.muted };
+        let text_color = if item.is_enabled { look.text } else { look.ink(93, 92) };
         let side = if rtl { Side::Right } else { Side::Left };
-        let line = |ink: &mut Ink, area: Rect| {
-            let color = faded(look.text, if self.skin.has_contrast { 255 } else if is_dark(look) { 24 } else { 36 });
-            ink.ring((area.x as f32 + 0.5, area.y as f32 + 0.5, area.w as f32 - 1.0, area.h as f32 - 1.0), radius - 0.5, 1.0, color);
+        let fill = |ink: &mut Ink, area: Rect, color: Color| {
+            ink.control(area, color);
+            ink.to.edge(area, radius, look);
         };
         let plain = |ink: &mut Ink, area: Rect| {
-            let color = if is_hovered { look.button_hovered } else { look.button };
-            ink.control(area, color);
-            if is_pressed {
-                ink.button(area, false, false, true);
-            }
-            line(ink, area);
+            let color = if !item.is_enabled { look.ink(11, 6) } else if is_pressed { look.ink(8, 8) } else if is_hovered { look.ink(21, 22) } else { look.ink(15, 13) };
+            fill(ink, area, color);
         };
         // A box and a switch are at the start, with their name after it.
         let box_at = |wide: i32, high: i32| Rect::new(if rtl { area.right() - wide } else { area.x }, area.y + (area.h - high) / 2, wide, high);
@@ -978,15 +998,11 @@ impl Form {
         match &item.control {
             Control::Button { paint, icon, shows_name } => {
                 let color = match paint {
-                    Paint::Plain => {
+                    _ if *paint == Paint::Plain || !item.is_enabled => {
                         plain(&mut ink, area);
                         text_color
                     }
-                    _ if !item.is_enabled => {
-                        ink.control(area, faded(look.text, if is_dark(look) { 40 } else { 55 }));
-                        look.muted
-                    }
-                    Paint::Accent => {
+                    Paint::Plain | Paint::Accent => {
                         ink.accent_button(area, is_hovered, is_pressed);
                         look.on_accent
                     }
@@ -1016,8 +1032,7 @@ impl Form {
             }
             Control::Field { line: typed, .. } => {
                 let is_focused = is_focused && item.is_enabled;
-                ink.control(area, look.button);
-                line(&mut ink, area);
+                fill(&mut ink, area, look.ink(15, 13));
                 if is_focused {
                     let below = area.bottom() - look.px(2);
                     ink.to.fill_round_with(area, radius, |_, y| if y >= below { look.accent } else { faded(look.accent, 0) });

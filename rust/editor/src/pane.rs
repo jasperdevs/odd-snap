@@ -7,6 +7,7 @@ use crate::menu::Menu;
 use oddsnap_core::canvas::Canvas;
 use oddsnap_core::geometry::Rect;
 use oddsnap_core::look::Look;
+use oddsnap_core::readable::{name_and_key, Readable, Role};
 use oddsnap_drawing::Modifiers;
 
 /// What only the window can do. `A` is what the one who opened it answers.
@@ -69,6 +70,12 @@ pub trait Pane {
     fn key_up(&mut self, _code: u32) -> Reaction<Self::Ask> {
         Reaction::default()
     }
+    /// Whether the user works in this window now.
+    fn focused(&mut self, _is_focused: bool) -> Reaction<Self::Ask> {
+        Reaction::default()
+    }
+    /// What is in it, for a screen reader.
+    fn readable(&self) -> Vec<Readable>;
     fn text(&mut self, text: &str) -> Reaction<Self::Ask>;
     /// Letters that are still being put together.
     fn compose(&mut self, text: &str, caret: usize) -> Reaction<Self::Ask>;
@@ -139,6 +146,19 @@ impl Pane for Editor {
     fn key_up(&mut self, code: u32) -> Reaction<Ask> {
         Editor::key_up(self, code);
         Reaction::default()
+    }
+
+    fn focused(&mut self, is_focused: bool) -> Reaction<Ask> {
+        Editor::set_focused(self, is_focused).into()
+    }
+
+    fn readable(&self) -> Vec<Readable> {
+        let focused = self.focused_place();
+        let one = |(name, place, is_on, is_enabled): (String, Rect, bool, bool)| {
+            let (name, shortcut) = name_and_key(&name);
+            Readable { shortcut: shortcut.to_owned(), is_on, has_focus: focused == Some(place), is_off: !is_enabled, ..Readable::new(Role::Button, name, "", place) }
+        };
+        Editor::readable(self).into_iter().map(one).collect()
     }
 
     fn text(&mut self, text: &str) -> Reaction<Ask> {
@@ -294,6 +314,10 @@ impl<D: Dialog> Pane for D {
 
     fn key_up(&mut self, code: u32) -> Reaction<D::Ask> {
         self.own_key_up(code)
+    }
+
+    fn readable(&self) -> Vec<Readable> {
+        self.form().readable()
     }
 
     fn text(&mut self, text: &str) -> Reaction<D::Ask> {

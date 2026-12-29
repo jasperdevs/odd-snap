@@ -607,7 +607,9 @@ impl Window {
                 });
                 let line = gtk4::Box::builder().spacing(scale.of(8)).build();
                 line.append(&entry);
-                line.append(&label(after, &[]));
+                let after = label(after, &[]);
+                after.set_wrap(false);
+                line.append(&after);
                 room(line.upcast_ref(), 0, 8);
                 (line.upcast(), Made::Short(entry))
             }

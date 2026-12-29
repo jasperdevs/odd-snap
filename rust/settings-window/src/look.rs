@@ -15,21 +15,23 @@ const COLOURS: &[(&str, &str, &str)] = &[
     ("#0DFFFFFF", "#B3FFFFFF", "CardFill"),
     ("#15FFFFFF", "#80F9F9F9", "CardFillPointerOver"),
     ("#08FFFFFF", "#4DF9F9F9", "CardFillPressed"),
-    ("#19000000", "#0F000000", "CardStroke"),
+    ("#00FFFFFF", "#00FFFFFF", "CardStroke PaneStroke"),
     ("#15FFFFFF", "#0F000000", "LineFill SystemControlForegroundBaseLowBrush"),
     ("#FF99A4", "#C42B1C", "DangerText"),
     ("#FFFFFF", "#0B2FB8", "LogoFill"),
     ("#12FFFFFF", "#0D000000", "TagFill"),
+    ("#2C2C2C", "#F3F3F3", "PaneFill"),
+    ("#2C2C2C", "#F9F9F9", "ContentDialogBackground"),
+    // Without a shadow or a line, what opens over a window needs a shade of its own to be seen.
     (
-        "#2C2C2C",
-        "#F9F9F9",
-        "PaneFill ComboBoxDropDownBackground MenuFlyoutPresenterBackground ContentDialogBackground ToolTipBackground \
-         AutoSuggestBoxSuggestionsListBackground",
+        "#383838",
+        "#E4E4E4",
+        "ComboBoxDropDownBackground MenuFlyoutPresenterBackground ToolTipBackground AutoSuggestBoxSuggestionsListBackground",
     ),
     (
-        "#66757575",
-        "#26000000",
-        "PaneStroke ComboBoxDropDownBorderBrush MenuFlyoutPresenterBorderBrush ContentDialogBorderBrush \
+        "#00FFFFFF",
+        "#00FFFFFF",
+        "ComboBoxDropDownBorderBrush MenuFlyoutPresenterBorderBrush ContentDialogBorderBrush \
          ToolTipBorderBrush AutoSuggestBoxSuggestionsListBorderBrush",
     ),
     ("#99000000", "#4D000000", "ContentDialogLightDismissOverlayBackground SystemControlPageBackgroundMediumAltMediumBrush"),
@@ -57,36 +59,44 @@ const COLOURS: &[(&str, &str, &str)] = &[
     (
         "#5DFFFFFF",
         "#5C000000",
-        "ButtonForegroundDisabled ComboBoxForegroundDisabled ComboBoxDropDownGlyphForegroundDisabled \
+        "ButtonForegroundDisabled AccentButtonForegroundDisabled ComboBoxForegroundDisabled ComboBoxDropDownGlyphForegroundDisabled \
          TextControlForegroundDisabled TextControlPlaceholderForegroundDisabled MenuFlyoutItemForegroundDisabled \
          ToggleSwitchKnobFillOffDisabled ToggleButtonForegroundDisabled",
     ),
     (
         "#0FFFFFFF",
-        "#B3FFFFFF",
-        "ButtonBackground ToggleButtonBackground ToggleButtonBackgroundChecked ComboBoxBackground TextControlBackground",
+        "#0D000000",
+        "ButtonBackground ToggleButtonBackground ToggleButtonBackgroundChecked ComboBoxBackground TextControlBackground \
+         TextControlBackgroundFocused",
     ),
     (
         "#15FFFFFF",
-        "#80F9F9F9",
+        "#16000000",
         "ButtonBackgroundPointerOver ToggleButtonBackgroundPointerOver ToggleButtonBackgroundCheckedPointerOver \
          ComboBoxBackgroundPointerOver TextControlBackgroundPointerOver",
     ),
     (
         "#08FFFFFF",
-        "#4DF9F9F9",
+        "#08000000",
         "ButtonBackgroundPressed ToggleButtonBackgroundPressed ToggleButtonBackgroundCheckedPressed \
-         ComboBoxBackgroundPressed ButtonBackgroundDisabled ComboBoxBackgroundDisabled TextControlBackgroundDisabled",
+         ComboBoxBackgroundPressed",
     ),
-    ("#B31E1E1E", "#FFFFFF", "TextControlBackgroundFocused"),
     (
-        "#18FFFFFF",
-        "#1F000000",
-        "ControlStroke ButtonBorderBrush ButtonBorderBrushPointerOver ButtonBorderBrushPressed ButtonBorderBrushDisabled \
+        "#0BFFFFFF",
+        "#06000000",
+        "ButtonBackgroundDisabled AccentButtonBackgroundDisabled ComboBoxBackgroundDisabled TextControlBackgroundDisabled",
+    ),
+    ("#18FFFFFF", "#1F000000", "ControlStroke"),
+    // Everything is flat, without lines around it.
+    (
+        "#00FFFFFF",
+        "#00FFFFFF",
+        "ButtonBorderBrush ButtonBorderBrushPointerOver ButtonBorderBrushPressed ButtonBorderBrushDisabled \
          ToggleButtonBorderBrush ToggleButtonBorderBrushPointerOver ToggleButtonBorderBrushPressed \
          ToggleButtonBorderBrushChecked ToggleButtonBorderBrushCheckedPointerOver ToggleButtonBorderBrushCheckedPressed \
          ComboBoxBorderBrush ComboBoxBorderBrushPointerOver ComboBoxBorderBrushPressed ComboBoxBorderBrushDisabled \
-         TextControlBorderBrushDisabled",
+         TextControlBorderBrush TextControlBorderBrushPointerOver TextControlBorderBrushDisabled \
+         AccentButtonBorderBrush AccentButtonBorderBrushPointerOver AccentButtonBorderBrushPressed AccentButtonBorderBrushDisabled",
     ),
     (
         "#0FFFFFFF",
@@ -127,24 +137,26 @@ const COLOURS: &[(&str, &str, &str)] = &[
          SliderTrackFillPointerOver SliderTrackFillPressed",
     ),
     ("#28FFFFFF", "#37000000", "ToggleSwitchStrokeOffDisabled ToggleSwitchFillOnDisabled ToggleSwitchStrokeOnDisabled"),
-    ("#000000", "#FFFFFF", "ToggleSwitchKnobFillOn ToggleSwitchKnobFillOnPointerOver ToggleSwitchKnobFillOnPressed AccentText"),
+    ("#000000", "#FFFFFF", "ToggleSwitchKnobFillOn ToggleSwitchKnobFillOnPointerOver ToggleSwitchKnobFillOnPressed AccentText \
+     AccentButtonForeground AccentButtonForegroundPointerOver AccentButtonForegroundPressed"),
     ("#87FFFFFF", "#FFFFFF", "ToggleSwitchKnobFillOnDisabled"),
     (
         "accent 1",
         "accent 1",
-        "Accent ToggleSwitchFillOn ToggleSwitchStrokeOn SliderTrackValueFill SliderThumbBackground HyperlinkButtonForeground",
+        "Accent ToggleSwitchFillOn ToggleSwitchStrokeOn SliderTrackValueFill SliderThumbBackground HyperlinkButtonForeground \
+         AccentButtonBackground",
     ),
     (
         "accent 0.9",
         "accent 0.9",
         "ToggleSwitchFillOnPointerOver ToggleSwitchStrokeOnPointerOver SliderTrackValueFillPointerOver \
-         SliderThumbBackgroundPointerOver HyperlinkButtonForegroundPointerOver",
+         SliderThumbBackgroundPointerOver HyperlinkButtonForegroundPointerOver AccentButtonBackgroundPointerOver",
     ),
     (
         "accent 0.8",
         "accent 0.8",
         "ToggleSwitchFillOnPressed ToggleSwitchStrokeOnPressed SliderTrackValueFillPressed SliderThumbBackgroundPressed \
-         HyperlinkButtonForegroundPressed",
+         HyperlinkButtonForegroundPressed AccentButtonBackgroundPressed",
     ),
 ];
 
@@ -155,9 +167,9 @@ const HIGH_CONTRAST: &[(&str, &str)] = &[
     ("Highlight", "Accent CardFillPointerOver CardFillPressed SubtlePointerOver SubtlePressed"),
 ];
 
-const EDGE: &str = r##"<LinearGradientBrush x:Key="NAME" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,2">
+const EDGE: &str = r##"<LinearGradientBrush x:Key="TextControlBorderBrushFocused" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,2">
 <LinearGradientBrush.RelativeTransform><ScaleTransform ScaleY="-1" CenterY="0.5"/></LinearGradientBrush.RelativeTransform>
-<GradientStop Offset="0.5" Color="LINE"/><GradientStop Offset="1.0" Color="EDGE"/></LinearGradientBrush>"##;
+<GradientStop Offset="0.5" Color="LINE"/><GradientStop Offset="1.0" Color="#00FFFFFF"/></LinearGradientBrush>"##;
 
 fn theme(name: &str, dark: bool) -> String {
     let accent = if dark { "{ThemeResource SystemAccentColorLight2}" } else { "{ThemeResource SystemAccentColorDark1}" };
@@ -172,12 +184,8 @@ fn theme(name: &str, dark: bool) -> String {
             text += &format!("<SolidColorBrush x:Key=\"{key}\" Color=\"{colour}\" Opacity=\"{opacity}\"/>");
         }
     }
-    let (edge, line) = if dark { ("#12FFFFFF", "#8BFFFFFF") } else { ("#0F000000", "#72000000") };
-    for (name, line) in [("", line), ("PointerOver", line), ("Focused", accent)] {
-        let name = format!("TextControlBorderBrush{name}");
-        text += &EDGE.replace("NAME", &name).replace("LINE", line).replace("EDGE", edge);
-    }
-    text + "</ResourceDictionary>"
+    // Only the line below a text box that has the keyboard.
+    text + &EDGE.replace("LINE", accent) + "</ResourceDictionary>"
 }
 
 /// The colours, for `Application.Resources`. The styles are in it as another dictionary.

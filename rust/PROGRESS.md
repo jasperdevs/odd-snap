@@ -58,17 +58,17 @@ opened and no sound played, since the user heard earlier tests. So **nobody has 
 
 | Part | State | Checked how |
 |---|---|---|
-| Capture screen and bar | area, freeform, windows, center, colors, text and codes, stickers, drawing, whole screen, active window, last region, copy only, delay, tips, lens, guides, menus, changing the area first | tests. Seen on GitHub: the bar, dragging an area (Windows, Linux) and the whole screen on all three. Not tried: a second, turned or HDR monitor |
+| Capture screen and bar | area, freeform, windows, center, colors, text and codes, stickers, drawing, whole screen, active window, last region, copy only, delay, tips, lens, guides, menus, changing the area first | tests. Used on GitHub next to 0.11.4 on Windows: selecting, bar, lens, menus, tips, arrow, colors, text, whole screen, a second monitor. On Linux in X11, GNOME and KDE. Not tried: a turned or HDR monitor |
 | Copy and save | PNG, JPEG, BMP, WebP, largest side and file size, PDF, print, share, Office, open with, dragging out | tests from C#. Not tried: printing, sharing, Office, dragging |
-| Preview, messages, pins, recent captures, quick toolbar, bar at every edge | all in the app | tests, pictures. Seen on GitHub: the preview after a capture |
-| Editor and drawing | all tools, text, stickers, backdrops, drawings kept with a capture | tests, 22 pictures; 18,000 random steps against a full redraw. Its pictures are also made on all systems. Never used as a window. Not tried: pen, typing Chinese or Japanese |
-| Recording and its editor | area or window, countdown, border, bar, pointer, clicks, keys, sound, camera, GIF; cuts, speed, crop, captions | tests with FFmpeg and made-up pictures. On GitHub the parts recorded an MP4 and a GIF of a real screen; recording from the bar was not tried there. Not tried: microphone, camera, HDR, long ones |
-| Scrolling captures | automatic and by hand | tests with a made-up page. Never ran |
+| Preview, messages, pins, recent captures, quick toolbar, bar at every edge | all in the app | tests, pictures. Used on GitHub next to 0.11.4: preview, pin and its menu, recent captures, quick toolbar |
+| Editor and drawing | all tools, text, stickers, backdrops, drawings kept with a capture | tests, 22 pictures; 18,000 random steps against a full redraw. Opened on GitHub next to 0.11.4, with its menu. Not tried: pen, typing Chinese or Japanese |
+| Recording and its editor | area or window, countdown, border, bar, pointer, clicks, keys, sound, camera, GIF; cuts, speed, crop, captions | tests with FFmpeg and made-up pictures. On GitHub with real screens: an area, sound of the PC and a made-up camera on Windows, a made-up microphone on Linux, no frame dropped; the recording editor next to 0.11.4. Not tried: a real camera and microphone, HDR, long recordings |
+| Scrolling captures | automatic and by hand | tests with a made-up page. A long page was captured on GitHub next to 0.11.4 |
 | History | files as in 0.11.4, search, the page in the settings, reading text for the search | tests both ways with the C# code. Seen on GitHub on all three, and it keeps its captures from 0.11.4 and back |
 | Settings and small windows | Windows (XAML), Linux (GTK), Mac (AppKit) have the same pages. The app uses all three | tests of the pages. Seen on GitHub: all pages on Linux and the Mac in several languages; on Windows a program goes through the pages (`check` in `settings-window`) |
 | Uploads | all 23 services, AI Redirect, Google Lens | tests with servers on this PC. No real service was tried |
 | Stickers, installs, translation, captions | in the app | tests with made-up programs; a tiny speech model gave the same as Whisper.net. No real install, model or translation |
-| Sounds | all packs and events, own files, the picture of a sound | tests; all 117 made sounds are the same as in C#. Never played |
+| Sounds | all packs and events, own files, the picture of a sound | tests; all 117 made sounds are the same as in C#. Played and heard through a made-up speaker on GitHub |
 | Languages | all texts, packed to 2 MB | tests |
 | Setup and updates (Windows) | what 0.11.4 needs is at the top of `setup/src/lib.rs`. Starting with Windows, the Start menu and uninstalling work in a build with `ODDSNAP_RELEASED` | with the real `Update.exe` and a made-up program: C# to Rust, Rust to Rust, Rust to C#, a damaged package. On GitHub: from the real 0.11.4 to this one and back. Not tried: Setup.exe, the Store, ARM64 |
 | Linux and Mac | `desktop` has all system functions | on GitHub: all tests, `system_check` and the app on Linux (x64, ARM64) and on a Mac (Intel, Apple silicon). Linux only with X11 and openbox: no GNOME, KDE or Wayland |

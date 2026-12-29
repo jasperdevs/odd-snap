@@ -288,6 +288,7 @@ impl<P: Pane + 'static> Inner<P> {
         }
         pane.draw(&mut shown.pixels, part);
         surface::draw(self.window.get(), &shown.pixels, (shown.width, shown.height), part);
+        surface::set_readable(self.window.get(), pane.readable());
     }
 
     fn show_menu(&self, menu: &Menu) {
@@ -300,6 +301,8 @@ impl<P: Pane + 'static> Inner<P> {
         let area = surface::area(self.window.get());
         // Its button is pressed, but the menu gets it when it is let go.
         self.let_go();
+        // Nothing is pointed at below a menu, so no lens and no tip.
+        self.mouse(What::Leave, self.pointer.get(), false);
         let corner = if menu.is_above { Corner::Bottom } else { Corner::Top };
         let at = Point { x: area.x + menu.at.x, y: area.y + menu.at.y };
         let chosen = menu::show(self.window.get(), &rows, at, corner, self.right_to_left, &screen::look(self.scale()));
@@ -420,8 +423,12 @@ impl<P: Pane + 'static> Inner<P> {
             // It would not hear that the key is let go.
             Input::Focus(false) => {
                 self.act(|pane| pane.key_up(SPACE));
+                self.act(|pane| pane.focused(false));
             }
-            Input::Focus(true) | Input::ScreensChanged => {}
+            Input::Focus(true) => {
+                self.act(|pane| pane.focused(true));
+            }
+            Input::ScreensChanged => {}
             Input::Resized(width, height) => {
                 if self.all() != Rect::new(0, 0, width, height) {
                     self.sized(width, height);

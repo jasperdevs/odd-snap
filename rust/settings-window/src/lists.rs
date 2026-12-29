@@ -37,25 +37,26 @@ fn tools(rows: &[ToolRow], list: List, texts: &Texts) -> String {
         let (tip, grip) = match can_move(id, list) {
             true => (
                 format!(" ToolTipService.ToolTip=\"{hint}\""),
-                format!("<TextBlock x:Name=\"{id}grip\" Style=\"{{StaticResource Icon}}\" FontSize=\"12\" Margin=\"-14,0,2,0\" Opacity=\"0\" Text=\"&#xE76F;\"/>"),
+                format!("<TextBlock x:Name=\"{id}grip\" Style=\"{{StaticResource Icon}}\" FontSize=\"12\" Margin=\"-21,0,9,0\" Opacity=\"0\" Text=\"&#xE76F;\"/>"),
             ),
             false => Default::default(),
         };
         write!(
             text,
-            "<Border x:Name=\"{id}\" MinHeight=\"44\" Padding=\"16,4,8,4\" BorderThickness=\"0,{},0,0\" \
+            "<Border x:Name=\"{id}\" MinHeight=\"44\" Padding=\"30,4,8,4\" BorderThickness=\"0,{},0,0\" \
              BorderBrush=\"{{ThemeResource LineFill}}\" Background=\"Transparent\"><Grid x:Name=\"{id}inside\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/>\
              <ColumnDefinition/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"60\"/><ColumnDefinition \
              Width=\"Auto\"/></Grid.ColumnDefinitions>\
              <Grid x:Name=\"{id}hold\" Grid.ColumnSpan=\"2\" Background=\"Transparent\"{tip}><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/>\
-             <ColumnDefinition/></Grid.ColumnDefinitions>{grip}<Border Margin=\"0,0,16,0\">{}</Border>\
+             <ColumnDefinition/></Grid.ColumnDefinitions>{grip}<Border Margin=\"0,0,12,0\">{}</Border>\
              <TextBlock x:Name=\"{id}title\" Grid.Column=\"1\" Style=\"{{StaticResource Text}}\" VerticalAlignment=\"Center\" Text=\"{title}\"/>\
              <TextBlock x:Name=\"{id}off\" Grid.Column=\"1\" Style=\"{{StaticResource Text}}\" VerticalAlignment=\"Center\" Text=\"{title}\" \
              Foreground=\"{{ThemeResource TextSecond}}\" Visibility=\"Collapsed\"/></Grid>\
-             <Button x:Name=\"{id}keys\" Grid.Column=\"2\" MinWidth=\"120\" Margin=\"8,0\" FlowDirection=\"LeftToRight\" \
+             <Button x:Name=\"{id}keys\" Grid.Column=\"2\" MinWidth=\"28\" MinHeight=\"24\" Height=\"24\" Padding=\"8,0\" FontSize=\"12\" \
+             Margin=\"8,0,0,0\" VerticalAlignment=\"Center\" FlowDirection=\"LeftToRight\" \
              AutomationProperties.Name=\"{}\"/>",
             i32::from(n > 0),
-            own_picture(icon_of(id)),
+            own_picture(icon_of(id), 20),
             spoken(texts, words::SHORTCUTS, &label),
         )
         .unwrap();
@@ -128,7 +129,7 @@ fn preview(at: &dyn Fn(Slot) -> Option<Button>, picked: Option<Button>, texts: &
         match at(*slot) {
             Some(button) => {
                 let label = quoted(&texts.format(words::BUTTON, &[(&*texts.translate(label_of(button))).into()]));
-                let edge = if picked == Some(button) { "Accent" } else { "ControlStroke" };
+                let edge = if picked == Some(button) { "Accent" } else { "CardStroke" };
                 write!(
                     text,
                     "<Button x:Name=\"b{}\" {common} CanDrag=\"True\" Background=\"{{ThemeResource PaneFill}}\" \
@@ -136,7 +137,7 @@ fn preview(at: &dyn Fn(Slot) -> Option<Button>, picked: Option<Button>, texts: &
                      AutomationProperties.Name=\"{label}\" AutomationProperties.HelpText=\"{}\">{}</Button>",
                     number_of(button),
                     help(button, picked, texts),
-                    own_picture(button.icon())
+                    own_picture(button.icon(), 16)
                 )
                 .unwrap();
             }
@@ -168,7 +169,7 @@ fn unused(buttons: &[Button], picked: Option<Button>, texts: &Texts) -> String {
     text += "<VariableSizedWrapGrid Orientation=\"Horizontal\" ItemWidth=\"160\" ItemHeight=\"36\">";
     for button in buttons {
         let label = texts.translate(label_of(*button));
-        let edge = if picked == Some(*button) { "Accent" } else { "ControlStroke" };
+        let edge = if picked == Some(*button) { "Accent" } else { "CardStroke" };
         write!(
             text,
             "<Button x:Name=\"b{}\" CanDrag=\"True\" HorizontalAlignment=\"Stretch\" HorizontalContentAlignment=\"Left\" \
@@ -179,7 +180,7 @@ fn unused(buttons: &[Button], picked: Option<Button>, texts: &Texts) -> String {
             number_of(*button),
             quoted(&texts.format(words::NOT_SHOWN, &[(&*label).into()])),
             help(*button, picked, texts),
-            own_picture(button.icon()),
+            own_picture(button.icon(), 16),
             quoted(&label)
         )
         .unwrap();
@@ -242,7 +243,9 @@ impl Window {
             show(&find::<UIElement>(made, &format!("{id}title"))?, on)?;
             show(&find::<UIElement>(made, &format!("{id}off"))?, !on)?;
         }
-        self.show_shortcut(&find(made, &format!("{id}keys"))?, id, texts)?;
+        let keys: ContentControl = find(made, &format!("{id}keys"))?;
+        self.show_shortcut(&keys, id, texts)?;
+        self.light_shortcut(&keys, id)?;
         let has_keys = row.shortcut.1 != 0;
         let change = if has_keys { words::CHANGE_SHORTCUT } else { words::ADD_SHORTCUT };
         find::<MenuFlyoutItem>(made, &format!("{id}change"))?.SetText(&HSTRING::from(&*texts.translate(change)))?;
@@ -257,6 +260,12 @@ impl Window {
             find::<Control>(made, &format!("{id}{name}"))?.SetIsEnabled(enabled)?;
         }
         Ok(())
+    }
+
+    /// "Add shortcut" is only there in the row with the pointer or the keyboard.
+    fn light_shortcut(&self, keys: &ContentControl, id: &'static str) -> Result<()> {
+        let is_there = self.values().shortcut(id).1 != 0 || self.pointed.get() == Some(id) || keys.FocusState()? != FocusState::Unfocused;
+        keys.SetOpacity(f64::from(u8::from(is_there)))
     }
 
     fn listen_to_tool(&self, made: &FrameworkElement, id: &'static str, list: List) -> Result<()> {
@@ -280,15 +289,25 @@ impl Window {
             }));
             asked.ok()?.SetHandled(true)
         }))?;
-        if can_move(id, list) {
-            let grip = move |opacity: f64| {
-                PointerEventHandler::new(move |_, _| {
-                    reported(with(|window| window.in_list::<UIElement>(&format!("{id}grip"))?.SetOpacity(opacity)));
+        let point = move |is_here: bool| {
+            PointerEventHandler::new(move |_, _| {
+                reported(with(|window| {
+                    window.pointed.set(is_here.then_some(id));
+                    window.light_shortcut(&window.in_list(&format!("{id}keys"))?, id)?;
+                    if can_move(id, list) {
+                        window.in_list::<UIElement>(&format!("{id}grip"))?.SetOpacity(f64::from(u8::from(is_here)))?;
+                    }
                     Ok(())
-                })
-            };
-            row.PointerEntered(&grip(1.0))?;
-            row.PointerExited(&grip(0.0))?;
+                }));
+                Ok(())
+            })
+        };
+        row.PointerEntered(&point(true))?;
+        row.PointerExited(&point(false))?;
+        let light = move || routed(move |_| with(|window| window.light_shortcut(&window.in_list(&format!("{id}keys"))?, id)));
+        keys.GotFocus(&light())?;
+        keys.LostFocus(&light())?;
+        if can_move(id, list) {
             drag::listen(&find(made, &format!("{id}hold"))?, id, list)?;
             row.PreviewKeyDown(&KeyEventHandler::new(move |_, key: Ref<KeyRoutedEventArgs>| {
                 let key = key.ok()?;
@@ -330,7 +349,7 @@ impl Window {
         let copy: FrameworkElement = load(&format!(
             "<Border Width=\"{width}\" Height=\"{height}\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\" CornerRadius=\"4\" \
              BorderThickness=\"1\" IsHitTestVisible=\"False\" Background=\"{{ThemeResource PaneFill}}\" \
-             BorderBrush=\"{{ThemeResource ControlStroke}}\">{inside}</Border>"
+             BorderBrush=\"{{ThemeResource CardStroke}}\">{inside}</Border>"
         ))?;
         self.fill_tool(&copy, row, list, (0, 0), &texts)?;
         find::<UIElement>(&copy, &format!("{}grip", row.tool.id))?.SetOpacity(1.0)?;

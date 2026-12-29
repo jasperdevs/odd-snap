@@ -101,12 +101,13 @@ fn create(app: &Rc<dyn App>) -> Option<Handle> {
     let scale = monitor.scale * app.ui_scale();
     let place = Recent::place(monitor.work, scale);
     let texts = app.texts();
-    let [left, top, right, bottom] = surface::frame(monitor.scale, true);
-    let area = Rect::edges(place.place.x + left, place.place.y + top, place.place.right() - right, place.place.bottom() - bottom);
+    let [_, top, _, _] = surface::frame(monitor.scale, true);
+    // What Windows has around it for the mouse is not seen, so it does not count.
+    let area = Rect { y: place.place.y + top, h: place.place.h - top, ..place.place };
     let kind = Kind::Titled {
         title: texts.translate("Recent captures").into_owned(),
-        smallest: (place.least.0 - left - right, place.least.1 - top - bottom),
-        largest: (place.widest - left - right, i32::MAX),
+        smallest: (place.least.0, place.least.1 - top),
+        largest: (place.widest, i32::MAX),
         owner: NO_WINDOW,
         is_on_top: true,
         is_tool: true,
