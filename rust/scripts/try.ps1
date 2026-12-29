@@ -124,6 +124,24 @@ public static int Find() {
 }
 if (-not (Test-Icon $app)) { throw 'The icon is not there.' }
 'The icon is there.'
+if ($IsWindows) {
+    # What Windows sends for a click with the right button.
+    Add-Type -Namespace Try -Name Menu -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string kind, string title);
+[DllImport("user32.dll")] static extern bool PostMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+public static void Click() { PostMessageW(FindWindowW("OddSnapRustTray", null), 0x8001, (IntPtr) 1, (IntPtr) 0x205); }
+public static void Close() { PostMessageW(FindWindowW("OddSnapRustTray", null), 0x100, (IntPtr) 0x1B, IntPtr.Zero); }
+public static bool IsOpen() { return IsWindowVisible(FindWindowW("#32768", null)); }
+'@
+    [Try.Menu]::Click()
+    Save-Look '2-menu-of-the-icon' 1.5
+    if (-not [Try.Menu]::IsOpen()) { throw 'A right click on the icon opens no menu.' }
+    [Try.Menu]::Close()
+    Start-Sleep 1
+    if ([Try.Menu]::IsOpen()) { throw 'The menu of the icon does not close.' }
+    'The menu of the icon opens.'
+}
 
 # Each of these goes to the one that runs.
 $steps = @(@('settings', 4), @('fullscreen', 1.5), @('history', 3), @('capture', 3))

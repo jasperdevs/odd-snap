@@ -366,14 +366,14 @@ unsafe fn fill(rows: impl Iterator<Item = Row>, items: &mut Items) -> HMENU {
 }
 
 /// Waits until something is chosen or the menu is closed, while other messages are still handled. So nothing may be
-/// borrowed.
+/// borrowed. The menu of the icon has no window, but Windows shows none without one.
 pub fn show(owner: Handle, rows: &[Row], at: Point, corner: Corner, right_to_left: bool, look: &Look) -> Option<usize> {
     if OPEN.with_borrow(Option::is_some) {
         // Windows only shows one at a time.
         return None;
     }
     follow_the_look_of_windows();
-    let owner = of(owner);
+    let owner = if owner.is_null() { super::events::window() } else { of(owner) };
     let mut items = Items::new();
     // SAFETY: the menu is destroyed again with those in it, and its items and its brush live until then. The owner belongs
     // to this thread and gets its own procedure back.
@@ -429,6 +429,8 @@ pub fn close() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::handle::NO_WINDOW;
+    use windows_sys::Win32::System::StationsAndDesktops::{CreateDesktopW, SetThreadDesktop};
 
     #[test]
     fn labels_have_their_shortcut_and_no_underlines() {
@@ -456,5 +458,40 @@ mod tests {
         assert!(drawn[0].iter().flatten().filter(|pixel| **pixel != 0xFFF3_F3F3).count() > 5000);
         assert_eq!(drawn[0][2], drawn[1][2]);
         assert_eq!(drawn[0][10], drawn[1][10]);
+    }
+
+    /// Chooses the first row with the keys. Closes the menu when that does not work.
+    unsafe extern "system" fn choose(owner: HWND, _: u32, timer: usize, _: u32) {
+        thread_local!(static TIMES: Cell<u32> = const { Cell::new(0) });
+        TIMES.set(TIMES.get() + 1);
+        match TIMES.get() {
+            1 => {
+                PostMessageW(owner, WM_KEYDOWN, 0x28, 0);
+                PostMessageW(owner, WM_KEYDOWN, 0x0D, 0);
+            }
+            50.. => {
+                KillTimer(owner, timer);
+                EndMenu();
+            }
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn the_menu_of_the_icon_opens_without_a_window() {
+        // On a desktop that nobody sees.
+        let chosen = std::thread::spawn(|| {
+            let name = super::super::wide("OddSnap menu test");
+            // SAFETY: the thread has no windows yet, and Windows cleans up after it.
+            unsafe {
+                let desktop = CreateDesktopW(name.as_ptr(), null(), null(), 0, 0x1000_0000, null());
+                assert!(!desktop.is_null() && SetThreadDesktop(desktop) != 0);
+                super::super::events::start(|_| {}).unwrap();
+                SetTimer(super::super::events::window(), 9, 100, Some(choose));
+            }
+            let row = Row::Entry(Entry { id: 7, text: "Settings".into(), ..Default::default() });
+            show(NO_WINDOW, &[row], Point { x: 50, y: 50 }, Corner::Top, false, &Look::new(false, Color::rgb(0, 95, 184), 1.0))
+        });
+        assert_eq!(chosen.join().unwrap(), Some(7));
     }
 }
