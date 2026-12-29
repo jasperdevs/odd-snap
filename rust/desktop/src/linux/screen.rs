@@ -75,9 +75,14 @@ pub fn monitors_changed() {
     let soon = glib::timeout_add_local_once(Duration::from_millis(100), || {
         SOON.set(None);
         let now = monitors();
-        if KNOWN.replace(now.clone()) != now {
+        let before = KNOWN.replace(now.clone());
+        let without_panels = |all: &[Monitor]| all.iter().map(|one| Monitor { work: one.area, ..*one }).collect::<Vec<_>>();
+        if without_panels(&before) != without_panels(&now) {
             events::happen(Event::ScreensChanged);
             surface::send_all(&Input::ScreensChanged);
+        } else if before != now {
+            // Only a panel came or went. That must not end a capture, and what stands beside it finds its new place.
+            surface::send_all(&Input::LooksChanged);
         }
     });
     if let Some(before) = SOON.replace(Some(soon)) {

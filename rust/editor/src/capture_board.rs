@@ -266,6 +266,12 @@ impl CaptureBoard {
                 let step = step.and(self.screen.pointer_released(p).into());
                 self.act_on_button(step)
             }
+            // It chooses there as well, when it is let go.
+            What::Press(MouseButton::Right, _) if self.screen.is_over_menu(p) => Step::default(),
+            What::Release(MouseButton::Right) if has_menu => {
+                let step = self.screen.pointer_released(p).into();
+                self.act_on_button(step)
+            }
             What::Press(MouseButton::Right, _) if has_menu => self.screen.close_menu().into(),
             What::Press(MouseButton::Right, _) if draws => self.on_board(|board| board.mouse(mouse)),
             What::Press(MouseButton::Right, _) => {
@@ -338,6 +344,9 @@ impl CaptureBoard {
             keys::RIGHT => Key::Right,
             keys::DOWN => Key::Down,
             keys::TAB => Key::Tab,
+            keys::HOME if has_menu => Key::Home,
+            keys::END if has_menu => Key::End,
+            keys::SPACE if has_menu => Key::Space,
             _ => return Step { taken: has_menu, ..Step::default() },
         };
         let step = self.screen.key(key).into();
@@ -562,6 +571,14 @@ mod tests {
         on.mouse(What::Press(MouseButton::Right, 1), 600, 600);
         assert_eq!(on.mouse(What::Release(MouseButton::Right), 600, 600).outcome, None);
         assert!(!on.capture.screen().has_menu());
+        // On a row it chooses.
+        on.click(|action| *action == Action::More);
+        let row = on.capture.readable().into_iter().find(|button| button.name == "Circle").expect("it is not on the bar").middle();
+        on.mouse(What::Move, row.x, row.y);
+        on.mouse(What::Press(MouseButton::Right, 1), row.x, row.y);
+        assert!(on.capture.screen().has_menu());
+        on.mouse(What::Release(MouseButton::Right), row.x, row.y);
+        assert_eq!((on.capture.screen().tool(), on.capture.screen().has_menu()), ("circleShape", false));
         on.click(|action| *action == Action::More);
         let row = on.capture.readable().into_iter().find(|button| button.name == "Circle").expect("it is not on the bar").middle();
         on.drag((row.x, row.y), (row.x, row.y));

@@ -795,7 +795,8 @@ def _(t):
     preview = t.app.preview()
     move(300, 200)
     time.sleep(0.8)
-    at_x, at_y = preview_button(preview, "Share")
+    # Share is not on a preview here.
+    at_x, at_y = preview_button(preview, "Save")
 
     def look():
         """A pinned one only shows its buttons while the mouse is on it."""
@@ -805,11 +806,11 @@ def _(t):
         return screen((at_x - 13, at_y - 13, at_x + 13, at_y + 13))
     before, picture = look(), screen(preview.area)
     layout = Layout(t, large=False)
-    layout.button("Share").click()
+    layout.button("Save").click()
     time.sleep(0.3)
     layout.pane.see("Drop to take it off", BUTTON).click()
-    layout.is_saved(ShowShare=False)
-    wait(f"Share is gone from the open one ({differs(before, look(), 24):.0%})", lambda: differs(before, look(), 24) > 0.15, 5)
+    layout.is_saved(ShowSave=False)
+    wait(f"Save is gone from the open one ({differs(before, look(), 24):.0%})", lambda: differs(before, look(), 24) > 0.15, 5)
     same("the preview is still there", [window.handle for window in t.app.corner() if window.handle == preview.handle], [preview.handle])
     true("the rest of it is the same", differs(picture, screen(preview.area), 24) < 0.1)
 
@@ -1202,6 +1203,8 @@ def _(t):
     pane = Pane(t, "About", large=False)
     small = how_it_works(t, pane)
     usual, usual_small = look_now(pane.handle).size, look_now(small.handle).size
+    texts = lambda: {part.name: part.bottom - part.top for part in t.app.parts(SETTINGS) if part.name.startswith("v0.") or part.name == "Appearance"}
+    usual_texts = {}
     true(f"the settings are 800 x 640: {usual}", abs(usual[0] - 800) <= 3 and abs(usual[1] - 640) <= 3)
     pane.go("General")
     shown = "100%"
@@ -1216,11 +1219,17 @@ def _(t):
         for handle, begins, name in ((pane.handle, usual, "the settings"), (small.handle, usual_small, "the other window")):
             wanted = [n * percent / 100 for n in begins]
             end = time.time() + 5
-            while not all(abs(n - to) <= 14 for n, to in zip(look_now(handle).size, wanted)):
+            # That one is as high as what is in it, and the edges of buttons and the title bar stay as they are.
+            more = 0 if handle == pane.handle else abs(percent - 100) / 100 * begins[1] * 0.45
+            while not all(abs(n - to) <= by for n, to, by in zip(look_now(handle).size, wanted, (14, 14 + more))):
                 if time.time() > end:
                     raise Fail(f"{name} at {shown} is {look_now(handle).size}, not {wanted}, from {begins}")
                 time.sleep(0.1)
         time.sleep(0.5)
+        if percent == 100:
+            usual_texts = texts()
+    larger = texts()
+    true(f"small texts and headings are larger too: {usual_texts}, {larger}", len(larger) >= 2 and all(high >= 1.25 * usual_texts[name] for name, high in larger.items()))
     left, top, right, bottom = look_now(pane.handle).area
     resize(pane.handle, 20, 20, *look_now(pane.handle).size)
     left, top, right, bottom = look_now(pane.handle).area

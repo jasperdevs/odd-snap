@@ -1237,7 +1237,7 @@ def _(t):
 GOOGLE = "translation.googleapis.com"
 
 
-@check("a text goes to Google", "Google's own error text is shown", "Google needs the user's own key", "Without it: \"Google Translate API key not set. Add it in Settings -> OCR.\"")
+@check("a text goes to Google", "Google's own error text is shown", "Google needs the user's own key", "Without it: \"Google Translate API key not set. Add it in Settings -> OCR.\"", errors=True)
 def _(t):
     answer = lambda text: (200, U.more.said(data={"translations": [{"translatedText": text}]}))
     with World(t, {GOOGLE: answer("Bonjour")}) as world:

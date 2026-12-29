@@ -32,6 +32,11 @@ def the_window(t, seconds=15):
     return wait("the window with the settings", lambda: [window for window in t.app.windows() if window.title in titles], seconds)[0]
 
 
+@functools.cache
+def names_of_pages():
+    return {translated(code, name) for code, *_ in LANGUAGES for name in PAGE_NAMES}
+
+
 def pages_in(t):
     """The names in the menu, and the side it is on."""
     window = the_window(t)
@@ -39,14 +44,13 @@ def pages_in(t):
     parts = S.named(t.app.parts(window.title))
     size = saved(t, "UiScale") or 1
     lines = [part for part in parts if part.kind == "label" and part.is_shown and part.top > top + 60 * size and part.bottom - part.top < 40 * size]
-    # Ten in one column, all as wide. What the page beside it has there has other edges.
+    # Ten in one column, all as wide. The page beside it can have as many below each other, but not with names of pages. Long
+    # words make the menu wider.
     columns = {}
     for part in lines:
-        if part.right < left + 240 * size:
-            columns.setdefault(("left", part.left, part.right), []).append(part)
-        elif part.left > right - 240 * size:
-            columns.setdefault(("right", part.left, part.right), []).append(part)
-    (side, *_), found = max(columns.items(), key=lambda one: len(one[1]), default=(("left",), []))
+        side = "left" if part.left + part.right < left + right else "right"
+        columns.setdefault((side, part.left, part.right), []).append(part)
+    (side, *_), found = max(columns.items(), key=lambda one: sum(part.name in names_of_pages() for part in one[1]), default=(("left",), []))
     # The name of the app and its version are below.
     return [part.name for part in sorted(found, key=lambda part: part.top) if part.name != "OddSnap" and not re.fullmatch(r"v\d+\..*", part.name)], side, parts
 
@@ -83,7 +87,8 @@ def pick_language(t, parts, now, text):
 def small_window(t, pane):
     """How it works, to the right of the settings."""
     window = S.how_it_works(t, pane)
-    resize(pane.handle, 20, 20, *look_now(pane.handle).size)
+    # Wide enough for the menu and the page in every language: with less room one of them goes away.
+    resize(pane.handle, 20, 20, 1180, look_now(pane.handle).size[1])
     return window
 
 

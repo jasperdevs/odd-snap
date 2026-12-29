@@ -602,6 +602,10 @@ def _(t):
 def _(t):
     e = first.opened(t)
     x_, y, w, h = e.client
+    # Redo only has a tip while it does something.
+    e.press("Rectangle")
+    e.draw(100, 100, 200, 200)
+    keys("ctrl+z")
     for name, wanted in (("Redo", "Redo Ctrl+Shift+Z"), ("Rotate or flip", "Rotate or flip Ctrl+R"), ("Copy", "Copy Ctrl+C")):
         move(*e.at(300, 200))
         time.sleep(0.3)
@@ -918,9 +922,12 @@ def _(t):
         keys("l")
         e.draw(60, 100, 260, 100)
 
+    kept = lambda: set((DATA / "drawings").glob("*.drawing"))
+    before = kept()
     file = second.first_file(t, draw=draw)
     true("nothing of them is in the file", b"drawing" not in file.read_bytes().lower())
-    true("they are in the folder of OddSnap", list((DATA / "drawings").glob("*.drawing")))
+    # They are written after the file, and which file they belong to is read from it then.
+    wait("they are in the folder of OddSnap", lambda: kept() - before)
     second.FILES.mkdir(parents=True, exist_ok=True)
     other = second.FILES / "another name.png"
     shutil.move(file, other)

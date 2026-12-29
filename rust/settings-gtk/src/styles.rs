@@ -46,6 +46,9 @@ pub fn size_class(percent: i32) -> String {
     format!("oddsnap-size-{percent}")
 }
 
+/// Classes of libadwaita whose texts have a size of their own, in points, whatever the size of the window is.
+const FIXED: [(&str, i32); 5] = [("title-1", 20), ("title-2", 15), ("title-4", 13), ("heading", 11), ("caption", 9)];
+
 pub fn css() -> String {
     let mut css = OWN.to_owned();
     for percent in 80..=140 {
@@ -59,6 +62,9 @@ pub fn css() -> String {
             size(12)
         )
         .unwrap();
+        for (text, points) in FIXED {
+            writeln!(css, "window.{class} .{text} {{ font-size: {}pt; }}", size(points)).unwrap();
+        }
     }
     css
 }
@@ -75,5 +81,6 @@ mod tests {
             assert!(css.contains(&format!("window.{} {{", size_class(percent))));
         }
         assert!(css.contains("font-size: 17.5px"));
+        assert!(css.contains("window.oddsnap-size-140 .caption { font-size: 12.6pt; }"));
     }
 }

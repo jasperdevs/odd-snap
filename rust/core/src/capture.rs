@@ -122,6 +122,10 @@ pub enum Key {
     Down,
     /// To the next format of a recording, or with Shift to the one before.
     Tab,
+    /// These are only for the menu.
+    Home,
+    End,
+    Space,
 }
 
 /// What the pointer should look like.
@@ -501,7 +505,12 @@ impl CaptureScreen {
 
     /// Does something and adds what changes because the labels follow the pointer.
     fn with_labels(&mut self, act: impl FnOnce(&mut Self) -> Change) -> Change {
-        let state = |s: &Self| (s.labels(), s.guides_are_shown().then_some(s.pointer), s.tip().map_or(Rect::EMPTY, |(at, _)| at));
+        // At the edge of the screen they stay where they are, but show what is under the pointer.
+        let state = |s: &Self| {
+            let labels = s.labels();
+            let shown = s.pointer.filter(|_| labels != (Rect::EMPTY, Rect::EMPTY));
+            (labels, s.guides_are_shown().then_some(s.pointer), s.tip().map_or(Rect::EMPTY, |(at, _)| at), shown)
+        };
         let menu = |s: &Self| s.menu.as_ref().map_or(Rect::EMPTY, |menu| menu.area);
         let (before, menu_before) = (state(self), menu(self));
         let mut change = act(self);
@@ -567,7 +576,11 @@ impl CaptureScreen {
                         menu.step(key == Key::Down);
                         Change { redraw: menu.area, outcome: None }
                     }
-                    Key::Enter => hovered.map_or_else(Change::default, |tool| s.use_action(Action::Tool(tool))),
+                    Key::Home | Key::End => {
+                        menu.go_to_end(key == Key::End);
+                        Change { redraw: menu.area, outcome: None }
+                    }
+                    Key::Enter | Key::Space => hovered.map_or_else(Change::default, |tool| s.use_action(Action::Tool(tool))),
                     _ => Change::default(),
                 };
             }
@@ -579,7 +592,7 @@ impl CaptureScreen {
             let Some(adjust) = &mut s.adjust else { return Change::default() };
             let (x, y) = match key {
                 Key::Enter => return s.take_adjusted(),
-                Key::Tab => return Change::default(),
+                Key::Tab | Key::Home | Key::End | Key::Space => return Change::default(),
                 Key::Left => (-1, 0),
                 Key::Up => (0, -1),
                 Key::Right => (1, 0),
@@ -756,6 +769,10 @@ impl CaptureScreen {
         })
     }
 
+    pub fn is_over_menu(&self, p: Point) -> bool {
+        self.menu.as_ref().is_some_and(|menu| menu.area.contains(p))
+    }
+
     pub fn close_menu(&mut self) -> Change {
         let menu = self.menu.take();
         Change { redraw: menu.map_or(Rect::EMPTY, |menu| menu.area), outcome: None }
@@ -900,6 +917,10 @@ impl CaptureScreen {
             if shape::bounds(&self.drawn).is_some_and(is_shown) {
                 let shape = std::mem::take(&mut self.drawn);
                 return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Shape(shape)) };
+            }
+            if self.tool == "free" && !self.dragged {
+                // There is no box to change for this tool, so a click takes everything right away.
+                return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Area(self.size)) };
             }
             let area = match self.dragged {
                 true => self.chosen,
@@ -1088,6 +1109,25 @@ mod tests {
 
     fn p(x: i32, y: i32) -> Point {
         Point { x, y }
+    }
+
+    #[test]
+    fn at_the_edge_the_lens_shows_what_is_under_the_pointer() {
+        let mut s = screen();
+        s.pointer_moved(p(W - 3, 200));
+        let lens = s.labels().1;
+        let change = s.pointer_moved(p(W - 1, 200));
+        assert_eq!((s.labels().1, change.redraw.intersect(lens)), (lens, lens));
+    }
+
+    #[test]
+    fn a_click_with_the_free_tool_takes_everything() {
+        for adjust in [None, Some(["Capture".into(), "Cancel".into()])] {
+            let mut s = screen();
+            s.options.adjust = adjust;
+            s.choose_tool("free");
+            assert_eq!(click(&mut s, p(300, 300)).outcome, Some(Outcome::Area(Rect::new(0, 0, W, H))));
+        }
     }
 
     #[test]
@@ -1327,6 +1367,15 @@ mod tests {
         s.key(Key::Down);
         s.key(Key::Enter);
         assert_eq!((s.take_pressed(), s.has_menu()), (Some(Action::Tool(s.bar().rest[1])), false));
+        click(&mut s, more);
+        s.key(Key::End);
+        s.key(Key::Space);
+        assert_eq!((s.take_pressed(), s.has_menu()), (s.bar().rest.last().map(|tool| Action::Tool(*tool)), false));
+        click(&mut s, more);
+        s.key(Key::End);
+        s.key(Key::Home);
+        s.key(Key::Space);
+        assert_eq!(s.take_pressed(), Some(Action::Tool(first)));
         click(&mut s, more);
         s.choose_tool("rect");
         assert_eq!((s.tool(), s.has_menu()), ("rect", false));

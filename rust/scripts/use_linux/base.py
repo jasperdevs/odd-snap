@@ -13,6 +13,7 @@ import itertools
 import json
 import os
 import re
+import contextlib
 import shutil
 import signal
 import sqlite3
@@ -52,6 +53,8 @@ W, H = 1920, 1080
 FREE = (300, 300, 620, 480)
 # What the desktop says its color is.
 ACCENT = (51, 102, 230)
+# The buttons of questions that take something away.
+RED_BUTTON = (204, 41, 36)
 # What every check starts with, unless it asks for something else.
 USUAL = {
     "HasCompletedSetup": True, "MuteSounds": True, "WriteDiagnosticLogs": True, "InterfaceLanguage": "en", "ShowNewsAfterUpdate": False,
@@ -325,6 +328,23 @@ def is_near(color, wanted, by=12):
     return all(abs(a - b) <= by for a, b in zip(color, wanted))
 
 
+@contextlib.contextmanager
+def see_through():
+    """With a compositor. Without one nothing can be see-through, and then nothing gets dark around an area."""
+    true("picom is here", shutil.which("picom"))
+    owner = lambda: x().get_selection_owner(atom("_NET_WM_CM_S0"))
+    process = subprocess.Popen(["picom", "--config", "/dev/null", "--backend", "xrender"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        wait("the compositor", owner, 10)
+        time.sleep(1)
+        yield
+    finally:
+        process.terminate()
+        process.wait(10)
+        wait("no compositor", lambda: not owner(), 5)
+        time.sleep(0.5)
+
+
 def differs(one, other, by=8):
     """The part of the pixels that is not the same, from 0 to 1."""
     one, other = pixels(one), pixels(other)
@@ -403,8 +423,13 @@ def runs(there, gap, least):
 
 
 def blue_buttons(picture):
-    """The boxes of buttons in the accent color in this picture."""
-    blue = (abs(pixels(picture) - ACCENT) <= 12).all(axis=-1)
+    """The boxes of buttons in the accent color in this picture, and of red ones."""
+    seen = pixels(picture)
+    return colored_buttons((abs(seen - ACCENT) <= 12).all(axis=-1)) + colored_buttons((abs(seen - RED_BUTTON) <= 12).all(axis=-1))
+
+
+def colored_buttons(blue):
+    """`blue`: which pixels have the color."""
     found = []
     for top, bottom in runs(blue.sum(axis=1) >= 12, 0, 20):
         for left, right in runs(blue[top:bottom].sum(axis=0) >= 6, 6, 44):
@@ -422,7 +447,9 @@ def words(area):
         if (left, top, right, bottom) != (0, 0, *whole.size):
             box = left + 2, top + 2, right - 2, bottom - 2
             place = tuple(int(n) for n in (area[0] + box[0], area[1] + box[1], area[0] + box[2], area[1] + box[3]))
-            alone = read_words(whole.crop(box), place)
+            # Words that touch the edge of a picture are often not read.
+            around = ImageOps.expand(whole.crop(box).convert("RGB"), 12, whole.convert("RGB").getpixel((left + 6, (top + bottom) // 2)))
+            alone = read_words(around, (place[0] - 12, place[1] - 12, place[2] + 12, place[3] + 12))
             if alone:
                 inside = lambda one: place[0] <= (one[0] + one[2]) / 2 <= place[2] and place[1] <= (one[1] + one[3]) / 2 <= place[3]
                 found = [one for one in found if not inside(one[1])] + alone
@@ -454,10 +481,14 @@ def bare(text):
 
 
 class Said(str):
-    """Words that were read from the screen, where a dot or a space can be lost. It is the same as what it has."""
+    """Words that were read from the screen, where a dot or a space can be lost, and one letter of a long text can be wrong.
+    It is the same as what it has."""
 
     def __contains__(self, text):
-        return bare(text) in bare(str(self))
+        wanted, own = bare(text), str(self)
+        if wanted in bare(own):
+            return True
+        return len(wanted) >= 14 and find_words(text, [(word, (0, 0, 0, 0)) for word in own.split()], 0.92) is not None
 
     def __eq__(self, text):
         return text in self
@@ -468,7 +499,7 @@ class Said(str):
     __hash__ = str.__hash__
 
 
-def find_words(text, found):
+def find_words(text, found, least=0.82):
     """The place of these words, even when a letter was read wrong. None when they are not there. The lowest place, as a
     button can have a word of the title above it."""
     wanted, count, found = bare(text), len(text.split()), [one for one in found if bare(one[0])]
@@ -480,7 +511,7 @@ def find_words(text, found):
             if likeness >= best:
                 boxes = [box for _, box in some]
                 best, place = likeness, (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
-    return place if best >= 0.82 else None
+    return place if best >= least else None
 
 
 # The clipboard
@@ -920,6 +951,9 @@ class Part:
     def written(self, depth):
         """GTK gives the text of a field to a part inside of it."""
         found = self.ask("Text", "GetText", GLib.Variant("(ii)", (0, -1)))
+        if found and not found[0] and self.kind != "label":
+            # The end -1 is the whole text for most parts, but nothing at all for the fields of GTK. Those know how much it is.
+            found = self.ask("Text", "GetText", GLib.Variant("(ii)", (0, self.get("Text", "CharacterCount") or 0)))
         if found and found[0] or not depth or self.kind == "label":
             return found[0] if found else ""
         inside = (Part(self.reader, *child, self.window, self.depth + 1) for child in self.children())
@@ -958,7 +992,8 @@ class Part:
             # Menus are windows of their own, and GTK does not say where.
             return self.act()
         self.show()
-        click(*self.middle, button, times)
+        # In the middle of a field for a number can be its button for one less.
+        click(self.left + 20 if self.kind == "spin button" else self.middle[0], self.middle[1], button, times)
 
     def __repr__(self):
         return f"{self.kind} {self.name!r} {self.area} {' '.join(sorted(self.state - {'showing', 'enabled'}))}"
@@ -1170,7 +1205,7 @@ class App:
     def setup(self):
         """The window of the first start, once its buttons can be read."""
         try:
-            return next((window for window in self.windows("OddSnap") if window.kind == "managed"), None) if self.find("Next", "Skip setup") else None
+            return next((window for window in self.windows("OddSnap") if window.kind == "managed"), None) if self.find("Next", "Skip setup", "Get started") else None
         except GLib.Error:
             return None
 
@@ -1278,6 +1313,8 @@ class App:
                 if place:
                     below(*child, place, 0)
         settings = next((one for one in shown if one.title == SETTINGS), None)
+        # A menu that is closed can still have its rows here, and those of an open one can be without names.
+        found = [part for part in found if not part.is_row or part.name and part.is_shown]
         if settings and window in (None, SETTINGS) and not any(part.is_row for part in found):
             for one in shown:
                 # The windows that OddSnap draws have its name as their class.
@@ -1333,7 +1370,8 @@ class App:
                     return drawn((one.area[2] - 34, one.area[1] + 6, one.area[2] - 6, one.area[3] - 6), one)
             elif one.title == "OddSnap" and one.kind == "free" and one.size[1] == 40 and not find_words("Cancel", said):
                 # The bar of a recording has only pictures. Its dot is red, but not while it is paused.
-                red = pixels(screen(one.area))
+                # The page is in its round corners, and can be red too.
+                red = pixels(screen((one.area[0] + 6, one.area[1] + 6, one.area[2] - 6, one.area[3] - 6)))
                 is_paused = not ((red[..., 0] > 200) & (red[..., 1] < 90) & (red[..., 2] < 90)).any()
                 for name, at in (("Discard", 20), ("Resume" if is_paused else "Pause", 56), ("Stop", 92)):
                     if name in names:
@@ -1410,7 +1448,10 @@ class App:
             self.run(*how)
         else:
             keys("alt+shift+s")
-        wait("the capture screen", self.overlay)
+        try:
+            wait("the capture screen", self.overlay)
+        except Fail as why:
+            raise Fail(f"{why}; OddSnap {'runs' if self.is_running() else 'ended'} and {'answers' if self.is_running() and self.answers() else 'does not answer'}") from None
         time.sleep(0.25)
 
     def no_overlay(self, seconds=5.0):
@@ -1428,7 +1469,12 @@ class App:
 
     def messages(self):
         """All words of each message, as title and as text."""
-        said = [(window.size[1], Said(" ".join(word for word, _ in self.said(window)))) for window in self.corner() if window.size[1] < 130]
+        def is_plain(window):
+            """A message with a long text is as high as a preview, but its left edge has one color."""
+            left, top, _, bottom = window.area
+            edge = pixels(screen((left + 6, top + 16, left + 9, bottom - 16)))
+            return bool((abs(edge - edge[0, 0]) <= 2).all())
+        said = [(window.size[1], Said(" ".join(word for word, _ in self.said(window)))) for window in self.corner() if window.size[1] < 130 or is_plain(window)]
         # A long one is as high as the preview of a low picture, which says nothing.
         return [(one, one) for height, one in said if height < 100 or len(one) > 20]
 
@@ -1490,7 +1536,8 @@ class App:
     def tray(self, name):
         """Chooses a row of the menu of the icon."""
         rows = self.rows()
-        row = next((row for row in rows if row.name == name), None)
+        # In another language it is still the last one.
+        row = next((row for row in rows if row.name == name), rows[-1] if rows and name == "Quit" else None)
         if row is None:
             raise Fail(f"the menu has no {name!r}: {[row.name for row in rows]}")
         self.about_menu("Event", GLib.Variant("(isvu)", (row.number, "clicked", GLib.Variant("i", 0), 0)))
@@ -1511,6 +1558,9 @@ class App:
             for window in open_now:
                 if window in self.corner():
                     click(window.area[2] - 24, window.area[1] + 24)
+                elif window.title == "Pinned capture":
+                    click(*window.middle)
+                    keys("esc")
                 elif window.title == "Discard changes?":
                     keys("enter")
                 elif window.kind == "managed":
@@ -1577,50 +1627,60 @@ def file_dialog(t, seconds=10):
 
 
 def answer_file(t, name, dialog=None):
-    """Types a path or a name and says yes."""
+    """Gives a path or a name and says yes. The window is one of GTK, so what its keys do is not a check of OddSnap, and the
+    name is put in its field as a screen reader does it: GTK adds the rest of other names to what is typed."""
     dialog = dialog or file_dialog(t)
+    name, seen = str(name), []
+    is_gone = lambda: dialog.handle not in [window.handle for window in t.app.windows()]
+    parts = lambda: [part for part in t.app.parts(dialog.title) if part.window.handle == dialog.handle]
 
     def field():
-        return next((part for part in t.app.parts(dialog.title) if part.kind in ALSO["edit"] and part.is_shown and part.window.handle == dialog.handle), None)
+        found = [part for part in parts() if part.kind in ALSO["edit"] and "showing" in part.state]
+        # In a window to save the name is the first one. One for a new folder is not shown.
+        return next((part for part in found if part.area[2] > part.area[0]), None) or next(iter(found), None)
 
-    # To open a file there is no field at first. When it only comes with the first letter, others get lost.
-    if not field():
+    def show_field(step):
+        """To open a file there is none at first."""
+        if step:
+            # GTK begins with the recent files, which are in no folder.
+            place = next((part for part in parts() if part.name == ("Home", "use")[step % 2] and part.kind == "label" and part.is_shown), None)
+            if place:
+                click(*place.middle)
+                time.sleep(0.6)
         keys("ctrl+l")
         try:
-            wait("the field for a name", field, 2)
+            return wait("the field for a name", field, 2.5)
         except Fail:
-            # Without a folder of before it starts in no folder at all, and hears that key only once it is in one.
-            home = next((part for part in t.app.parts(dialog.title) if part.name == "Home" and part.is_shown and part.kind == "label"), None)
-            if home:
-                click(*home.middle)
-                time.sleep(0.5)
-                keys("ctrl+l")
-            try:
-                wait("the field for a name", field, 4)
-            except Fail:
-                print("      no field for a name can be read")
-    for _ in range(3):
-        keys("ctrl+a", "delete")
-        write(str(name), 0.03)
-        time.sleep(0.4)
-        typed = field()
-        if typed is None or typed.text in (str(name), ""):
-            break
-        # GTK can have added the rest of another name, which is selected then.
-        keys("delete")
-        if field().text == str(name):
-            break
-    else:
-        raise Fail(f"the field for a name has {field().text!r}, not {str(name)!r}")
-    is_gone = lambda: dialog.handle not in [window.handle for window in t.app.windows()]
-    for _ in range(3):
+            return None
+
+    for step in range(5):
+        if is_gone():
+            return True
+        one = field() or show_field(step)
+        if one is None:
+            seen.append("no field")
+            continue
+        for _ in range(3):
+            one.ask("EditableText", "SetTextContents", GLib.Variant("(s)", (name,)))
+            time.sleep(0.4)
+            one = field()
+            if one is None or one.text == name:
+                break
+        if one is None:
+            seen.append("the field went away")
+            continue
+        seen.append(one.text)
+        if "keyboard" not in one.state and one.area[2] > one.area[0]:
+            click(one.area[2] - 12, one.middle[1])
+            keys("end")
         # The first can be for the list of names below the field.
-        keys("enter")
-        try:
-            return wait("the window to choose a file is gone", is_gone, 2)
-        except Fail:
-            pass
-    raise Fail(f"the window to choose a file stays open, with {(typed := field()) and typed.text!r} in the field")
+        for _ in range(2):
+            keys("enter")
+            try:
+                return wait("the window to choose a file is gone", is_gone, 2)
+            except Fail:
+                pass
+    raise Fail(f"the window to choose a file stays open. In its field was, each time: {seen}")
 
 
 # Places on the capture screen and in the editor. They are the same on Windows, where a screen reader finds them.
@@ -1764,6 +1824,8 @@ def borrow(part, names, **other):
     finally:
         sys.path[:] = own
     new, CHECKS[before:] = CHECKS[before:], []
+    if module.__dict__.get("SETTINGS") == "Settings":
+        module.SETTINGS = SETTINGS
     module.__dict__.update(other)
     if IS_HERE:
         module.ImageFont = SimpleNamespace(truetype=lambda _, size: ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", size))

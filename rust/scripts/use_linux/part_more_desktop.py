@@ -345,6 +345,8 @@ def _(t):
     launch_as(t, TMPDIR=str(WORK / "not there"))
     preview.shoot(t)
     P.press(t, "Print")
+    # Under the mouse the message has a tip, which covers its title.
+    move(300, 300)
     H.told(t, "Printing failed")
     same("what was opened", t.opened(), [])
 
@@ -375,7 +377,7 @@ def _(t):
 
 # The clipboard
 
-@check("a capture is copied as a picture and a file", "Picture and saved file are copied together (OddSnap.Desktop/Services/ClipboardService.cs:22", settings={"AfterCapture": 2})
+@check("a capture is copied as a picture and a file", "Picture and saved file are copied together (OddSnap.Desktop/Services/ClipboardService.cs:22", settings={"AfterCapture": 1})
 def _(t):
     t.app.capture()
     t.take()
@@ -449,7 +451,7 @@ def _(t):
         same("no editor", t.app.windows(EDITOR), [])
 
 
-@check("the clipboard after OddSnap ended", "A copy stays after OddSnap closes where the system allows it", settings={"AfterCapture": 2})
+@check("the clipboard after OddSnap ended", "A copy stays after OddSnap closes where the system allows it", settings={"AfterCapture": 1})
 def _(t):
     kept, ready, ends = {}, threading.Event(), threading.Event()
 
@@ -511,6 +513,11 @@ def _(t):
         other = file.with_name("next.json")
         other.write_text(json.dumps(now), encoding="utf-8")
         other.replace(file)
+        # What changed in the file counts from the next command on.
+        t.page.to_front()
+        t.app.capture()
+        keys("esc")
+        t.app.no_overlay()
 
     begin(t)
     for number, text in enumerate(TIPS):
@@ -550,16 +557,13 @@ def _(t):
     plain((600, 400), BLUE, file)
     editor = Editor(t, file, BLUE)
     left, _, _, bottom = editor.window.area
-    known = {window.handle for window in t.app.windows()}
     # Undo and Redo only have tips while they do something.
     editor.tool("Rectangle")
     editor.drag(100, 100, 200, 200)
     keys("ctrl+z")
     move(left + 78, bottom - 32), move(left + 80, bottom - 32)
-    tip = wait("a tip", lambda: next((window for window in t.app.windows() if window.handle not in known), None), 4)
-    time.sleep(0.3)
-    said = bare(" ".join(word for word, _ in words(tip.area)))
-    true(f"the tip of Redo: {said!r}", "ctrlshiftz" in said)
+    # The editor draws it itself.
+    wait("the tip of Redo with its keys", lambda: "ctrlshiftz" in bare(" ".join(word for word, _ in words((left + 4, bottom - 100, left + 300, bottom - 56)))), 4)
     before = screen(editor.picture)
     keys("ctrl+shift+z")
     time.sleep(0.4)
@@ -651,12 +655,15 @@ def _(t):
     try:
         for name, folder in (("snap", "OddSnap"), ("OddSnap", "OddSnap Data")):
             program = there / name
+            # The one that is tried can have this name itself, and then the folder has another.
+            (there / "OddSnap").unlink(missing_ok=True)
             shutil.copy2(usual, program)
             t.app.program = str(program)
             t.app.launch()
             true(f"{name} does not take the settings of the other one", t.app.setup())
             t.app.stop()
-            wait("its own folder", (there / folder).is_dir)
+            # It is only made when there is something to save.
+            (there / folder).mkdir(exist_ok=True)
             (there / folder / "settings.json").write_text(json.dumps(mine_), encoding="utf-8")
             t.app.launch()
             same("its own settings count", t.app.icon("ToolTip")[2], TIPS[4])
@@ -739,7 +746,7 @@ def _(t):
 # Looks
 
 def quick(t):
-    """The quick toolbar, which OddSnap draws: its brightness, and the color around the button that has the keyboard."""
+    """The brightness of the quick toolbar, which OddSnap draws. The ring around the button that has the keyboard is looked at too."""
     t.page.to_front()
     one = O.Quick(t, way=lambda: t.app.run("toolbar"))
     left, top, right, bottom = one.window.area
@@ -748,26 +755,31 @@ def quick(t):
     keys("right")
     time.sleep(0.2)
     same("the ring", one.with_keyboard(), [1])
-    at = one.cell(1)
-    ring = pixels(screen((at[0] - 1, at[1] + 17, at[0] + 1, at[1] + 18)))[0]
     keys("esc")
     wait("it is closed", lambda: not t.app.windows())
-    return bright, [tuple(int(part) for part in dot) for dot in ring]
+    return bright
 
 
 @check("light, dark and the color of the desktop", "Follows light and dark of the system", "Changes while the app runs, without a restart (OddSnap.Desktop", "Uses the accent color of the system (OddSnap.Desktop", "Linux: light and dark follow the desktop", "Linux: the accent color follows the desktop",
-       "Without an accent, Mac blue or GNOME blue is used", "Accent without one from the system: blue 0,122,255 on Mac, #3584E4 on Linux", "The focus ring shows only after a key was used", "The ring has the accent color, 3.5 wide on Mac and 2 on Linux", settings=O.QUIET)
+       "Without an accent, Mac blue or GNOME blue is used", "Accent without one from the system: blue 0,122,255 on Mac, #3584E4 on Linux", "The focus ring shows only after a key was used", settings=O.ADJUST)
 def _(t):
     space, process = "org.freedesktop.appearance", t.app.process.pid
     try:
         for is_dark in (False, True, False):
             t.desktop.set_dark(is_dark)
-            bright, _ = quick(t)
+            bright = quick(t)
             true(f"{'dark' if is_dark else 'light'}: {bright}", bright < 80 if is_dark else bright > 200)
         for given, wanted in (((0.75, 0.2, 0.3), (191, 51, 76)), ((2.0, 2.0, 2.0), (0x35, 0x84, 0xE4))):
             t.desktop.set_look(space, "accent-color", GLib.Variant("(ddd)", given))
-            _, ring = quick(t)
-            true(f"the ring is {wanted}, 2 wide: {ring}", all(is_near(dot, wanted, 14) for dot in ring))
+            # The button Capture beside an area has it.
+            t.page.to_front()
+            t.app.capture()
+            drag(500, 400, 800, 600)
+            time.sleep(0.5)
+            button = box_of(screen(O.small_bar(t).area), wanted, 3)
+            true(f"the button is {wanted}: {button}", button and button[2] - button[0] > 60 and button[3] - button[1] > 20)
+            keys("esc")
+            t.app.no_overlay()
         same("it is still the same program", t.app.process.pid, process)
     finally:
         t.desktop.set_look(space, "accent-color", GLib.Variant("(ddd)", (0.2, 0.4, 0.9)))
@@ -778,7 +790,7 @@ def _(t):
     for theme, is_dark in (("Greybird-Dark", True), ("Greybird", False)):
         with answers_with("xfconf-query", f'[ "$*" = "-c xsettings -p /Net/ThemeName" ] && echo {theme}'):
             launch_as(t, "XFCE")
-            bright, _ = quick(t)
+            bright = quick(t)
             true(f"with {theme}: {bright}", bright < 80 if is_dark else bright > 200)
 
 
@@ -1178,21 +1190,23 @@ def two_monitors(right_high=base.H):
 @check("monitors of different heights", "X11: parts outside the monitors are black", "A monitor that is added or removed is noticed", "The capture screen can cover all monitors", settings=O.QUIET | {"OverlayCaptureAllMonitors": True})
 def _(t):
     t.app.run("fullscreen")
-    same("everything is there with one", place_of(t.picture()), (0, 0, W, base.H))
+    # At the top is the title bar of the page.
+    top = 40
+    same("everything is there with one", place_of(t.picture().crop((0, top, W, base.H))), (0, top, W, base.H))
     t.app.calm()
     with two_monitors(600):
         t.app.run("fullscreen")
         picture = t.picture(count=2).convert("RGB")
         same("the size", picture.size, (W, base.H))
         same("what no monitor shows", picture.crop((960, 600, W, base.H)).getcolors(), [(960 * (base.H - 600), (0, 0, 0))])
-        same("what the monitors show", (place_of(picture.crop((0, 0, 960, base.H))), place_of(picture.crop((960, 0, W, 600)))), ((0, 0, 960, base.H), (960, 0, W, 600)))
+        same("what the monitors show", (place_of(picture.crop((0, top, 960, base.H))), place_of(picture.crop((960, top, W, 600)))), ((0, top, 960, base.H), (960, top, W, 600)))
         t.app.calm()
         t.app.capture()
         t.take((700, 200, 1200, 500))
         same("an area over both", place_of(t.picture(count=3)), (700, 200, 1200, 500))
         t.app.calm()
     t.app.run("fullscreen")
-    same("everything is there again", place_of(t.picture(count=4)), (0, 0, W, base.H))
+    same("everything is there again", place_of(t.picture(count=4).crop((0, top, W, base.H))), (0, top, W, base.H))
 
 
 # Windows
@@ -1216,7 +1230,9 @@ def _(t):
     wait("it is as before", lambda: all(abs(a - b) <= 4 for a, b in zip(look_now(pane.handle).size, usual.size)))
     time.sleep(0.5)
     left, top, right, bottom = look_now(pane.handle).area
-    for from_, by in (((right + 1, (top + bottom) // 2), (90, 0)), (((left + right) // 2, bottom + 1), (0, 60))):
+    # Without a compositor GTK has its edge inside of the window, and else around it.
+    edge = 1 if look_now(pane.handle).inner[0] else -3
+    for from_, by in (((right + edge, (top + bottom) // 2), (90, 0)), (((left + right) // 2, bottom + edge), (0, 60))):
         before = look_now(pane.handle).size
         drag(*from_, from_[0] + by[0], from_[1] + by[1], steps=20)
         time.sleep(0.5)

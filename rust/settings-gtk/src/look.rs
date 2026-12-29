@@ -25,6 +25,13 @@ fn part_of(widget: &gtk4::Widget, is_right: &dyn Fn(&gtk4::Widget) -> bool) -> O
     None
 }
 
+/// The place of its arrow is black where nothing puts the windows together.
+pub fn without_arrow(popover: &gtk4::Popover) {
+    if !popover.display().is_composited() {
+        popover.set_has_arrow(false);
+    }
+}
+
 /// Esc ends a drag. On X11 GTK does not listen to the keyboard while something is dragged.
 pub fn stop_with_escape(source: &gtk4::DragSource) {
     let listening: Rc<RefCell<Option<(gtk4::Root, gtk4::EventControllerKey)>>> = Rc::default();
@@ -58,6 +65,9 @@ pub fn stop_with_escape(source: &gtk4::DragSource) {
 /// GTK opens a list with the keyboard at its top, so an arrow key went from there and not from what is chosen.
 pub fn begin_at_chosen(list: &impl IsA<gtk4::Widget>) {
     let Some(popover) = part_of(list.upcast_ref(), &|part| part.is::<gtk4::Popover>()) else { return };
+    if let Some(popover) = popover.downcast_ref() {
+        without_arrow(popover);
+    }
     popover.connect_map(|popover| {
         let popover = popover.clone();
         // After GTK gave the keyboard to the top.

@@ -106,6 +106,12 @@ impl ToolMenu {
         self.first = self.first.clamp((next + 1).saturating_sub(self.shown), next);
     }
 
+    /// To the last or the first one.
+    pub fn go_to_end(&mut self, last: bool) {
+        self.hovered = None;
+        self.step(!last);
+    }
+
     /// True when it looks different now.
     pub fn wheel(&mut self, up: bool, p: Point) -> bool {
         let last = self.items.len() - self.shown;

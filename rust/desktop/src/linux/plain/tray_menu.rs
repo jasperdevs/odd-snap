@@ -49,6 +49,13 @@ impl Item {
     pub fn find(&self, number: i32) -> Option<&Item> {
         if self.number == number { Some(self) } else { self.children.iter().find_map(|child| child.find(number)) }
     }
+
+    /// Whether most of its rows are in Arabic, Hebrew or another language that is written this way.
+    pub fn is_right_to_left(&self) -> bool {
+        let labels = || self.children.iter().filter_map(|child| child.label.as_deref());
+        let count = labels().filter(|label| label.chars().any(|one| ('\u{590}'..='\u{8FF}').contains(&one))).count();
+        count * 2 > labels().count()
+    }
 }
 
 #[cfg(test)]
@@ -71,5 +78,13 @@ mod tests {
         assert!(menu.find(5).is_some_and(|item| item.is_off && item.is_chosen));
         assert_eq!(menu.find(6).unwrap().id, Some(10));
         assert_eq!(menu.find(7), None);
+    }
+
+    #[test]
+    fn the_language_says_the_direction() {
+        let entry = |text: &str| Row::Entry(Entry { text: text.into(), shortcut: "Alt+S".into(), ..Entry::default() });
+        assert!(!build(&[]).is_right_to_left());
+        assert!(!build(&[entry("Capture"), Row::Line, entry("Quit")]).is_right_to_left());
+        assert!(build(&[entry("\u{627}\u{644}\u{62A}\u{642}\u{627}\u{637}"), Row::Line, entry("\u{62E}\u{631}\u{648}\u{62C}"), entry("OCR")]).is_right_to_left());
     }
 }

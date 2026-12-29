@@ -1,6 +1,6 @@
 //! Makes the widgets of a page. `window.rs` fills them, shows and hides them later.
 
-use crate::look::{begin_at_chosen, describe, glyph, heading, icon, label, leave_wheel, logo, picture, quoted, relabel_menu, tip, Scale};
+use crate::look::{begin_at_chosen, describe, glyph, heading, icon, label, leave_wheel, logo, picture, quoted, relabel_menu, tip, without_arrow, Scale};
 use crate::{glyphs, sizes};
 use gtk4::prelude::*;
 use libadwaita as adw;
@@ -147,6 +147,7 @@ impl LongList {
         inside.append(&scroll);
         inside.set_width_request(scale.of(240));
         let over = gtk4::Popover::builder().child(&inside).build();
+        without_arrow(&over);
         button.set_popover(Some(&over));
 
         let kept: Rc<RefCell<HashSet<usize>>> = Rc::new(RefCell::new((0..all.len()).collect()));

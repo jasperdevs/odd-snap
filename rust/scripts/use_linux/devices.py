@@ -48,7 +48,8 @@ WIDE = f"""import runpy, sys, tkinter
 def wide(window, *how):
     # A window of its own size and without a frame. A large one would only be on one monitor.
     window.wm_attributes("-type", "splash")
-    window.geometry("{W}x{H}+0+0")
+    # One of exactly the size of the screen counts as fullscreen for Openbox, which then keeps it above everything else.
+    window.geometry("{W}x{H + 2}+0+0")
 tkinter.Tk.attributes = wide
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")"""
@@ -1436,21 +1437,25 @@ def _(t):
     bar_is_on(RIGHT, [LEFT])
     keys("esc")
     no_cover(t)
-    film.record(t, area)
-    true(f"{light((1700, 800, 2700, 950)):.2f} of the light beside it", light((1700, 800, 2700, 950)) < 0.85)
-    same("the light on the other one", light((0, 0, 1590, H)), 1)
-    film.stop(t)
-    is_film_of("the first picture", film.first(film.saved(t)), area)
+    with see_through():
+        film.record(t, area)
+        true(f"{light((1700, 800, 2700, 950)):.2f} of the light beside it", light((1700, 800, 2700, 950)) < 0.85)
+        same("the light on the other one", light((0, 0, 1590, H)), 1)
+        film.stop(t)
+        is_film_of("the first picture", film.first(film.saved(t)), area)
+        t.app.calm()
 
 
 @on("two", "a recording across both monitors", settings=FILM)
 def _(t):
     area = 1300, 300, 1940, 660
-    film.record(t, area)
-    for beside in ((100, 800, 1200, 950), (2100, 800, 2700, 950)):
-        true(f"{light(beside):.2f} of the light at {beside}", light(beside) < 0.85)
-    film.stop(t)
-    is_film_of("the first picture", film.first(film.saved(t)), area)
+    with see_through():
+        film.record(t, area)
+        for beside in ((100, 800, 1200, 950), (2100, 800, 2700, 950)):
+            true(f"{light(beside):.2f} of the light at {beside}", light(beside) < 0.85)
+        film.stop(t)
+        is_film_of("the first picture", film.first(film.saved(t)), area)
+        t.app.calm()
 
 
 @on("two", "the bar of a recording is dragged to the other monitor", "It can be dragged, also to another monitor", settings=FILM)
@@ -1475,7 +1480,7 @@ def _(t):
 @on("two", "a scrolling capture on the second monitor", "Shows \"Drag to select scrolling area\" at the top of the monitor with the pointer", "The monitor around the area gets dark, others stay as they are", settings=FILM)
 def _(t):
     view = 1850, 200, 2550, 700
-    with Scroller(t) as page:
+    with see_through(), Scroller(t) as page:
         window = wait("the page that scrolls", lambda: next((one for one in windows_of() if one.title == str(WORK / "page.png")), None))
         resize(window.handle, view[0], view[1], 700, 500)
         same("where the page that scrolls is", look_now(window.handle).area, view)
@@ -1495,6 +1500,7 @@ def _(t):
             time.sleep(0.3)
         keys("enter")
         film.same_page(t.picture(seconds=20), page.expected(0, 600))
+        t.app.calm()
 
 
 # Scaling. X has one number for the whole screen, so every monitor has the same.

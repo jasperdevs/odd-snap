@@ -386,7 +386,14 @@ impl Window {
 
         // Someone who goes on in the page is done with searching.
         let beside = gtk4::GestureClick::builder().button(0).propagation_phase(gtk4::PropagationPhase::Capture).build();
-        beside.connect_pressed(|_, _, _, _| with(|window| window.shell().search.set_text("")));
+        beside.connect_pressed(|_, _, _, _| {
+            with(|window| {
+                let shell = window.shell();
+                if !shell.search.text().is_empty() {
+                    shell.search.set_text("");
+                }
+            });
+        });
         right.add_controller(beside);
 
         let both = adw::Leaflet::builder().can_navigate_back(true).build();

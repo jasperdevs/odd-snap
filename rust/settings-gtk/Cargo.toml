@@ -20,4 +20,4 @@ gdk4-x11 = "0.10"
 gtk4 = "0.10"
 libadwaita = "0.8"
 libc = "0.2"
-x11rb = "0.13"
+x11rb = { version = "0.13", features = ["randr"] }

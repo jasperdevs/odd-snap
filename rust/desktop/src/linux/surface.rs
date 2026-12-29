@@ -70,6 +70,8 @@ thread_local! {
     static MOUSE: RefCell<Mouse> = RefCell::default();
     static KEYS: RefCell<HashSet<u8>> = RefCell::default();
     static FOCUS: Cell<Handle> = const { Cell::new(NO_WINDOW) };
+    /// The window that asked for the keyboard last.
+    static WANTS_KEYS: Cell<Handle> = const { Cell::new(NO_WINDOW) };
     static LAYOUT: RefCell<Option<Rc<Layout>>> = const { RefCell::new(None) };
     static CURSORS: RefCell<Vec<(Option<Cursor>, xproto::Cursor)>> = const { RefCell::new(Vec::new()) };
     static MEMORY: RefCell<Option<Memory>> = const { RefCell::new(None) };
@@ -704,7 +706,25 @@ pub fn activate(window: Handle) {
         activate(child);
         return;
     }
-    match with(window, |own| (own.start.kind == Kind::Float, own.is_shown)) {
+    if !ask_for_keys(x, window) || WANTS_KEYS.replace(window) == window {
+        return;
+    }
+    // When a window of ours closed right before, the window manager can give the keyboard to another program after this one
+    // got it. A pin closes when its picture opens in the editor, and the capture screen before the bar beside an area comes.
+    glib::timeout_add_local_once(Duration::from_millis(300), move || {
+        if WANTS_KEYS.get() == window {
+            WANTS_KEYS.set(NO_WINDOW);
+            if FOCUS.get() != window && child_of(window).is_none() {
+                ask_for_keys(x, window);
+            }
+        }
+    });
+}
+
+/// False when it is not shown.
+fn ask_for_keys(x: &X, window: Handle) -> bool {
+    let shown = with(window, |own| (own.start.kind == Kind::Float, own.is_shown));
+    match shown {
         // The window manager does not give the keyboard to a free one.
         Some((true, true)) => {
             x.wait();
@@ -715,9 +735,10 @@ pub fn activate(window: Handle) {
             let _ = x.c.map_window(id(window));
             x.ask(id(window), "_NET_ACTIVE_WINDOW", [2, 0, 0, 0, 0]);
         }
-        _ => {}
+        _ => return false,
     }
     x.flush();
+    true
 }
 
 pub fn raise(window: Handle) {
@@ -936,19 +957,31 @@ pub fn hide_from_picture() -> Vec<Handle> {
     hide_in(None)
 }
 
+/// What is on the screen there. On Wayland X does not know it.
+fn seen(x: &X, place: Rect) -> Option<Vec<u32>> {
+    let place = place.intersect(x.area(x.root)?);
+    let can_be_read = !is_wayland() && !place.is_empty();
+    can_be_read.then(|| x.read(x.root, place, &mut None))?.map(|(pixels, _)| pixels)
+}
+
 /// Only those that are in this part of the screen. From any thread.
 pub fn hide_in(area: Option<Rect>) -> Vec<Handle> {
     flash::end();
     let Some(x) = x::any() else { return Vec::new() };
+    let mut before = Vec::new();
     let mut is_new = false;
     let hidden = kept(|all| {
         let mut hidden = Vec::new();
         for (window, kept) in all.iter_mut() {
             // One that is closed has no place any more.
             let is_there = |place: Rect| area.is_none_or(|area| !area.intersect(place).is_empty());
-            if is_out(kept.in_captures) && kept.is_shown && kept.area.or_else(|| x.area(*window)).is_some_and(is_there) {
+            if !is_out(kept.in_captures) || !kept.is_shown {
+                continue;
+            }
+            if let Some(place) = kept.area.or_else(|| x.area(*window)).filter(|place| is_there(*place)) {
                 kept.hidden += 1;
                 if kept.hidden == 1 {
+                    before.extend(seen(x, place).map(|pixels| (place, pixels)));
                     vanish(x, *window);
                     is_new = true;
                 }
@@ -959,8 +992,14 @@ pub fn hide_in(area: Option<Rect>) -> Vec<Handle> {
     });
     if is_new {
         x.wait();
-        // What was behind them needs a moment to be drawn.
+        // What was behind them needs a moment to be drawn. X keeps the old picture until a program does that, and a busy
+        // one can take longer.
+        let began = Instant::now();
         std::thread::sleep(Duration::from_millis(50));
+        let is_same = || before.iter().any(|(place, pixels)| seen(x, *place).as_ref() == Some(pixels));
+        while began.elapsed() < Duration::from_millis(300) && is_same() {
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
     hidden
 }

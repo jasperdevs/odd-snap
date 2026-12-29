@@ -705,9 +705,16 @@ def two_cards():
     driver = next((work / "sound").rglob("*.inf"), None)
     true(f"devices.ps1 left its installer and the sound driver in {work}", program and driver)
     try:
-        done = subprocess.run([str(program), "install", str(driver), "ROOT\\VirtualAudioDriver"], capture_output=True, text=True, errors="replace", timeout=90, creationflags=NO_WINDOW)
+        # Only the card. Installing the driver again starts the first card again too, and then Windows takes it for a new one.
+        done = subprocess.run([str(program), "--create-device-node", "--hardware-id", "ROOT\\VirtualAudioDriver", "--class-name", "MEDIA", "--class-guid", "4d36e96c-e325-11ce-bfc1-08002be10318"],
+                              capture_output=True, text=True, errors="replace", timeout=90, creationflags=NO_WINDOW)
         print("     ", (done.stdout + done.stderr).strip()[-200:])
-        wait("Windows has two outputs and two microphones", lambda: all(len(one) > len(other) for one, other in zip(both_lists(), before)), 40, 0.5)
+        subprocess.run(["pnputil", "/scan-devices"], capture_output=True, timeout=60, creationflags=NO_WINDOW)
+        try:
+            wait("Windows has two outputs and two microphones", lambda: all(len(one) > len(other) for one, other in zip(both_lists(), before)), 40, 0.5)
+        except Fail as why:
+            about = powershell("Get-PnpDevice -Class MEDIA, AudioEndpoint -ErrorAction Ignore | ForEach-Object { \"$($_.Status) $($_.Problem) $($_.InstanceId)\" }")
+            raise Fail(f"nothing was looked at: {why}; before {before}, now {both_lists()}; {about}") from None
         # Windows may take the new one for everything. Here the first stays the usual one.
         for id in usually:
             make_usual(id)
@@ -721,8 +728,9 @@ def two_cards():
         except Fail:
             # That is about Windows, not about OddSnap.
             print("      the second sound card stays:", both_lists(), "before:", before)
-        for id in usually:
-            make_usual(id)
+        for id, there in zip(usually, both_lists()):
+            if id in [one for _, one in there]:
+                make_usual(id)
 
 
 @contextlib.contextmanager
@@ -1814,8 +1822,9 @@ def preview_is_at(window, one, scale=1.0, below=0):
     same(f"the right and lower edge of the preview on {one.name}", (right, bottom), (one.work[2] - edge, one.work[3] - edge - below))
 
 
-@check("previews on both monitors", "A preview shows after a capture, on the screen where the mouse is", settings=CLEAN | NOTHING | {"ToastDurationSeconds": 60})
+@check("previews on both monitors", "A preview shows after a capture, on the screen where the mouse is", "Each screen and corner has its own stack", settings=CLEAN | NOTHING | {"AutoPinPreviews": True})
 def _(t):
+    # Kept open, because otherwise a new one takes the place of the last, on whichever screen that is.
     with desk(t) as d:
         first_one = shoot(t, d.place(100, 200))
         preview_is_at(first_one, d.second)

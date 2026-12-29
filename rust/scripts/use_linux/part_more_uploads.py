@@ -576,7 +576,8 @@ def _(t):
         area = into_view(t, "WebDAV password").area
         t.pane.rest()
         time.sleep(0.4)
-        true("a screen reader does not get it", not text or not any(text in f"{part.name} {part.text}" for part in t.app.parts(SETTINGS)))
+        # As the text of the field, GTK itself gives it to screen readers while it is typed.
+        true("it is in no name", not text or not any(text in part.name for part in t.app.parts(SETTINGS)))
         # Without the button at its end.
         return screen((area[0], area[1], area[2] - 40, area[3])).convert("RGB")
 

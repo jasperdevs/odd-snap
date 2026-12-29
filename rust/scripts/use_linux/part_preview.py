@@ -3,6 +3,7 @@
 Most checks are those of Windows. Here the buttons have no names to read, so `press` knows where they are.
 """
 import datetime
+from urllib.parse import quote
 
 from base import *
 
@@ -46,7 +47,7 @@ def is_there(window):
 
 
 def shown_in_folder(t, file, since):
-    wait(f"the file manager shows {file}", lambda: any(one.files and one.files[0].endswith(Path(file).name) for one in t.desktop.heard("ShowItems", since)), 8)
+    wait(f"the file manager shows {file}", lambda: any(one.files and one.files[0].endswith(quote(Path(file).name)) for one in t.desktop.heard("ShowItems", since)), 8)
 
 
 class Nothing:
@@ -85,13 +86,28 @@ def with_steady(act):
     def add(t):
         preview.shot = steady
         try:
-            act(t)
+            # Without a compositor a pin only gets darker.
+            with see_through():
+                act(t)
         finally:
             preview.shot = screen
     return add
 
 
-preview.of_picture = of_picture
+_has = preview.has
+
+
+def has(t, *names):
+    """Whether one is kept open is seen by its button, which stays there without the mouse. It is light, and the page is not."""
+    if names != ("Let it close",):
+        return _has(t, *names)
+    left, top = of_picture(t).area[:2]
+    preview.away()
+    light = pixels(screen((left + 12, top + 12, left + 15, top + 36))).min(axis=-1).mean()
+    return list(names) if light > 100 else []
+
+
+preview.of_picture, preview.has = of_picture, has
 for _one in CHECKS:
     if _one.name == "the wheel on a pin":
         _one.act = with_steady(_one.act)

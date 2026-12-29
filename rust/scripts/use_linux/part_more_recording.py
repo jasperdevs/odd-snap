@@ -572,7 +572,8 @@ def _(t):
     chooser(t)
     move(300, 900)
     time.sleep(0.2)
-    place = W // 2 - 360, 16, W // 2 + 360, 60
+    # Below the title bar of the page.
+    place = W // 2 - 360, 24, W // 2 + 360, 60
     page = pixels(page_picture(place))
     true("the formats are there", format_places().get("MP4"))
     drag(*AREA, release=False)
@@ -628,12 +629,15 @@ def _(t):
 def _(t):
     chooser(t)
     move(300, 900)
-    with Page("plain", "Above", "#c83214", "300x200+1200+700", "free") as page:
+    # One that the window manager does not have can be above everything, and nothing can be done about it.
+    with Page("plain", "Above", "#c83214", "300x200+1200+700", "managed", "free") as page:
         other = next(one for one in windows_of() if one.title == "Above")
         for _ in range(3):
             object_of(other.handle).configure(stack_mode=X.Above)
             x().sync()
             wait("the screen to choose is above it", lambda: not is_near(color_at(1300, 800), (200, 50, 20)), 1.5, 0.03)
+            time.sleep(0.2)
+    to_front(t.app.overlay().handle)
     keys("esc")
     t.app.no_overlay()
 
@@ -778,7 +782,8 @@ def _(t):
     same("where", (heard[0]["x"], heard[0]["y"]), (1300, 800))
     edge = pixels(screen((394, 296, 646, 466)))
     is_red = (edge[..., 0] > 200) & (edge[..., 1] < 90) & (edge[..., 2] < 90)
-    true("a red line around it", is_red[2:4, 10:-10].all() and is_red[-6:-4, 10:-10].all())
+    # There is one pixel between the line and the area.
+    true("a red line around it", is_red[1:3, 10:-10].all() and is_red[-5:-3, 10:-10].all())
     # With the line, the bar and what is dark in it.
     place = 350, 250, 900, 700
     t.app.capture()
@@ -898,10 +903,10 @@ def _(t):
         record(t, CLOCK)
         folder = wait("a folder for it", lambda: [one for one in GIF_FOLDERS() if one not in before])[0]
         size = lambda: sum(file.stat().st_size for file in folder.iterdir())
-        time.sleep(4)
+        # FFmpeg writes a larger piece at a time, and this small picture makes little.
+        wait("something is on the disk", lambda: size() > 1000, 40)
         early = size()
-        time.sleep(6)
-        true(f"it grows on the disk: {early}, {size()}", size() > max(early, 1000))
+        wait("it grows", lambda: size() > early, 40)
         line = " ".join(of_ffmpeg(t).values())
         true(f"nothing is lost in it: {line[-300:]}", "-qp 0" in line and "rgb" in line)
         stop(t)
@@ -1059,7 +1064,8 @@ def _(t):
     shown = clocks(file)
     true(f"{shown[-1][0]:.1f} of 15 seconds can be played", shown[-1][0] > 5)
     late = [n / 100 - at for at, n in shown]
-    true("in the right order and time", max(late) - min(late) < 0.4)
+    true("in the right order", all(a <= b for (_, a), (_, b) in zip(shown, shown[1:])))
+    film.is_in_time(late)
 
 
 # The window for editing

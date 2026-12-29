@@ -682,7 +682,8 @@ def _(t):
     middle = 60 + (top + bottom) // 2
     with Shown(t, picture, (300, 60)) as shown:
         # Over the address, so that the drawing covers it at first.
-        file = capture(t, shown.place, draws=(300 + left, middle, 300 + right, middle))
+        # Longer than the address: what covers that is above the line, and without an end of it nothing would change later.
+        file = capture(t, shown.place, draws=(300 + left, middle, 300 + right + 60, middle))
     wait("the drawings are kept", lambda: list((DATA / "drawings").glob("*.drawing")), 10)
     e = Editor(t, file)
     to_front(e.window.handle)

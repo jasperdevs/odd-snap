@@ -35,7 +35,7 @@ jobs:
       - name: Install what the build and the desktops need
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev xvfb openbox xdotool xclip dbus-x11 imagemagick ffmpeg gdb tesseract-ocr pulseaudio-utils pipewire pipewire-pulse wireplumber gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-base gnome-shell xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk kwin-wayland plasma-workspace plasma-desktop kde-spectacle xdg-desktop-portal-kde xwayland python3-gi python3-pil gir1.2-atspi-2.0 at-spi2-core "linux-headers-$(uname -r)"
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev xvfb openbox picom xdotool xclip dbus-x11 imagemagick ffmpeg gdb tesseract-ocr pulseaudio-utils pipewire pipewire-pulse wireplumber gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-base gnome-shell xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk kwin-wayland plasma-workspace plasma-desktop kde-spectacle xdg-desktop-portal-kde xwayland python3-gi python3-pil gir1.2-atspi-2.0 at-spi2-core "linux-headers-$(uname -r)"
           # Newer ones have the part for cameras already.
           sudo apt-get install -y "linux-modules-extra-$(uname -r)" || true
       - run: rustup toolchain install 1.95.0 --profile minimal
@@ -157,7 +157,7 @@ jobs:
       - name: What a desktop has
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends libgtk-4-1 libadwaita-1-0 xvfb xauth openbox xdotool xclip dbus dbus-x11 libglib2.0-bin librsvg2-common \
+          sudo apt-get install -yq --no-install-recommends libgtk-4-1 libadwaita-1-0 xvfb xauth openbox picom xdotool xclip dbus dbus-x11 libglib2.0-bin librsvg2-common \
             tesseract-ocr tesseract-ocr-eng pulseaudio-utils pipewire pipewire-pulse wireplumber x11-xserver-utils x11-xkb-utils fonts-cantarell fonts-noto-core fonts-dejavu-core adwaita-icon-theme \
             python3-xlib python3-gi gir1.2-atspi-2.0 python3-numpy python3-pil python3-pil.imagetk python3-tk at-spi2-core ffmpeg desktop-file-utils procps gdb make gcc "linux-headers-$(uname -r)"
           sudo apt-get install -yq "linux-modules-extra-$(uname -r)" || true

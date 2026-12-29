@@ -27,9 +27,10 @@ class Clock:
         try:
             wait("the clock", is_there, 20)
             self.page.to_front()
-        except Exception:
+        except Exception as why:
+            seen = f"{film.told(screen(film.CLOCK))} is read, its program {'ended' if self.process.poll() is not None else 'runs'}, windows from below: {[(one.title, one.area) for one in windows_of()]}"
             self.__exit__()
-            raise
+            raise Fail(f"{why}: {seen}") from None
         return self
 
     def __exit__(self, *_):
@@ -126,9 +127,25 @@ def pressed(t, *acts, **how):
 
 film = borrow("recording", NAMES, Clock=Clock, Scroller=Scroller, without_ffmpeg=start_without_ffmpeg, edited=edited, save=save_edit,
               # What it says is drawn; the file is looked at instead.
-              is_long=lambda *_, **__: time.sleep(0.4))
+              is_long=lambda *_, **__: time.sleep(0.4), on_preview=lambda t, title, seconds=8: t.app.message(title, seconds))
 in_keys, film.keys_in = film.keys_in, pressed
 PLAIN, AREA, bar, record, stop, saved = (getattr(film, name) for name in ("PLAIN", "AREA", "bar", "record", "stop", "saved"))
+
+
+def without_corners(act):
+    """The page is in the round corners of the bar, and can be as red as its dot."""
+    def add(t):
+        film.screen = lambda area: screen((area[0] + 6, area[1] + 6, area[2] - 6, area[3] - 6))
+        try:
+            act(t)
+        finally:
+            film.screen = screen
+    return add
+
+
+for _one in CHECKS:
+    if _one.name == "Pause leaves no gap":
+        _one.act = without_corners(_one.act)
 
 
 @check("where the pieces are from")

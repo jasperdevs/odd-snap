@@ -131,6 +131,8 @@ def _(t):
     t.app.run("settings")
     t.app.window(SETTINGS, 12)
     t.app.press("History", window=SETTINGS)
+    # The page begins with the captures.
+    t.app.press("Settings", window=SETTINGS, kind="toggle button")
     t.app.press("Auto-clear history", window=SETTINGS)
     # From Never to 1 day.
     keys("down", "enter")

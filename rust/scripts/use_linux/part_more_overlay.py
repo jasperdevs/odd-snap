@@ -458,6 +458,8 @@ class Panel:
         name = self.own.intern_atom
         window = self.own.screen().root.create_window(0, H - self.high, W, self.high, 0, X.CopyFromParent, background_pixel=0x303030, event_mask=0)
         window.change_property(name("_NET_WM_WINDOW_TYPE"), name("ATOM"), 32, [name("_NET_WM_WINDOW_TYPE_DOCK")])
+        # Without this the window manager puts it at the top.
+        window.set_wm_normal_hints(flags=1 | 2)
         window.change_property(name("_NET_WM_STRUT_PARTIAL"), name("CARDINAL"), 32, [0, 0, 0, self.high, 0, 0, 0, 0, 0, 0, 0, W - 1])
         window.map()
         self.own.sync()
@@ -1100,8 +1102,9 @@ def _(t):
     left, top, right, bottom = small_bar(t).area
     # Cancel is at its right end, Capture is left of it.
     move(right - 21, top + 20), move(right - 20, top + 20)
-    around = (right - 120, top - 60, right + 100, top - 2), (right - 120, bottom + 2, right + 100, bottom + 60)
-    wait("the tip Cancel (Esc)", lambda: any(find_words("Cancel (Esc)", words(place)) for place in around), 4)
+    # Its middle is that of the button. More of the page around it makes it hard to read.
+    around = (right - 58, top - 32, right + 18, top - 8), (right - 58, bottom + 8, right + 18, bottom + 32), (right - 120, top - 60, right + 100, top - 2)
+    wait("the tip Cancel (Esc)", lambda: any(find_words("Cancel (Esc)", words(place)) for place in around), 6)
     for at in (right - 20, right - 70):
         move(at, top + 20), mouse_down()
         move(at, top + 200), mouse_up()

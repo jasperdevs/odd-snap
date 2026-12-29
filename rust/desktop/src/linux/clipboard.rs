@@ -5,6 +5,7 @@ use crate::plain::uris;
 use oddsnap_core::image::Image;
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::io::Read;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -308,8 +309,17 @@ impl Contents {
     fn file(&self, names: &[String]) -> Option<PathBuf> {
         let name = [FILES, COPIED_FILES].into_iter().find(|name| names.iter().any(|there| there == name))?;
         let files = to_files(&self.read(name)?);
-        files.into_iter().find(|file| oddsnap_pictures::open::is_picture(file) && file.is_file())
+        files.into_iter().find(|file| oddsnap_pictures::open::is_picture(file) && begins_as_picture(file))
     }
+}
+
+/// Anything can have the ending of a picture. This does not load it, because a menu waits for it.
+fn begins_as_picture(file: &Path) -> bool {
+    let mut start = [0; 12];
+    // Opening something else than a file could wait for ever.
+    let is_read = file.is_file() && std::fs::File::open(file).and_then(|mut file| file.read_exact(&mut start)).is_ok();
+    let begins = |with: &[u8]| start.starts_with(with);
+    is_read && (begins(b"\x89PNG") || begins(b"\xff\xd8\xff") || begins(b"BM") || begins(b"GIF8") || begins(b"RIFF") && start.ends_with(b"WEBP"))
 }
 
 pub fn to_files(list: &[u8]) -> Vec<PathBuf> {

@@ -181,6 +181,10 @@ fn layout(item: &Item, depth: i32) -> Layout {
     (item.number, properties(item), children)
 }
 
+fn direction(right_to_left: bool) -> &'static str {
+    if right_to_left { "rtl" } else { "ltr" }
+}
+
 #[zbus::interface(name = "com.canonical.dbusmenu")]
 impl Menu {
     fn get_layout(&self, parent: i32, depth: i32, _names: Vec<String>) -> zbus::fdo::Result<(u32, Layout)> {
@@ -230,9 +234,10 @@ impl Menu {
         3
     }
 
+    /// GTK knows it too, but answers only on the main thread, and this is asked on another one.
     #[zbus(property)]
     fn text_direction(&self) -> &str {
-        if gtk4::Widget::default_direction() == gtk4::TextDirection::Rtl { "rtl" } else { "ltr" }
+        direction(self.0.read(|state| state.menu.is_right_to_left()))
     }
 
     #[zbus(property)]
@@ -308,7 +313,7 @@ impl Tray {
 
     pub fn set_menu(&self, rows: Vec<Row>) {
         let menu = tray_menu::build(&rows);
-        let changes = {
+        let (changes, turned) = {
             let mut state = self.shared.state();
             if let Some(state) = state.as_mut() {
                 state.answers += 1;
@@ -317,11 +322,17 @@ impl Tray {
                 self.shared.1.notify_all();
                 return;
             };
+            let now = menu.is_right_to_left();
+            let turned = (now != state.menu.is_right_to_left()).then(|| direction(now));
             state.menu = menu;
             state.changes += 1;
-            state.changes
+            (state.changes, turned)
         };
         self.shared.1.notify_all();
+        if let Some(way) = turned {
+            let changed = HashMap::from([("TextDirection", Value::from(way))]);
+            self.say(MENU, "org.freedesktop.DBus.Properties", "PropertiesChanged", &(MENU_NAME, changed, Vec::<&str>::new()));
+        }
         self.say(MENU, MENU_NAME, "LayoutUpdated", &(changes, 0i32));
     }
 

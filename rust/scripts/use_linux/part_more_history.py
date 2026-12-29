@@ -149,6 +149,10 @@ QUIET = {"AutoIndexImages": False}
 def told(t, title, *texts, seconds=8):
     """A message with this title says all this. Also a high one, with more lines."""
     seen = []
+    # Under the mouse a message has a tip, which can cover what it says.
+    pointer = root().query_pointer()
+    if pointer.root_x > W - 340 and pointer.root_y > H - 260:
+        move(300, 300)
 
     def look():
         seen[:] = [Said(" ".join(word for word, _ in t.app.said(window))) for window in t.app.corner()]

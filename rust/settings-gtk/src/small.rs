@@ -372,6 +372,18 @@ impl Window {
         self.made.replace(made);
         self.shown.replace(view);
         self.show_picture();
+        self.place_now();
+    }
+
+    /// GTK gives new controls their places with the next picture of the window. A second click that comes before that would
+    /// be for nothing, so they get them now.
+    fn place_now(&self) {
+        let (width, height) = (self.host.width(), self.host.height());
+        let Some(child) = self.host.child().filter(|_| self.host.is_mapped() && width > 0 && height > 0) else { return };
+        let (least_width, ..) = child.measure(gtk4::Orientation::Horizontal, -1);
+        let width = width.max(least_width);
+        let (least_height, ..) = child.measure(gtk4::Orientation::Vertical, width);
+        child.allocate(width, height.max(least_height), -1, None);
     }
 
     fn footer(&self, view: &View) -> gtk4::Box {

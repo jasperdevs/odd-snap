@@ -3,7 +3,7 @@
 
 use crate::cards::{self, Card, Part};
 use crate::dates::SystemDates;
-use crate::look::{begin_at_chosen, describe, heading, label, relabel, stop_with_escape, tip, Scale};
+use crate::look::{begin_at_chosen, describe, heading, label, relabel, stop_with_escape, tip, without_arrow, Scale};
 use crate::menus::{self, Line};
 use crate::sizes::{around, mirrored};
 use crate::window::{with, Window};
@@ -336,6 +336,9 @@ fn frame(settings: &gtk4::ScrolledWindow, texts: &Texts, scale: Scale) -> (gtk4:
     menu.append_section(None, &sources);
     menu.append_section(None, &exact);
     let filters = gtk4::MenuButton::builder().label(text("Filters")).menu_model(&menu).build();
+    if let Some(over) = filters.popover() {
+        without_arrow(&over);
+    }
     tip(&filters, &text("Choose image search sources and exact matching"));
     describe(&filters, &text("Image search filters"), &text("Open search source and exact-match options for History."));
     let checks = gio::SimpleActionGroup::new();

@@ -2,7 +2,9 @@
 
 use gdk4_x11::{X11Monitor, X11Surface};
 use gtk4::prelude::*;
+use oddsnap_core::geometry::{Point, Rect};
 use x11rb::connection::Connection;
+use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::*;
 use x11rb::wrapper::ConnectionExt as _;
 
@@ -75,23 +77,44 @@ pub fn when_managed(window: &gtk4::Window, run: impl Fn(&gtk4::Window) + 'static
     });
 }
 
+/// The monitors, each with the part of it that the panels of the desktop leave free. GTK leaves out those that are only a
+/// part of a real one, as people have them on a very wide screen.
+fn monitors(server: &impl Connection, root: Window) -> Option<Vec<(Rect, Rect)>> {
+    let numbers = |name: &str| -> Vec<i32> {
+        let found = atom(server, name).and_then(|name| server.get_property(false, root, name, AtomEnum::CARDINAL, 0, 1024).ok()?.reply().ok());
+        found.iter().flat_map(|found| found.value32().into_iter().flatten()).map(|n| n as i32).collect()
+    };
+    let areas = |name: &str| -> Vec<Rect> { numbers(name).chunks_exact(4).map(|part| Rect::new(part[0], part[1], part[2], part[3])).collect() };
+    let desktop = numbers("_NET_CURRENT_DESKTOP").first().copied().unwrap_or(0);
+    let mut free = areas(&format!("_GTK_WORKAREAS_D{desktop}"));
+    if free.is_empty() {
+        // For all monitors together.
+        free = areas("_NET_WORKAREA").get(desktop as usize).copied().into_iter().collect();
+    }
+    let all = server.randr_get_monitors(root, true).ok()?.reply().ok()?.monitors;
+    let both = all.iter().map(|one| {
+        let area = Rect::new(one.x.into(), one.y.into(), one.width.into(), one.height.into());
+        let parts = free.iter().map(|free| free.intersect(area)).filter(|free| !free.is_empty());
+        (area, parts.max_by_key(|free| i64::from(free.w) * i64::from(free.h)).unwrap_or(area))
+    });
+    Some(both.collect())
+}
+
 /// In the middle of the monitor with the mouse, as far as the panels of the desktop leave it free.
 pub fn to_middle(window: &gtk4::Window) {
     let number = number(window) as u32;
     if number == 0 {
         return;
     }
-    let (all, dots) = (RootExt::display(window).monitors(), window.scale_factor());
-    let monitors = (0..all.n_items()).filter_map(|n| all.item(n)?.downcast::<gtk4::gdk::Monitor>().ok());
     let send = || {
         let (server, screen) = x11rb::connect(None).ok()?;
-        let mouse = server.query_pointer(server.setup().roots[screen].root).ok()?.reply().ok()?;
-        let (x, y) = (i32::from(mouse.root_x) / dots, i32::from(mouse.root_y) / dots);
-        let monitor = monitors.into_iter().find(|monitor| monitor.geometry().contains_point(x, y))?;
-        let area = monitor.downcast_ref::<X11Monitor>().map_or_else(|| monitor.geometry(), |monitor| monitor.workarea());
+        let root = server.setup().roots[screen].root;
+        let mouse = server.query_pointer(root).ok()?.reply().ok()?;
+        let mouse = Point { x: mouse.root_x.into(), y: mouse.root_y.into() };
+        let (_, free) = monitors(&server, root)?.into_iter().find(|(area, _)| area.contains(mouse))?;
         let size = server.get_geometry(number).ok()?.reply().ok()?;
-        let middle = |from: i32, room: i32, size: u16| from * dots + ((room * dots - i32::from(size)) / 2).max(0);
-        let at = (middle(area.x(), area.width(), size.width), middle(area.y(), area.height(), size.height));
+        let middle = |from: i32, room: i32, size: u16| from + ((room - i32::from(size)) / 2).max(0);
+        let at = (middle(free.x, free.w, size.width), middle(free.y, free.h, size.height));
         server.configure_window(number, &ConfigureWindowAux::new().x(at.0).y(at.1)).ok()?;
         server.sync().ok()
     };
