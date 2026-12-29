@@ -25,7 +25,16 @@ class Editor:
         t.app.run(*(how or ("open", str(file))))
         self.window = t.app.window(EDITOR)
         time.sleep(0.6)
-        wait("the picture in the editor", self.find)
+        wait("the picture in the editor", self.free)
+
+    def free(self):
+        """The preview of what was saved before lies over the editor and has the same color, so it is closed."""
+        close = self.t.app.find("Close preview")
+        if close:
+            close.click()
+            time.sleep(0.4)
+            return False
+        return self.find()
 
     def find(self):
         """Its color is nowhere else in the window. The monitor may change it a little."""

@@ -41,9 +41,8 @@ def _(t):
 @check("a click takes the window under it, and only that", "A plain click takes the outlined window", "Window detection takes the topmost window under the mouse")
 def _(t):
     with Page("small") as small:
+        # It came last, so it is in front. A click on the page would cover it.
         area = small.window.area
-        t.page.to_front()
-        small.to_front()
         t.app.capture()
         x, y = small.window.middle
         move(x, y), time.sleep(0.5)
@@ -223,11 +222,14 @@ def _(t):
 def _(t):
     names = ("Arrow", "Curved arrow", "Line", "Rectangle", "Circle", "Draw", "Highlight", "Black out", "Blur")
     t.app.capture()
-    # Blur is over an edge of the page, for it leaves smooth colors as they are.
+    # Blur is over an edge of the page, for it leaves smooth colors as they are. It is moved a little, or the edge would be right
+    # between two of its blocks.
     places = [*range(len(names) - 1), 9]
     for n, name in zip(places, names):
         t.app.tool(name)
         x, y = 200 + n % 5 * 140, 260 + n // 5 * 160
+        if name == "Blur":
+            x += 4
         drag(x, y, x + 110, y + 90)
         time.sleep(0.15)
     t.app.tool("Rectangle select")

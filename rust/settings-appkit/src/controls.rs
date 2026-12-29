@@ -127,6 +127,10 @@ impl Piece {
             Kind::Choice { choices, more, filter, .. } => {
                 let more = more.map(|more| (maker.more)(more)).unwrap_or_default();
                 let choices: Vec<&Choice> = choices.iter().chain(&more).collect();
+                // A Mac gives the sound of all programs together, so there is no output to choose.
+                if choices.is_empty() {
+                    return Self::Nothing;
+                }
                 let codes = || choices.iter().map(|choice| choice.value.as_str().unwrap_or("").to_owned()).collect();
                 let long = filter.then(|| LongList::new(look.here, codes(), texts.translate(NO_LANGUAGES).into_owned()));
                 let list = long.clone().map_or_else(|| NSPopUpButton::new(look.here), Retained::into_super);

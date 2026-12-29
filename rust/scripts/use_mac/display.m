@@ -80,6 +80,9 @@ static BOOL makeSharp(CGDirectDisplayID display, size_t width) {
 }
 
 static int make(unsigned width, unsigned height, int x, int y, unsigned scale) {
+    // With another display macOS can give the main one another size.
+    CGDirectDisplayID first = CGMainDisplayID();
+    CGDisplayModeRef usual = CGDisplayCopyDisplayMode(first);
     CGVirtualDisplayDescriptor *about = [[NSClassFromString(@"CGVirtualDisplayDescriptor") alloc] init];
     if (!about) {
         fprintf(stderr, "this macOS has no CGVirtualDisplay\n");
@@ -114,11 +117,12 @@ static int make(unsigned width, unsigned height, int x, int y, unsigned scale) {
         return 5;
     }
     turn(0.5);
-    // macOS may put it at the left.
+    // macOS may put it at the left, or make it the main one.
     CGDisplayConfigRef change;
     CGError failed = CGBeginDisplayConfiguration(&change);
     if (!failed) {
-        CGConfigureDisplayOrigin(change, CGMainDisplayID(), 0, 0);
+        if (usual) CGConfigureDisplayWithDisplayMode(change, first, usual, NULL);
+        CGConfigureDisplayOrigin(change, first, 0, 0);
         CGConfigureDisplayOrigin(change, number, x, y);
         failed = CGCompleteDisplayConfiguration(change, kCGConfigureForSession);
     }
@@ -126,6 +130,11 @@ static int make(unsigned width, unsigned height, int x, int y, unsigned scale) {
     if (failed) {
         fprintf(stderr, "macOS does not move the display (%d)\n", failed);
         return 6;
+    }
+    CGDisplayModeRef now = CGDisplayCopyDisplayMode(first);
+    if (usual && now && (CGDisplayModeGetWidth(now) != CGDisplayModeGetWidth(usual) || CGDisplayModeGetHeight(now) != CGDisplayModeGetHeight(usual))) {
+        fprintf(stderr, "macOS made the main display %zu x %zu and does not change it back\n", CGDisplayModeGetWidth(now), CGDisplayModeGetHeight(now));
+        return 7;
     }
     printf("{\"id\": %u, \"scale\": %g}\n", number, scaleOf(number));
     fflush(stdout);

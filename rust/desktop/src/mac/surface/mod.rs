@@ -1,3 +1,4 @@
+use super::focus;
 use super::kit::{app, from_appkit, guarded, locked, main_thread, part_of, place_of, point_from_appkit, space, srgb, Alpha, Timer};
 use super::rules::places::{tile_count, tiles, Area, Wheel};
 use crate::events::{Handle, NO_WINDOW};
@@ -61,6 +62,8 @@ struct Own {
     readable: RefCell<Vec<Readable>>,
     /// Whether a program took what is dragged, once that is over.
     dragged: Cell<Option<bool>>,
+    /// The windows that were open when a panel took the keyboard from another program.
+    beside: RefCell<Option<Vec<isize>>>,
 }
 
 /// When to draw.
@@ -311,6 +314,16 @@ impl Own {
         set_left_out(&self.window, out);
     }
 
+    /// A panel goes away with `act`. What it took from another program goes back there.
+    fn without_keyboard(&self, act: impl FnOnce()) {
+        let known = self.beside.take();
+        let had_it = self.window.isKeyWindow() || known.is_some() && !app().isActive();
+        act();
+        if had_it && !self.is_titled() {
+            focus::give_back(known);
+        }
+    }
+
     fn lose_mouse(&self) {
         let had = !std::mem::take(&mut *self.mouse.held.borrow_mut()).is_empty();
         self.mouse.is_turned.set(false);
@@ -434,6 +447,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
         cursor: RefCell::new(NSCursor::arrowCursor()),
         readable: RefCell::default(),
         dragged: Cell::new(None),
+        beside: RefCell::default(),
     });
     own.place(area);
     own.read_colors();
@@ -461,7 +475,7 @@ pub fn close(window: Handle) {
     if let Some(parent) = own.window.parentWindow() {
         parent.removeChildWindow(&own.window);
     }
-    own.window.close();
+    own.without_keyboard(|| own.window.close());
     locked(&LEFT_OUT).remove(&(window.0 as u32));
     own.tell(Input::Gone);
 }
@@ -490,7 +504,7 @@ pub fn hide(window: Handle) {
         if let Some(parent) = own.window.parentWindow() {
             parent.removeChildWindow(&own.window);
         }
-        own.window.orderOut(None);
+        own.without_keyboard(|| own.window.orderOut(None));
         if let Some(link) = &*own.drawing.link.borrow() {
             link.setPaused(true);
         }
@@ -568,15 +582,25 @@ pub fn activate(window: Handle) {
     if own.window.isMiniaturized() {
         own.window.deminiaturize(None);
     }
-    come_to_front();
+    let known = come_to_front();
+    if known.is_some() && own.panel.is_some() {
+        own.beside.replace(known);
+    }
     own.window.makeKeyAndOrderFront(None);
 }
 
-/// Takes the keyboard from the program that has it. What came for this in macOS 14 only asks that program for it.
-pub fn come_to_front() {
+pub fn can_take_keyboard(window: Handle) -> bool {
+    find(window).is_some_and(|own| own.window.canBecomeKeyWindow())
+}
+
+/// Takes the keyboard from the program that has it. What came for this in macOS 14 only asks that program for it. Gives the
+/// windows that were open before, or None when OddSnap had it already.
+pub fn come_to_front() -> Option<Vec<isize>> {
+    let known = focus::takes();
     let app = app();
     // SAFETY: an old method of every NSApplication that takes a yes or no.
-    unsafe { objc2::msg_send![&app, activateIgnoringOtherApps: true] }
+    let () = unsafe { objc2::msg_send![&app, activateIgnoringOtherApps: true] };
+    known
 }
 
 pub fn raise(window: Handle) {

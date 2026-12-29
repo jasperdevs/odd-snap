@@ -437,6 +437,9 @@ class Part:
     def __init__(self, element, window, around):
         self.element, self.window, self.around = element, window, around
         self.kind = str(ask(element, "AXRole") or "")
+        # Since macOS 15 a switch is a button of its own kind, with the same value.
+        if self.kind == "AXButton" and ask(element, "AXSubrole") == "AXSwitch":
+            self.kind = "AXCheckBox"
         self.value = ask(element, "AXValue")
         names = [ask(element, name) for name in ("AXDescription", "AXTitle")]
         if self.kind == "AXStaticText":

@@ -466,7 +466,8 @@ def _(t):
     t.app.press("Delete", kind="AXButton")
     wait("its card is gone", lambda: cards(t) == ["cherry.png"])
     same("rows", [Path(row["file_path"]).name for row in t.app.history()], ["cherry.png"])
-    same("files", [file.name for file in t.files()], ["cherry.png"])
+    # They go to the Trash after the cards are gone.
+    wait("only its file is left", lambda: [file.name for file in t.files()] == ["cherry.png"])
 
 
 @check("copying from the menu", "Screenshots are copied as a picture", fresh=True)
@@ -495,7 +496,7 @@ def _(t):
     wait("the question", lambda: "Delete 2 selected screenshots" in t.app.text())
     t.app.press("Delete", kind="AXButton")
     wait("one card is left", lambda: cards(t) == ["banana.png"])
-    same("files", [file.name for file in t.files()], ["banana.png"])
+    wait("only its file is left", lambda: [file.name for file in t.files()] == ["banana.png"])
 
 
 @check("clear all asks three times", "Clear all asks three times", fresh=True)

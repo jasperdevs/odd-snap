@@ -1,3 +1,4 @@
+use super::focus;
 use super::kit::{main_thread, url, why};
 use super::surface::{self, Lowered};
 use crate::events::Handle;
@@ -69,11 +70,16 @@ fn list_of_kinds(main: MainThreadMarker, panel: &NSSavePanel, types: Types, chos
 /// Waits for the answer, with the question above the windows of OddSnap.
 pub fn ask(owner: Handle, question: impl FnOnce() -> NSModalResponse) -> bool {
     let lowered = Lowered::below_questions();
-    surface::come_to_front();
+    let known = surface::come_to_front();
     let answer = question();
     drop(lowered);
     surface::lose_mouse(owner);
-    surface::activate(owner);
+    // A preview never takes the keyboard, so it does not get it here either.
+    if surface::can_take_keyboard(owner) {
+        surface::activate(owner);
+    } else {
+        focus::give_back(known);
+    }
     super::events::after_question();
     answer == NSModalResponseOK
 }

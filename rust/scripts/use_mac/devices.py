@@ -75,7 +75,7 @@ class Desk:
         time.sleep(1)
         found = count_pixels()
         self.main, self.second = next(one for one in found if one.is_main), next(one for one in found if one.id == number)
-        same("where the second display is, in points", tuple(round(value / scale()) for value in self.second.area), (w, LOWER, w + SECOND[0], LOWER + SECOND[1]))
+        same(f"{NOT_OURS}where the second display is, in points", tuple(round(value / scale()) for value in self.second.area), (w, LOWER, w + SECOND[0], LOWER + SECOND[1]))
         self.all = (0, 0, self.second.area[2], max(self.main.area[3], self.second.area[3]))
         self.show_page()
         # OddSnap hears of the display on its own.
@@ -229,7 +229,7 @@ def helper(kind, **how):
     except Fail as why:
         close()
         raise Fail(f"{why} {process.stderr.read()[-800:]}") from None
-    return SimpleNamespace(close=close, process=process)
+    return SimpleNamespace(close=close, process=process, log=log)
 
 
 @contextmanager
@@ -241,15 +241,16 @@ def beside(kind, **how):
         one.close()
 
 
-def playing(left=440, right=660, loud=0.3, device=None):
-    """A tone for each ear. `device`: which card, or else the usual one."""
-    return beside("tone", left=left, right=right, loud=loud, device=device)
+def playing(left=440, right=660, loud=0.3, device=None, has_window=True):
+    """A tone for each ear. `device`: which card, or else the usual one. A player has a window, away from what is recorded."""
+    return beside("tone", left=left, right=right, loud=loud, device=device, area=[0, 640, 40, 680] if has_window else None)
 
 
 def run_helper(kind, log, how):
     import numpy
     from AppKit import NSApplication, NSBackingStoreBuffered, NSColor, NSGraphicsContext, NSMakeRect, NSScreen, NSSound, NSTimer, NSView, NSWindow
-    from Foundation import NSData, NSObject
+    from Foundation import NSData, NSObject, NSProcessInfo, NSRunLoop, NSRunLoopCommonModes
+    from Quartz import CATransaction
 
     app = NSApplication.sharedApplication()
     # No icon in the Dock, and it never takes the keyboard.
@@ -314,6 +315,10 @@ def run_helper(kind, log, how):
         one.orderFrontRegardless()
         kept.append(one)
     elif kind == "tone":
+        if how["area"]:
+            one = window(how["area"], 3)
+            one.orderFrontRegardless()
+            kept.append(one)
         at = numpy.arange(RATE * 150) / RATE
         play(made_sound(numpy.stack([numpy.sin(2 * numpy.pi * how[ear] * at) for ear in ("left", "right")], axis=1) * how["loud"]), how["device"])
     elif kind == "beeps":
@@ -323,6 +328,8 @@ def run_helper(kind, log, how):
         sound, light = made_sound(numpy.stack([one, one], axis=1)), window(how["area"], 3)
         light.setBackgroundColor_(NSColor.blackColor())
         light.orderFrontRegardless()
+        # It is not in front, and then macOS lets its timers wait.
+        kept.append(NSProcessInfo.processInfo().beginActivityWithOptions_reason_(0xFF00FFFFFF, "light with sound"))
         play(sound, None)
 
         class Clock(NSObject):
@@ -334,9 +341,16 @@ def run_helper(kind, log, how):
                     self.is_white = wanted
                     light.setBackgroundColor_(NSColor.whiteColor() if wanted else NSColor.blackColor())
                     light.display()
+                    CATransaction.flush()
+                    if wanted:
+                        with open(f"{log}.lights", "a", encoding="utf-8") as to:
+                            to.write(f"{time.time():.3f}\n")
 
         clock = Clock.alloc().init()
-        kept.extend((light, clock, NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(0.005, clock, "tick:", None, True)))
+        timer = NSTimer.timerWithTimeInterval_target_selector_userInfo_repeats_(0.005, clock, "tick:", None, True)
+        timer.setTolerance_(0)
+        NSRunLoop.mainRunLoop().addTimer_forMode_(timer, NSRunLoopCommonModes)
+        kept.extend((light, clock, timer))
     Path(log).write_text("ready", encoding="utf-8")
     app.run()
 
@@ -477,7 +491,7 @@ def heard(what, sound, wanted, *others):
     level = strength(inside, wanted)
     print(f"      {what}: {wanted} Hz at {level:.3f}, at most {loud(inside):.3f}")
     if loud(inside) < 0.0005:
-        raise Fail(f"{what} is silent. Either OddSnap records nothing, or macOS does not let it hear")
+        raise Fail(f"{what} is silent. The check of whose sound macOS gives says whether OddSnap records any here")
     true(f"{what}: {wanted} Hz is only {level:.4f} loud", level > 0.02)
     for other in others:
         true(f"{what}: also {other} Hz, {strength(inside, other):.4f} loud", strength(inside, other) < level / 20)
@@ -551,6 +565,7 @@ def _(t):
         t.app.open_settings("Recording")
         t.app.control("Record desktop audio", kind="AXCheckBox")
         time.sleep(2)
+        same("a list with nothing to choose", t.app.find("Desktop audio output device"), None)
         true("it does not say \"No audio output found\", because the sound is recorded", "No audio output found" not in t.app.text("Recording").split("\n"))
 
 
@@ -594,7 +609,36 @@ def _(t):
             copy()
 
 
-# macOS gives this sound without the microphone. Whether GitHub's Mac gives any is not known before the first run.
+@check("whose sound of the desktop macOS gives", settings=DESKTOP)
+def _(t):
+    """A player that starts during the recording has to be heard. For the others this only says what can be proven here."""
+    levels = {}
+    with usual():
+        for has_window in (True, False):
+            for is_first in (False, True):
+                players = []
+                start = lambda: players.append(helper("tone", left=440, right=440, loud=0.3, device=None, area=[0, 640, 40, 680] if has_window else None))
+                name = f"{'with' if has_window else 'without'} a window, started {'before' if is_first else 'during'} the recording"
+                try:
+                    if is_first:
+                        start()
+                    levels[name] = strength(sound_of(record(t, None if is_first else start))[-2 * RATE:, 0], 440)
+                finally:
+                    for one in players:
+                        one.close()
+                print(f"      a player {name}: {levels[name]:.3f}")
+                t.app.calm()
+                shutil.rmtree(CAPTURES, ignore_errors=True)
+                copy()
+    silent = [name for name, level in levels.items() if level < 0.02]
+    if len(silent) == len(levels):
+        raise Fail("every player is silent. Either OddSnap records nothing, or macOS does not let it hear")
+    for name in silent:
+        print(f"      CANNOT BE PROVEN HERE: the sound of a player {name}")
+    true("a player with a window that starts during the recording is heard", levels["with a window, started during the recording"] > 0.02)
+
+
+# macOS gives this sound without the microphone.
 @check("the sound of the desktop in each format", "Record desktop audio: on or off, default on", "Desktop sound is 48 kHz stereo", "Records at 48 kHz in stereo", "Sound is added to the video after Stop",
        "MP4 and MKV sound is AAC", "WebM sound is Opus", "Mac: desktop sound needs only the screen permission", settings=DESKTOP)
 def _(t):
@@ -704,6 +748,10 @@ def _(t):
     true(f"the beeps are heard: {loud(parts):.3f}", loud(parts) > 0.05)
     beeps = starts_of(parts, numpy.arange(len(parts)) * 240 / RATE)
     print(f"      light {numpy.round(seen, 2)}, sound {numpy.round(beeps, 2)}")
+    # When the window says that it was white, to tell it from a picture that is missing in the video.
+    lit = [float(line) for line in Path(f"{lights[0].log}.lights").read_text(encoding="utf-8").split()]
+    print(f"      the window was lit {len(lit)} times, at {numpy.round(numpy.array(lit) - min(lit, default=0), 2)}")
+    true(f"{NOT_OURS}the light came each second", len(lit) > 5 and numpy.diff(lit).max() < 1.3)
     true(f"{len(seen)} lights and {len(beeps)} beeps", len(seen) >= 6 and abs(len(seen) - len(beeps)) <= 1)
     true(f"the first beep belongs to the first light: {beeps[0] - seen[0]:+.3f} s", abs(beeps[0] - seen[0]) <= 0.15)
     late = [float(beeps[abs(beeps - at).argmin()] - at) for at in seen]
@@ -836,7 +884,14 @@ def _(t):
             for part, color in ((0.25, colors[other]), (0.75, (255, 0, 0))):
                 found = picture[round(top + high / 2), round(left + wide * part)]
                 true(f"the color at {part} of its width is {tuple(found)}, not {color}", abs(found - numpy.array(color)).max() < 60)
-            true("its corners are round", not is_other[round(top) + 1, round(left) + 1] and is_other[round(top) + 4, round(left + wide / 2)])
+            # The small one is rounded by 6 pixels, and the video mixes colors a little. So a corner is what is not the camera
+            # in the outermost 6 x 6 pixels: 12 or more, and up to 4 when it is not round.
+            inside = is_other[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
+            corners = [inside[down, along] for down in (slice(0, 6), slice(-6, None)) for along in (slice(0, 6), slice(-6, None))]
+            free = [int((~one).sum()) for one in corners]
+            true(f"its corners are round: {free} pixels are free", min(free) >= 8)
+            middle, center = inside.shape[0] // 2, inside.shape[1] // 2
+            true("its edges are straight", inside[2, center - 20:center + 20].all() and inside[-3, center - 20:center + 20].all() and inside[middle - 10:middle + 10, 2].all() and inside[middle - 10:middle + 10, -3].all())
             t.app.calm()
             shutil.rmtree(CAPTURES, ignore_errors=True)
             copy()

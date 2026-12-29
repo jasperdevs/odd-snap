@@ -1,3 +1,4 @@
+use super::focus;
 use super::kit::{app, guarded, locked, look_at_screens, main_thread, space, urls, Timer};
 use super::surface;
 use crate::events::Event;
@@ -100,6 +101,28 @@ define_class!(
             guarded((), surface::look_at_others);
         }
 
+        /// Also one of the settings, which are not made here.
+        #[unsafe(method(windowCloses:))]
+        fn window_closes(&self, about: &NSNotification) {
+            guarded((), || {
+                let window = about.object().and_then(|window| window.downcast::<NSWindow>().ok());
+                if window.is_some_and(|window| window.styleMask().contains(NSWindowStyleMask::Titled)) {
+                    focus::give_back(None);
+                }
+            });
+        }
+
+        #[unsafe(method(programLeft:))]
+        fn program_left(&self, about: &NSNotification) {
+            guarded((), || {
+                // SAFETY: a name that is always there.
+                let program = about.userInfo().and_then(|about| about.objectForKey(unsafe { NSWorkspaceApplicationKey }));
+                if let Some(program) = program.and_then(|program| program.downcast::<NSRunningApplication>().ok()) {
+                    focus::had_it(program.processIdentifier());
+                }
+            });
+        }
+
         #[unsafe(method(screensChanged:))]
         fn screens_changed(&self, _: &NSNotification) {
             guarded((), || {
@@ -135,6 +158,8 @@ impl AppListener {
             here.addObserver_selector_name_object(self, looks, Some(NSSystemColorsDidChangeNotification), None);
             desktop.addObserver_selector_name_object(self, looks, Some(NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification), None);
             here.addObserver_selector_name_object(self, sel!(windowOpened:), Some(NSWindowDidBecomeKeyNotification), None);
+            here.addObserver_selector_name_object(self, sel!(windowCloses:), Some(NSWindowWillCloseNotification), None);
+            desktop.addObserver_selector_name_object(self, sel!(programLeft:), Some(NSWorkspaceDidDeactivateApplicationNotification), None);
             here.addObserver_selector_name_object(self, sel!(screensChanged:), Some(NSApplicationDidChangeScreenParametersNotification), None);
         }
     }
