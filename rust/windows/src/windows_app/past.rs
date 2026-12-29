@@ -72,8 +72,13 @@ impl Reads for Reading {
 
 /// Gets the search ready, once. `then` always runs, and then `App::indexer` is there unless it cannot be read.
 fn with_index(app: &App, then: impl FnOnce(&Rc<App>) + Send + 'static) {
-    if app.indexer.borrow().is_some() || app.index_is_asked.replace(true) {
+    if app.indexer.borrow().is_some() {
         return run_here(then);
+    }
+    // All that ask before it is there wait for the same one.
+    WAITING.with_borrow_mut(|waiting| waiting.push(Box::new(then)));
+    if app.index_is_asked.replace(true) {
+        return;
     }
     let own = content_code(&app.settings.borrow().language, &this_pc::language()).to_owned();
     let (log, earlier) = (app.log.clone(), app.program.history().earlier.first().cloned());
@@ -94,15 +99,25 @@ fn with_index(app: &App, then: impl FnOnce(&Rc<App>) + Send + 'static) {
                 run_here(move |app| {
                     app.indexer.replace(Some(Arc::new(indexer)));
                     window::history_changed();
-                    then(app);
+                    go_on(app);
                 });
             }
             Err(why) => {
                 log.error(&format!("image-search.load: {why}"));
-                run_here(then);
+                run_here(go_on);
             }
         }
     });
+}
+
+type Then = Box<dyn FnOnce(&Rc<App>)>;
+
+thread_local!(static WAITING: RefCell<Vec<Then>> = const { RefCell::new(Vec::new()) });
+
+fn go_on(app: &Rc<App>) {
+    // The next one tries again when it could not be read.
+    app.index_is_asked.set(false);
+    WAITING.take().into_iter().for_each(|then| then(app));
 }
 
 /// Something in history is different.

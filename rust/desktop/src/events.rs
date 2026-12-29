@@ -9,6 +9,8 @@ use std::cell::Cell;
 pub enum Event {
     /// The keys of `shortcuts::take`, with its `id`.
     Shortcut { id: i32, modifiers: u32, key: u32 },
+    /// The desktop or the user said no to all of them. Only on Linux, where it takes a while.
+    ShortcutsRefused,
     /// Someone chooses a shortcut and pressed this one.
     Keys(u32, u32),
     /// On the icon.

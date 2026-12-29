@@ -5,7 +5,7 @@ name: Rust devices
 on:
   push:
     branches: ["claude/rust-**"]
-    paths: ["rust/**", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", ".github/workflows/rust-devices.yml"]
+    paths: ["rust/**", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", "!rust/scripts/use/**", ".github/workflows/rust-devices.yml"]
   workflow_dispatch:
 
 permissions:

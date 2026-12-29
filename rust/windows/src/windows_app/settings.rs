@@ -42,11 +42,12 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
         let (to, data) = (devices.clone(), app.settings_file.with_file_name(""));
         in_background(|_, ()| window::refresh(), move || {
             let named = |device: recorded::Device| Choice { label: device.name, value: json!(device.id), is_name: true };
-            let list = |found: Vec<recorded::Device>| found.into_iter().map(named).collect();
+            // The pages wait for this, so it has to come even when a driver makes a mess.
+            let list = |find: fn() -> Vec<recorded::Device>| caught::attempt(find).unwrap_or_default().into_iter().map(named).collect();
             let _ = to.set(Devices {
-                microphones: list(recorded::microphones()),
-                outputs: list(recorded::speakers()),
-                cameras: list(recorded::cameras().unwrap_or_default()),
+                microphones: list(recorded::microphones),
+                outputs: list(recorded::speakers),
+                cameras: list(|| recorded::cameras().unwrap_or_default()),
                 ffmpeg: Finder::new(vec![data]).find().is_some(),
             });
         });
@@ -98,6 +99,10 @@ impl oddsnap_pages::App for Pages {
         self.app.texts.borrow().clone()
     }
 
+    fn is_ready(&self) -> bool {
+        self.devices.get().is_some()
+    }
+
     fn here(&self) -> Here {
         let mut facts = Vec::new();
         if let Some(devices) = self.devices.get() {
@@ -133,7 +138,7 @@ impl oddsnap_pages::App for Pages {
     }
 
     fn more(&self, more: More) -> Vec<Choice> {
-        // The pages with these are only made when someone looks at them, and by then it is there.
+        // The pages with these are only made when someone looks at them, or once it is there.
         let devices = self.devices.wait();
         let copy = |list: &[Choice]| list.iter().map(|c| Choice { label: c.label.clone(), value: c.value.clone(), is_name: true }).collect();
         match more {

@@ -476,7 +476,7 @@ pub mod files {
     use crate::files::Types;
     use std::path::{Path, PathBuf};
 
-    pub fn ask_where_to_save(_owner: Handle, _now: Option<&Path>) -> Option<PathBuf> {
+    pub fn ask_where_to_save(_owner: Handle, _now: Option<&Path>, _is_new: bool) -> Option<PathBuf> {
         None
     }
 

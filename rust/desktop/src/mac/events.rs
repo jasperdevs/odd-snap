@@ -196,6 +196,13 @@ pub fn quit() {
     wake_app();
 }
 
+/// `stop` only ended the question that was open, so the program still has to be told.
+pub fn after_question() {
+    if ENDS.get() {
+        quit();
+    }
+}
+
 /// `stop` only counts after the next event.
 fn wake_app() {
     let event = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(

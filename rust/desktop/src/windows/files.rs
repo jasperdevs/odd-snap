@@ -31,8 +31,10 @@ pub fn process_in_front() -> String {
     }
 }
 
-pub fn ask_where_to_save(owner: Handle, now: Option<&Path>) -> Option<PathBuf> {
-    let name = now.and_then(Path::file_name).map_or("screenshot.png".into(), |name| name.to_string_lossy());
+pub fn ask_where_to_save(owner: Handle, now: Option<&Path>, is_new: bool) -> Option<PathBuf> {
+    // With its folder, the dialog begins there.
+    let name = now.and_then(|now| if is_new { Some(now.as_os_str()) } else { now.file_name() });
+    let name = name.map_or("screenshot.png".into(), |name| name.to_string_lossy());
     let index = match now.and_then(Path::extension).and_then(|e| e.to_str()) {
         Some("jpg" | "jpeg") => 2,
         Some("webp") => 3,
@@ -40,7 +42,11 @@ pub fn ask_where_to_save(owner: Handle, now: Option<&Path>) -> Option<PathBuf> {
         _ => 1,
     };
     let types: Types = &[("PNG", &["png"]), ("JPEG", &["jpg", "jpeg"]), ("WebP", &["webp"]), ("BMP", &["bmp"]), ("PDF", &["pdf"])];
-    ask(owner, ("", &name), types, "png", index, OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST, GetSaveFileNameW)
+    let types = if is_new { &types[..4] } else { types };
+    let chosen = ask(owner, ("", &name), types, "png", index, OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST, GetSaveFileNameW);
+    // SAFETY: only gives a number. It is 0 when the user said no.
+    let has_failed = chosen.is_none() && unsafe { CommDlgExtendedError() } != 0;
+    if has_failed && is_new { now.map(Path::to_owned) } else { chosen }
 }
 
 pub fn ask_to_save(owner: Handle, name: &str, types: Types, ending: &str) -> Option<PathBuf> {

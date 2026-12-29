@@ -76,6 +76,8 @@ pub struct Edited {
     pub replace: Option<PathBuf>,
     /// A picture that is no file yet gets a background if every capture gets one. This one has or does not want one.
     pub keeps_background: bool,
+    /// The editor.
+    pub window: Handle,
 }
 
 pub struct EditedSticker {
@@ -84,6 +86,8 @@ pub struct EditedSticker {
     pub from: PathBuf,
     /// Write that file again. Otherwise it is a new one.
     pub replaces: bool,
+    /// The editor.
+    pub window: Handle,
 }
 
 pub fn setup(host: &dyn Host, owner: Handle) -> Setup {
@@ -141,7 +145,7 @@ fn edited(saved: Saved, from: Option<PathBuf>) -> (Edited, bool) {
     let keeps_background = from.is_some() || document.backdrop.is_some();
     // The original is not part of the new file, so it still shows everything.
     let shows_more = blacked_out && replace.is_none() && from.is_some();
-    (Edited { picture, document, replace, keeps_background }, shows_more)
+    (Edited { picture, document, replace, keeps_background, window: NO_WINDOW }, shows_more)
 }
 
 impl Editors {
@@ -247,7 +251,8 @@ impl Editors {
             }
             Ask::Pin(picture) => self.pins.open(picture, None),
             Ask::Save(saved) => {
-                let (edited, shows_more) = edited(*saved, from.map(Path::to_path_buf));
+                let (mut edited, shows_more) = edited(*saved, from.map(Path::to_path_buf));
+                edited.window = handle;
                 let (me, from) = (self.clone(), from.map(Path::to_path_buf));
                 let done = move |is_saved: bool| {
                     later.tell(|editor| editor.saved(is_saved).into());

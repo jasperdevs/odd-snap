@@ -25,6 +25,10 @@ pub trait App {
     /// After every change. Unless it is done, the change is taken back.
     fn save(&self, values: &mut Values) -> Saving;
     fn more(&self, more: More) -> Vec<Choice>;
+    /// `more` answers at once. Until then no page is made ahead.
+    fn is_ready(&self) -> bool {
+        true
+    }
     /// The text for `Row::live`, already translated. `None` leaves the description.
     fn live(&self, name: &str) -> Option<String>;
     fn button(&self, action: &str) -> ButtonState;

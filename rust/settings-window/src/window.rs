@@ -541,7 +541,7 @@ impl Window {
         let titles: Vec<_> = pages().iter().map(|page| page.title).collect();
         let next = next_ahead(&titles, |p| self.built.borrow().contains_key(&p));
         let Some(p) = next else { return Ok(()) };
-        if self.drag.borrow().is_none() {
+        if self.drag.borrow().is_none() && self.start.app.is_ready() {
             let page = self.build(p)?;
             self.filling.set(true);
             let done = self.fill_page(p, &page);

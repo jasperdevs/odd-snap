@@ -63,7 +63,7 @@ impl StickerEditors {
         match ask {
             StickerAsk::Save { as_new } => {
                 let Some(document) = window.with(|editor| editor.sticker().clone()) else { return };
-                let sticker = EditedSticker { picture: document.render(), document, from: from.to_owned(), replaces: replaces(from, as_new) };
+                let sticker = EditedSticker { picture: document.render(), document, from: from.to_owned(), replaces: replaces(from, as_new), window: window.handle() };
                 self.host.save_sticker(sticker, Box::new(move |is_saved| later.tell(|editor| editor.saved(is_saved))));
             }
             StickerAsk::Discard => {

@@ -108,6 +108,9 @@ fn send_to_share(app: &Rc<App>, window: Handle, image: Rc<Image>, path: Option<P
     with_file(app, image, path, move |app, file| {
         let is_open = preview::is_open(window);
         let area = monitor_under_pointer().map_or(Rect::EMPTY, |monitor| monitor.work);
+        // The menu of a Mac comes out of the preview.
+        let button = preview::under(window, Button::Share).filter(|_| cfg!(target_os = "macos"));
+        let area = button.map_or(area, |at| Rect::new(at.x, at.y - 2, 1, 1));
         let shown = file.and_then(|(path, is_temporary)| {
             let shown = if is_open { open_with::share(&path, area, &|text| app.text(text)) } else { Ok(()) };
             if is_temporary {
@@ -239,7 +242,7 @@ fn save_as(app: &App, window: Handle, image: Rc<Image>, path: Option<PathBuf>) {
             let ending = path.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
             files::ask_to_save(window, &name_of(path), &[(&ending.to_uppercase(), &[&ending])], &ending)
         }
-        None => files::ask_where_to_save(window, path.as_deref()),
+        None => files::ask_where_to_save(window, path.as_deref(), false),
     };
     app.busy.set(false);
     preview::pin(window, was_pinned);

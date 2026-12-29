@@ -1,0 +1,108 @@
+name: Rust in use
+
+# Uses the real app with the mouse and the keys and looks at what comes of it. See rust/scripts/use/base.py.
+on:
+  push:
+    branches: ["claude/rust-**"]
+    paths: ["rust/**", "!rust/**/*.md", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", "!rust/scripts/*.ps1", ".github/workflows/rust-use.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-use-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  RUSTUP_TOOLCHAIN: 1.95.0
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  build:
+    runs-on: windows-latest
+    name: Build
+    timeout-minutes: 60
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - id: parts
+        run: echo "parts=$(ls scripts/use | sed -n 's/^part_\(.*\)\.py$/\1/p' | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+      - run: python -m pip install -q pillow numpy pywin32 && python scripts/use/run.py --look
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-1.95.0-use-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-1.95.0-use-${{ hashFiles('rust/Cargo.lock') }}-
+      - name: Build
+        timeout-minutes: 45
+        env:
+          # As people get it. With the lines a debugger can say where it hangs.
+          ODDSNAP_RELEASED: 1
+          ODDSNAP_VERSION: 0.11.5
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          cargo build --locked --release -p oddsnap-windows
+          cargo build --locked --release -p oddsnap-desktop --example names
+          mkdir -p "$GITHUB_WORKSPACE/built"
+          cp target/release/oddsnap-rust.exe "$GITHUB_WORKSPACE/built/OddSnap.exe"
+          cp target/release/oddsnap_rust.pdb target/release/examples/names.exe "$GITHUB_WORKSPACE/built/"
+      - name: FFmpeg
+        run: |
+          choco install ffmpeg -y --no-progress | tail -2
+          cp "$(find /c/ProgramData/chocolatey/lib/ffmpeg -name ffmpeg.exe | head -1)" "$(find /c/ProgramData/chocolatey/lib/ffmpeg -name ffprobe.exe | head -1)" "$GITHUB_WORKSPACE/built/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Built
+          path: built/
+          compression-level: 1
+
+  use:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.build.outputs.parts) }}
+    runs-on: windows-latest
+    name: Use ${{ matrix.part }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Built
+          path: C:/built
+      - run: python -m pip install -q pillow numpy pywin32
+      - name: Use it
+        timeout-minutes: 40
+        env:
+          PYTHONUTF8: 1
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "::warning::The screen stays as it is: $_" }
+          New-Item -ItemType Directory -Force C:/use/program, C:/use/ffmpeg | Out-Null
+          Copy-Item C:/built/OddSnap.exe C:/use/program
+          Move-Item C:/built/ff*.exe C:/use/ffmpeg
+          $env:PATH += ';C:\use\ffmpeg'
+          python -u rust/scripts/use/run.py ${{ matrix.part }} --program C:/use/program/OddSnap.exe --names C:/built/names.exe --pictures pictures
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Use ${{ matrix.part }}
+          path: pictures/
+          if-no-files-found: ignore

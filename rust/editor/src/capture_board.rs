@@ -215,6 +215,16 @@ impl CaptureBoard {
 
     // The mouse
 
+    /// Something else got it in the middle of a drag.
+    pub fn let_go(&mut self) -> Step {
+        self.right_is_down = false;
+        let draws = self.board.is_some() && !self.screen.is_choosing() && !self.screen.has_menu();
+        match self.screen.pointer().filter(|_| draws) {
+            Some(at) => self.on_board(|board| board.mouse(Mouse { what: What::Release(MouseButton::Left), at, held: Modifiers::default(), pen: false, now: 0 })),
+            None => self.screen.let_go().into(),
+        }
+    }
+
     pub fn mouse(&mut self, mouse: Mouse) -> Step {
         let p = mouse.at;
         self.screen.set_shift(mouse.held.shift);

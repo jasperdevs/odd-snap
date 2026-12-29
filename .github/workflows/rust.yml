@@ -4,7 +4,7 @@ on:
   push:
     branches: ["claude/rust-**"]
     # Those two have runs of their own for this.
-    paths: ["rust/**", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", "!rust/scripts/devices.ps1", "!rust/scripts/looks.ps1", "!rust/scripts/steps.ps1", ".github/workflows/rust.yml"]
+    paths: ["rust/**", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", "!rust/scripts/use/**", "!rust/scripts/devices.ps1", "!rust/scripts/looks.ps1", "!rust/scripts/steps.ps1", ".github/workflows/rust.yml"]
   pull_request:
     paths: ["rust/**", ".github/workflows/rust.yml"]
   workflow_dispatch:

@@ -34,6 +34,8 @@ pub(super) struct With {
     pub keeps_background: bool,
     /// The editor it came from is told whether it is saved.
     pub done: Option<Done>,
+    /// The window that a question is about, if there is one.
+    pub owner: Handle,
 }
 
 pub(super) type Done = Box<dyn FnOnce(bool)>;
@@ -51,6 +53,7 @@ enum Then {
 struct Plan {
     settings: Settings,
     path: Option<PathBuf>,
+    _reserved: Option<Arc<files::Reserved>>,
     sticker: Option<sticker::Extra>,
     document: Option<Document>,
     is_replaced: bool,
@@ -80,17 +83,19 @@ pub(super) struct Changed {
 }
 
 pub(super) fn keep(app: &App, image: Image, with: With) {
-    let With { sticker, document, replace, keeps_background, done } = with;
+    let With { sticker, document, replace, keeps_background, done, owner } = with;
     let mut settings = app.settings.borrow().clone();
     if sticker.is_some() {
         // Only this one can be see-through everywhere.
         settings.format = Format::Png;
     }
-    let is_copy_only = app.copy_only.take() && done.is_none();
+    // These are about a capture. A sticker can be done while the next one is taken already, and an editor is not one.
+    let is_capture = done.is_none() && sticker.is_none();
+    let is_copy_only = is_capture && app.copy_only.take();
     if is_copy_only {
         (settings.copy, settings.save, settings.history, settings.show_in_folder) = (true, false, false, false);
     }
-    let redirects = app.redirects.take();
+    let redirects = is_capture && app.redirects.take();
     let after = if sticker.is_some() { "_sticker" } else { "" };
     settings.save |= replace.is_some();
     let is_replaced = replace.is_some();
@@ -101,7 +106,7 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
     let mut path = replace.or_else(|| settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow(), after)));
     if settings.save && settings.ask_name && !is_replaced {
         app.busy.set(true);
-        path = files::ask_where_to_save(NO_WINDOW, path.as_deref());
+        path = files::ask_where_to_save(owner, path.as_deref(), true);
         app.busy.set(false);
         // The capture is not wanted after all.
         if path.is_none() {
@@ -111,6 +116,8 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
             return;
         }
     }
+    // It is written later, and until then another one must not get the same name.
+    let reserved = path.as_deref().filter(|_| !is_replaced).map(|path| Arc::new(files::Reserved::new(path)));
     let values = app.values.borrow();
     let has_file = settings.save || settings.history;
     let then = match upload::destination(&values) {
@@ -137,7 +144,7 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
         number
     });
     let most_bytes = most_bytes.map(|most| most * 1_000_000);
-    let mut plan = Plan { settings, path, sticker, document, is_replaced, done, is_copy_only, drawings, then, most_bytes };
+    let mut plan = Plan { settings, path, _reserved: reserved, sticker, document, is_replaced, done, is_copy_only, drawings, then, most_bytes };
     if changes.are_none(&image) {
         return go_on(app, image, plan);
     }
@@ -255,12 +262,14 @@ fn save_soon(app: &App, shown: Option<Handle>, image: Image, plan: Plan) {
     let shown = shown.unwrap_or(NO_WINDOW);
     let (jobs, log) = (app.history.jobs(), app.log.clone());
     let forget = past::forgetting(&app.values.borrow());
-    in_background(move |app, result| saved(app, shown, result), move || -> Saved {
+    // The program does not end before it is written.
+    app.work(move || {
         let (then, is_copy_only) = (plan.then, plan.is_copy_only);
         let waits = plan.done.map(|done| Box::new((done, image.clone(), plan.settings.clone(), plan.sticker.is_some())));
-        let result = store(&image, plan, &jobs, &log).map_err(|why| (why, image));
+        let stored = caught::attempt(|| store(&image, plan, &jobs, &log)).unwrap_or_else(|why| Err(std::io::Error::other(why)));
+        let result = stored.map_err(|why| (why, image));
         forget(&jobs);
-        Saved { result, then, waits, is_copy_only }
+        run_here(move |app| saved(app, shown, Saved { result, then, waits, is_copy_only }));
     });
 }
 

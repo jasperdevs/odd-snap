@@ -86,12 +86,12 @@ fn ask_gtk(title: &str, wish: Wish, types: Types) -> Option<PathBuf> {
     path
 }
 
-pub fn ask_where_to_save(owner: Handle, now: Option<&Path>) -> Option<PathBuf> {
+pub fn ask_where_to_save(owner: Handle, now: Option<&Path>, is_new: bool) -> Option<PathBuf> {
     const TYPES: Types = &[("PNG", &["png"]), ("JPEG", &["jpg", "jpeg"]), ("WebP", &["webp"]), ("BMP", &["bmp"]), ("PDF", &["pdf"])];
     let name = now.and_then(Path::file_name).map_or("screenshot.png".into(), OsStr::to_string_lossy);
     // The type of the picture comes first, because that is the one that is chosen.
     let ending = now.and_then(Path::extension).map(|ending| ending.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let mut types = TYPES.to_vec();
+    let mut types = TYPES[..if is_new { 4 } else { 5 }].to_vec();
     types.sort_by_key(|(_, endings)| !endings.contains(&ending.as_str()));
     save(owner, &name, now.and_then(Path::parent), &types, "png")
 }

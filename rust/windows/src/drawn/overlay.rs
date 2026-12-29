@@ -211,9 +211,7 @@ fn handle(act: impl FnOnce(&mut CaptureBoard) -> Step) -> bool {
                 surface::draw(window, &open.shown, (open.area.w, open.area.h), step.redraw);
             }
             let caret = open.capture.caret_area();
-            if std::mem::replace(&mut open.caret, caret) != caret {
-                surface::set_caret(window, caret);
-            }
+            let caret = (std::mem::replace(&mut open.caret, caret) != caret).then_some(caret);
             surface::set_cursor(window, Some(open.capture.cursor()));
             // A timer that is set again with every move of the mouse would never come.
             if let Some(next) = open.capture.next_tick().map(|wait| now() + wait).filter(|next| open.due.is_none_or(|due| due > *next)) {
@@ -221,7 +219,7 @@ fn handle(act: impl FnOnce(&mut CaptureBoard) -> Step) -> bool {
                 surface::set_timer(window, TICK, next.saturating_sub(now()).clamp(1, 60_000) as u32);
             }
             let readable = (!step.redraw.is_empty()).then(|| open.capture.readable());
-            Some((step, readable))
+            Some((step, readable, caret))
         })
     });
     let Some(step) = step else {
@@ -229,7 +227,11 @@ fn handle(act: impl FnOnce(&mut CaptureBoard) -> Step) -> bool {
         finish(Outcome::Cancelled);
         return false;
     };
-    let Some((step, readable)) = step else { return false };
+    let Some((step, readable, caret)) = step else { return false };
+    // What writes Chinese can end a word in it, and that comes here again.
+    if let Some(caret) = caret {
+        surface::set_caret(window, caret);
+    }
     if let Some(readable) = readable {
         surface::set_readable(window, readable);
     }
@@ -356,6 +358,9 @@ fn hears(window: Handle, input: Input) -> bool {
         Input::Timer(TICK) => {
             with(|open| open.due = None);
             handle(|s| s.tick(now()));
+        }
+        Input::LostMouse => {
+            handle(|s| s.let_go());
         }
         // The picture no longer fits the monitor.
         Input::Timer(NEVER_MIND) | Input::ScreensChanged | Input::CloseWanted => {

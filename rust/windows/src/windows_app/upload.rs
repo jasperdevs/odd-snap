@@ -246,7 +246,7 @@ fn tested(app: &Rc<App>, is_ai: bool, to: Destination, sent: Result<Sent, String
     app.show(Message { kind: Kind::Error, title: app.text(title), body, ..Default::default() });
 }
 
-fn open_site(app: &App, address: &str) -> bool {
+pub(super) fn open_site(app: &App, address: &str) -> bool {
     let is_open = files::open(address);
     if !is_open {
         app.show(Message { kind: Kind::Error, title: app.text("Open failed"), body: app.text("Windows did not open the browser."), ..Default::default() });

@@ -78,8 +78,12 @@ impl Tray {
 
     /// Also when Explorer started again, which forgets all icons.
     pub fn add(&self) {
-        // SAFETY: the data lives as long as the call.
-        unsafe { Shell_NotifyIconW(NIM_ADD, &self.0) };
+        // SAFETY: the data lives as long as the call. It also fails when the icon is there already.
+        let is_there = unsafe { Shell_NotifyIconW(NIM_ADD, &self.0) != 0 || Shell_NotifyIconW(NIM_MODIFY, &self.0) != 0 };
+        if !is_there {
+            // Explorer has no time right after the user signs in.
+            super::events::add_icon_later();
+        }
     }
 
     /// Another picture or text, for example when Windows changes between dark and light.

@@ -393,11 +393,11 @@ impl Panel for NewsWindow {
         let Some(wish) = self.news.event(id, event) else { return };
         match wish {
             NewsWish::Open(page) => {
-                files::open(page);
+                upload::open_site(&self.app, page);
                 return;
             }
             NewsWish::OpenAndClose(page) => {
-                files::open(page);
+                upload::open_site(&self.app, page);
             }
             NewsWish::Never => {
                 set(&self.app, "ShowNewsAfterUpdate", false.into());

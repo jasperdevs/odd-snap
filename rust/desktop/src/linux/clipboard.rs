@@ -24,6 +24,8 @@ const COPIED_FILES: &str = "x-special/gnome-copied-files";
 const PIECE: usize = 1 << 17;
 /// A program that does not answer in this time is stuck.
 const PATIENCE: Duration = Duration::from_secs(3);
+/// For what it has. A menu waits for this.
+const SHORT: Duration = Duration::from_millis(500);
 
 type Bytes = Rc<Vec<u8>>;
 
@@ -218,15 +220,19 @@ impl Reader {
     }
 
     pub fn names(&self) -> Vec<String> {
-        let bytes = self.read("TARGETS").unwrap_or_default();
+        let bytes = self.read_within("TARGETS", SHORT).unwrap_or_default();
         bytes.chunks_exact(4).map(|four| self.x.name_of(u32::from_ne_bytes([four[0], four[1], four[2], four[3]]))).collect()
     }
 
     pub fn read(&self, target: &str) -> Option<Vec<u8>> {
+        self.read_within(target, PATIENCE)
+    }
+
+    fn read_within(&self, target: &str, patience: Duration) -> Option<Vec<u8>> {
         let (x, property) = (&self.x, self.x.atom("ODDSNAP_READ"));
         x.c.convert_selection(self.window, self.selection, x.atom(target), property, x11rb::CURRENT_TIME).ok()?;
         x.flush();
-        let mut end = Instant::now() + PATIENCE;
+        let mut end = Instant::now() + patience;
         let answer = self.wait(end, |event| if let Event::SelectionNotify(event) = event { Some(event.property) } else { None })?;
         if answer == x11rb::NONE {
             return None;

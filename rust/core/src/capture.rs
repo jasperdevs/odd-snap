@@ -416,6 +416,10 @@ impl CaptureScreen {
     }
 
     /// An area is being dragged, or changed before it is taken.
+    pub fn pointer(&self) -> Option<Point> {
+        self.pointer
+    }
+
     pub fn is_choosing(&self) -> bool {
         self.from.is_some() || self.adjust.is_some()
     }
@@ -957,6 +961,17 @@ impl CaptureScreen {
             }),
             None => Change::default(),
         }
+    }
+
+    /// Something else got the mouse in the middle of a drag, such as the lock screen. Nobody says when the button goes up.
+    pub fn let_go(&mut self) -> Change {
+        self.pressed_button = None;
+        if let Some(adjust) = &mut self.adjust {
+            adjust.resizer.end();
+            adjust.controls.let_go();
+            return self.adjusted(true);
+        }
+        if self.is_choosing() { self.choose_tool(self.tool) } else { Change::default() }
     }
 
     pub fn cancel(&mut self) -> Change {

@@ -142,13 +142,19 @@ pub fn folder(root: &Path, monthly: bool, time: Time) -> PathBuf {
 
 /// Never the name of a file that is already there.
 pub fn available(folder: &Path, name: &str, ending: &str) -> PathBuf {
+    available_beside(folder, name, ending, &|_| false)
+}
+
+/// `is_taken`: something else is about to get this name.
+pub fn available_beside(folder: &Path, name: &str, ending: &str, is_taken: &dyn Fn(&Path) -> bool) -> PathBuf {
+    let is_free = |path: &Path| !path.exists() && !is_taken(path);
     let first = folder.join(format!("{name}.{ending}"));
-    if !first.exists() {
+    if is_free(&first) {
         return first;
     }
     (2..10_000)
         .map(|i| folder.join(format!("{name} ({i}).{ending}")))
-        .find(|path| !path.exists())
+        .find(|path| is_free(path))
         .unwrap_or_else(|| folder.join(format!("{name} ({}{}).{ending}", random(), random())))
 }
 

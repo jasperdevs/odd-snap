@@ -118,7 +118,10 @@ pub fn start(start: Start) {
     }
     with(|run| run.windows.set_timer(TICK, SECOND));
     // Only until it records. From then on these keys belong to what is recorded.
-    shortcuts::take_for_now(&[(START_NOW, "_startNow", ENTER, "Start now"), (CANCEL, "_cancelStart", ESCAPE, "Cancel")]);
+    if !shortcuts::take_for_now(&[(START_NOW, "_startNow", ENTER, "Start now"), (CANCEL, "_cancelStart", ESCAPE, "Cancel")]) {
+        // Its buttons say these keys, so they have to come here some other way.
+        with(|run| run.windows.take_keyboard());
+    }
 }
 
 impl Run {

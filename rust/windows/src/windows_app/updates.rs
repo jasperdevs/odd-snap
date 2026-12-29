@@ -113,7 +113,7 @@ fn is_busy(app: &App) -> bool {
 pub(super) fn check(app: &App, asked: bool) {
     if app.program.copy.kind == oddsnap_setup::Kind::Store {
         if asked {
-            files::open(texts::STORE_UPDATES);
+            upload::open_site(app, texts::STORE_UPDATES);
         }
         return;
     }

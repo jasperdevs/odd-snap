@@ -285,6 +285,10 @@ impl Controls {
         self.area.contains(p)
     }
 
+    pub fn let_go(&mut self) {
+        (self.drag, self.pressed) = (None, None);
+    }
+
     /// The button that was clicked.
     pub fn pointer_released(&mut self, p: Point) -> Option<&'static str> {
         self.drag = None;

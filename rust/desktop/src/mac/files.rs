@@ -74,6 +74,7 @@ pub fn ask(owner: Handle, question: impl FnOnce() -> NSModalResponse) -> bool {
     drop(lowered);
     surface::lose_mouse(owner);
     surface::activate(owner);
+    super::events::after_question();
     answer == NSModalResponseOK
 }
 
@@ -81,17 +82,25 @@ fn path_of(url: Option<Retained<NSURL>>) -> Option<PathBuf> {
     url?.to_file_path()
 }
 
-pub fn ask_where_to_save(owner: Handle, now: Option<&Path>) -> Option<PathBuf> {
+pub fn ask_where_to_save(owner: Handle, now: Option<&Path>, is_new: bool) -> Option<PathBuf> {
     const TYPES: Types = &[("PNG", &["png"]), ("JPEG", &["jpg", "jpeg"]), ("WebP", &["webp"]), ("BMP", &["bmp"]), ("PDF", &["pdf"])];
     let name = now.and_then(Path::file_name).map_or("screenshot.png".into(), |name| name.to_string_lossy());
-    ask_to_save(owner, &name, TYPES, "png")
+    let folder = now.filter(|_| is_new).and_then(Path::parent);
+    ask_for_file(owner, &name, folder, &TYPES[..if is_new { 4 } else { 5 }], "png")
 }
 
 pub fn ask_to_save(owner: Handle, name: &str, types: Types, ending: &str) -> Option<PathBuf> {
+    ask_for_file(owner, name, None, types, ending)
+}
+
+fn ask_for_file(owner: Handle, name: &str, folder: Option<&Path>, types: Types, ending: &str) -> Option<PathBuf> {
     let main = main_thread();
     let panel = NSSavePanel::savePanel(main);
     panel.setNameFieldStringValue(&NSString::from_str(name));
     panel.setCanCreateDirectories(true);
+    if let Some(folder) = folder {
+        panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&NSString::from_str(&folder.to_string_lossy()))));
+    }
     let own = Path::new(name).extension().map(|own| own.to_string_lossy().to_lowercase());
     let with = |ending: &str| types.iter().position(|(_, endings)| endings.contains(&ending));
     let chosen = own.as_deref().and_then(with).or_else(|| with(ending)).unwrap_or(0);

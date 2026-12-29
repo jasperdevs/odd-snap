@@ -32,6 +32,8 @@ struct Given {
     is_asked: bool,
     /// Where the pointer went since then.
     moved: Option<Point>,
+    /// The button is up, but the window there has not said yet whether it takes the file.
+    is_let_go: bool,
     is_dropped: bool,
     is_done: Option<bool>,
     shape: Handle,
@@ -80,21 +82,26 @@ pub fn give(x: &X, window: Window, file: &Path, picture: Option<&Image>) -> Resu
         return Err(FAILED.into());
     }
     let shape = picture.and_then(|picture| show_shape(picture, input::pointer())).unwrap_or(NO_WINDOW);
-    let given = Given { source: window, file, target: None, accepts: false, is_asked: false, moved: None, is_dropped: false, is_done: None, shape };
+    let given = Given { source: window, file, target: None, accepts: false, is_asked: false, moved: None, is_let_go: false, is_dropped: false, is_done: None, shape };
     GIVEN.set(Some(given));
     let mask = EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION;
     let _ = x.c.grab_pointer(false, window, mask, GrabMode::ASYNC, GrabMode::ASYNC, x11rb::NONE, x11rb::NONE, x11rb::CURRENT_TIME).map(|asked| asked.reply());
     let _ = x.c.grab_keyboard(false, window, x11rb::CURRENT_TIME, GrabMode::ASYNC, GrabMode::ASYNC).map(|asked| asked.reply());
     // The button can be up already.
     if input::state(x).is_some_and(|state| state & 0x700 == 0) {
-        end(x, false);
+        go(x, input::pointer());
+        end(x, true);
     }
-    let is_over = || GIVEN.with_borrow(|given| given.as_ref().is_none_or(|given| given.is_dropped || given.is_done.is_some()));
+    let is_over = || GIVEN.with_borrow(|given| given.as_ref().is_none_or(|given| given.is_let_go || given.is_dropped || given.is_done.is_some()));
     events::wait_until(&is_over);
     let _ = x.c.ungrab_pointer(x11rb::CURRENT_TIME);
     let _ = x.c.ungrab_keyboard(x11rb::CURRENT_TIME);
     surface::close(shape);
     x.flush();
+    // Who lets go quickly is faster than some programs.
+    if !events::wait_for(Duration::from_secs(2), &|| GIVEN.with_borrow(|given| given.as_ref().is_none_or(|given| given.is_dropped || given.is_done.is_some()))) {
+        end(x, false);
+    }
     // Some programs never say that they are done.
     events::wait_for(Duration::from_secs(5), &|| GIVEN.with_borrow(|given| given.as_ref().is_none_or(|given| given.is_done.is_some())));
     let done = GIVEN.take().is_some_and(|given| given.is_done.unwrap_or(given.accepts));
@@ -152,6 +159,13 @@ fn go(x: &X, at: Point) {
 
 /// The button is up, or Esc was pressed.
 fn end(x: &X, drops: bool) {
+    let waits = given(|given| {
+        given.is_let_go = drops && given.is_asked && given.target.is_some();
+        given.is_let_go
+    });
+    if waits == Some(true) {
+        return;
+    }
     let Some((source, target, accepts)) = given(|given| (given.source, given.target, given.accepts)) else { return };
     match target {
         Some((window, to, _)) if drops && accepts => {
@@ -191,6 +205,9 @@ pub fn handle(x: &X, event: &Event) -> bool {
                     });
                     if let Some(Some(at)) = next.filter(|_| is_giving) {
                         go(x, at);
+                    }
+                    if is_giving && given(|given| given.is_let_go) == Some(true) {
+                        end(x, true);
                     }
                     true
                 }

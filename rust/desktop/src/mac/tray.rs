@@ -3,7 +3,7 @@ use super::kit::{for_appkit, guarded, main_thread, whole};
 use super::menu::{fill, MenuListener};
 use super::rules::icon;
 use super::surface::Lowered;
-use crate::events::{Event, Mouse};
+use crate::events::{post, Event, Mouse};
 use crate::menu::Row;
 use block2::RcBlock;
 use objc2::rc::Retained;
@@ -93,7 +93,7 @@ impl Tray {
             }
             button.sendActionOn(NSEventMask::LeftMouseUp | NSEventMask::RightMouseUp | NSEventMask::OtherMouseUp);
         }
-        let chooser = MenuListener::new(main, Box::new(|id| happen(Event::Chosen(id))));
+        let chooser = MenuListener::new(main, Box::new(|id| post(move || happen(Event::Chosen(id)))));
         let mut this = Self { icon, menu, _listener: listener, chooser };
         this.change(tip, false);
         this

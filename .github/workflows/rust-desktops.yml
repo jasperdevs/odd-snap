@@ -5,7 +5,7 @@ name: Rust on Linux desktops
 on:
   push:
     branches: ["claude/rust-**"]
-    paths: ["rust/**", ".github/workflows/rust-desktops.yml"]
+    paths: ["rust/**", "!rust/scripts/use/**", ".github/workflows/rust-desktops.yml"]
   workflow_dispatch:
 
 permissions:

@@ -559,9 +559,8 @@ impl Surface {
 
     /// Gives Windows the picture of a window with see-through parts. `part`: only this changed.
     fn blend(&self, at: Option<Rect>, part: Option<Rect>) {
-        let picture = self.picture.borrow();
-        let Some(picture) = &*picture else { return };
-        let size = SIZE { cx: picture.width, cy: picture.height };
+        // Windows can say that the scaling is another one now before this ends, and then the picture is drawn again.
+        let Some((dc, size)) = self.picture.borrow().as_ref().map(|picture| (picture.dc, SIZE { cx: picture.width, cy: picture.height })) else { return };
         let part = part.filter(|_| self.is_shown.get() && self.inside() == (size.cx, size.cy)).map(edges);
         let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: self.opacity.get(), AlphaFormat: AC_SRC_ALPHA as u8 };
         let (at, from) = (at.map(|at| POINT { x: at.x, y: at.y }), POINT { x: 0, y: 0 });
@@ -570,7 +569,7 @@ impl Surface {
             hdcDst: null_mut(),
             pptDst: at.as_ref().map_or(null(), |at| at),
             psize: &size,
-            hdcSrc: picture.dc,
+            hdcSrc: dc,
             pptSrc: &from,
             crKey: 0,
             pblend: &blend,
@@ -781,7 +780,7 @@ impl Surface {
             WM_SYSCOMMAND if w & 0xFFF0 == SC_KEYMENU as usize && l == 0 => {}
             // One that is not in the taskbar could not come back from there.
             WM_SYSCOMMAND if w & 0xFFF0 == SC_MINIMIZE as usize && matches!(self.start.kind, Kind::Titled { is_tool: true, .. }) => {
-                hide(handle(window));
+                self.tell(Input::CloseWanted);
             }
             // What is typed is drawn in the window, and only the letters that can be chosen by Windows.
             WM_IME_SETCONTEXT => return Some(DefWindowProcW(window, message, w, l & !(ISC_SHOWUICOMPOSITIONWINDOW as isize))),

@@ -132,6 +132,8 @@ struct App {
     waiting: Cell<Option<(&'static str, u32)>>,
     /// The next capture goes only to the clipboard.
     copy_only: Cell<bool>,
+    /// Why there was no picture of the screen, for the message about it.
+    why_not: RefCell<String>,
     /// The next capture is opened in the site for "AI Redirect".
     redirects: Cell<bool>,
     /// A window asks something, so no capture can start.
@@ -238,6 +240,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         texts: RefCell::new(Rc::new(Texts::new(&settings.language, &this_pc::language()))),
         waiting: Cell::default(),
         copy_only: Cell::default(),
+        why_not: RefCell::default(),
         redirects: Cell::default(),
         area: Cell::new(Rect::EMPTY),
         busy: Cell::default(),
@@ -550,8 +553,13 @@ impl App {
         if self.made_up {
             return Some((Image { pixels: vec![0xFF46_82B4; area.w as usize * area.h as usize], width: area.w, height: area.h }, area));
         }
-        let picture = screen::grab(area, self.settings.borrow().show_pointer);
-        picture.map(|picture| (picture, area)).inspect_err(|why| self.log.error(&format!("capture.screen: {why}"))).ok()
+        // Some desktops ask the user first, and settings can change until there is an answer.
+        let with_pointer = self.settings.borrow().show_pointer;
+        let picture = screen::grab(area, with_pointer).inspect_err(|why| {
+            self.log.error(&format!("capture.screen: {why}"));
+            self.why_not.replace(self.text(why));
+        });
+        picture.map(|picture| (picture, area)).ok()
     }
 
     /// What the capture screen covers.
@@ -681,9 +689,11 @@ fn begin(app: &App, command: &'static str) {
             Ok((window, area)) => region(app, area, Some(window)),
             Err(why) => app.show(Message { kind: Kind::Error, title: app.text("Capture error"), body: app.text(why), ..Default::default() }),
         },
-        "_lastRegion" => match app.settings.borrow().last_region.filter(is_on_screen) {
-            Some(area) => region(app, area, None),
-            None => {
+        "_lastRegion" => {
+            let last = app.settings.borrow().last_region.filter(is_on_screen);
+            if let Some(area) = last {
+                region(app, area, None);
+            } else {
                 let title = app.text("No previous region");
                 let body = app.text("Take a region screenshot first, then use this hotkey again.");
                 let action = Some(app.text("Start Region Capture"));
@@ -711,9 +721,10 @@ fn later(command: &str) {
 fn choose_area(app: &App, command: &str) {
     let began = Instant::now();
     let Some(monitor) = monitor_under_pointer() else { return };
-    let failed = || app.tell_error("Capture error", "OddSnap could not start the capture overlay. Try again, or check capture settings.", "");
+    let failed = || app.tell_error("Capture error", "OddSnap could not start the capture overlay. Try again, or check capture settings.", &app.why_not.take());
     overlay::was_escape_pressed();
-    let Some((picture, area)) = app.grab_to_choose(&monitor, app.settings.borrow().all_monitors) else { return failed() };
+    let all_monitors = app.settings.borrow().all_monitors;
+    let Some((picture, area)) = app.grab_to_choose(&monitor, all_monitors) else { return failed() };
     let tool = if command.starts_with('_') || command == USUAL { app.settings.borrow().first_tool } else { command };
     let adjust = app.settings.borrow().adjust.then(|| [app.text("Capture"), app.text("Cancel")]);
     let detail = format!("{}x{} mode={tool}", area.w, area.h);
@@ -734,7 +745,7 @@ fn fullscreen(app: &App, frozen: Option<(&Image, Rect)>) {
         return keep(app, picture.clone());
     }
     let Some((mut picture, all)) = monitor_under_pointer().and_then(|monitor| app.grab(&monitor, true)) else {
-        return app.tell_error("Capture error", "OddSnap could not capture the screen. Try again, or choose another capture mode.", "");
+        return app.tell_error("Capture error", "OddSnap could not capture the screen. Try again, or choose another capture mode.", &app.why_not.take());
     };
     if let Some((frozen, area)) = frozen.filter(|(_, area)| area.intersect(all) == *area) {
         for (y, row) in frozen.pixels.chunks_exact(area.w as usize).enumerate() {
@@ -1090,13 +1101,18 @@ fn happened(event: Event) {
         Event::Click(Mouse::Left) => click(&app),
         Event::Click(Mouse::Middle) => settings::open(&app, Some("History")),
         Event::Click(Mouse::Right) => tray_menu(&app),
-        Event::IconGone => app.tray.borrow().add(),
+        // Not inside of what Windows tells: it can tell the next one while the icon is changed.
+        Event::IconGone => run_here(|app| app.tray.borrow().add()),
         Event::MenuOpens => app.tray.borrow().set_menu(tray_rows(&app)),
         Event::Chosen(id) => chosen(&app, id),
         // Windows hear of other monitors themselves.
         Event::ScreensChanged => {}
-        Event::LooksChanged => app.show_state_and_previews(),
+        Event::LooksChanged => run_here(|app| app.show_state_and_previews()),
         Event::Open(files) => files.into_iter().for_each(|file| edit::open_any(&app, Some(file), edit::For::Editing)),
+        Event::ShortcutsRefused => {
+            let body = "The system did not let OddSnap use its shortcuts. Allow them in the settings of the system, or use the menu of the icon.";
+            app.tell_error("Shortcuts are off", body, "");
+        }
         Event::StartedAgain => settings::open(&app, None),
         Event::Timer(idle::REST) => {
             if idle::rest(&app) {
@@ -1113,6 +1129,10 @@ fn happened(event: Event) {
             settings_window::close();
             record::leave(&app);
             app.save_settings();
+            // Windows ends the program after this, and history is written a moment later.
+            app.history.jobs().ask(|history| {
+                let _ = history.flush();
+            });
         }
     }
 }

@@ -52,9 +52,9 @@ fn heard(app: &Rc<App>, event: News) {
             let message = Message { kind, title: app.text(&told.title), body: app.text(&told.text), action, ..Default::default() };
             let Some((_, page)) = told.button else { return app.show(message) };
             app.sounds.play(if told.is_error { Heard::Error } else { Heard::Capture });
-            preview::tell(&message, &app.settings.borrow().clone(), Some(Box::new(move || {
-                files::open(page);
-            })));
+            preview::tell(&message, &app.settings.borrow().clone(), Some(Box::new(move || run_here(move |app| {
+                upload::open_site(app, page);
+            }))));
         }
         News::UseTranslator(engine) => {
             let mut new = app.values.borrow().clone();
@@ -63,7 +63,7 @@ fn heard(app: &Rc<App>, event: News) {
             }
         }
         News::OpenWeb(page) => {
-            files::open(page);
+            upload::open_site(app, page);
         }
         News::Log(log) => {
             let line = format!("{}: {}", log.about, log.text);

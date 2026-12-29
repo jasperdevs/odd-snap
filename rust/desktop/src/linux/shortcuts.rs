@@ -171,6 +171,7 @@ fn bind(all: Vec<(&'static str, String, Option<String>)>) {
             let known: Vec<Shortcut> = all.iter().filter_map(|(word, name, trigger)| Some(Shortcut { word, name: name.clone(), trigger: trigger.clone()? })).collect();
             if !answer_to_name() || !set(&known) {
                 super::log("shortcuts", "The settings of the desktop did not take them.");
+                post(|| super::events::happen(Event::ShortcutsRefused));
             }
             return;
         }
@@ -189,6 +190,7 @@ fn bind(all: Vec<(&'static str, String, Option<String>)>) {
     *session = portal::bind_shortcuts(&all);
     if session.is_none() {
         super::log("shortcuts", "The desktop did not take them.");
+        post(|| super::events::happen(Event::ShortcutsRefused));
     }
 }
 

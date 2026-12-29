@@ -180,6 +180,10 @@ pub(super) enum For {
 
 /// The file, or one that the user chooses.
 pub(super) fn open_any(app: &Rc<App>, path: Option<PathBuf>, what: For) {
+    if path.is_none() && app.busy.get() {
+        // Another dialog of OddSnap is open.
+        return;
+    }
     let path = path.or_else(|| {
         app.busy.set(true);
         let path = files::ask_to_open(NO_WINDOW, "", &[(&app.text("Images"), &files::PICTURES_AND_GIF)]);
@@ -234,6 +238,15 @@ pub(super) fn may_quit(app: &App, answer: impl FnOnce(bool) + 'static) {
     if !app.windows.have_changes() {
         return answer(true);
     }
+    thread_local!(static ASKS: Cell<bool> = const { Cell::new(false) });
+    if ASKS.replace(true) {
+        // The question is there already.
+        return;
+    }
+    let answer = |discards| {
+        ASKS.set(false);
+        answer(discards);
+    };
     let texts = ("Discard changes?", "Your changes to this image have not been saved.", "Discard", "Cancel");
     dialogs::confirm(setup(&Desk, NO_WINDOW), texts, answer);
 }
@@ -312,8 +325,8 @@ impl Host for Desk {
 
     fn save(&self, edited: Edited, done: keep::Done) {
         let Some(app) = app() else { return done(false) };
-        let Edited { picture, document, replace, keeps_background, .. } = edited;
-        keep::keep(&app, picture, keep::With { document: Some(document), replace, keeps_background, done: Some(done), sticker: None });
+        let Edited { picture, document, replace, keeps_background, window } = edited;
+        keep::keep(&app, picture, keep::With { document: Some(document), replace, keeps_background, done: Some(done), sticker: None, owner: window });
     }
 
     fn name_for(&self, picture: &Image) -> PathBuf {
@@ -387,7 +400,7 @@ impl Host for Desk {
 
     fn save_sticker(&self, sticker: EditedSticker, done: Box<dyn FnOnce(bool)>) {
         let Some(app) = app() else { return done(false) };
-        let EditedSticker { picture, document, from, replaces } = sticker;
+        let EditedSticker { picture, document, from, replaces, window } = sticker;
         let name = oddsnap_history::path_key(&from.to_string_lossy());
         let find = move |history: &oddsnap_history::History| {
             history.entries_of(&[Captured::Sticker]).iter().find(|entry| oddsnap_history::path_key(&entry.path) == name).and_then(|entry| entry.upload_provider.clone())
@@ -397,6 +410,7 @@ impl Host for Desk {
             sticker: Some(sticker::Extra { document: Some(document), provider }),
             replace: replaces.then_some(from),
             done: Some(done),
+            owner: window,
             ..Default::default()
         };
         keep::keep(&app, picture, with);

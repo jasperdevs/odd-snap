@@ -2,6 +2,7 @@
 
 use crate::{drawings, files};
 use oddsnap_core::log::Log;
+use oddsnap_desktop::caught;
 use oddsnap_history::{History, Host, Places, Retention};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
@@ -96,7 +97,10 @@ fn work(jobs: &Receiver<Next>, places: impl Fn() -> Places, log: &Arc<Log>, chan
             if history.is_none() {
                 history = open(places(), log);
             }
-            job(history.as_ref());
+            // What goes wrong in one must not take history away from all that come after it.
+            if let Err(why) = caught::attempt(|| job(history.as_ref())) {
+                log.error(&format!("history.job: {why}"));
+            }
             let now = history.as_ref().map(History::version);
             if std::mem::replace(&mut version, now) != now {
                 changed();

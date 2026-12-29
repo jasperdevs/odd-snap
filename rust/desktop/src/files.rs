@@ -7,8 +7,14 @@ use std::path::{Path, PathBuf};
 /// Endings without a dot, with a name in the language of the user. No endings: every file.
 pub type Types<'a> = &'a [(&'a str, &'a [&'a str])];
 
-pub fn ask_where_to_save(owner: Handle, now: Option<&Path>) -> Option<PathBuf> {
-    system::ask_where_to_save(owner, now)
+/// `is_new`: a capture that is no file yet. Its dialog begins in the folder that it would go to, and it is no page. When
+/// Windows cannot show the dialog, it goes there.
+pub fn ask_where_to_save(owner: Handle, now: Option<&Path>, is_new: bool) -> Option<PathBuf> {
+    if let Some(folder) = now.filter(|_| is_new).and_then(Path::parent) {
+        // Without it the dialog begins somewhere else, and that is all.
+        let _ = std::fs::create_dir_all(folder);
+    }
+    system::ask_where_to_save(owner, now, is_new)
 }
 
 /// The system asks before another file is replaced.

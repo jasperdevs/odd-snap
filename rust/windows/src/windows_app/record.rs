@@ -94,11 +94,15 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
         return extras::tell_no_ffmpeg(app, "Video recording needs FFmpeg", body);
     }
     let Some(monitor) = monitor_under_pointer() else { return };
-    let failed = || app.tell_error("Recording error", "OddSnap could not start recording. Try again, or check Settings -> Recording.", "");
+    let failed = || app.tell_error("Recording error", "OddSnap could not start recording. Try again, or check Settings -> Recording.", &app.why_not.take());
     overlay::was_escape_pressed();
     // Some systems ask the user which screen to record. That comes before our windows cover the question.
     if !app.made_up {
-        if let Err(why) = recorded::prepare(settings.pointer) {
+        // Nothing else starts while the question is there.
+        app.busy.set(true);
+        let prepared = recorded::prepare(settings.pointer);
+        app.busy.set(false);
+        if let Err(why) = prepared {
             app.log.error(&why);
             return app.tell_error("Recording error", &why, "");
         }

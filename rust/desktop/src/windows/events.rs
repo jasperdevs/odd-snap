@@ -20,6 +20,8 @@ thread_local! {
     /// What Explorer sends to all windows when it started again.
     static EXPLORER_STARTED: Cell<u32> = const { Cell::new(0) };
     static FIRST: Cell<fn(&MSG) -> bool> = const { Cell::new(|_| false) };
+    /// The second press of a double click on the icon. Letting go of it is no click of its own.
+    static IS_SECOND: Cell<bool> = const { Cell::new(false) };
     static IS_MAIN: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -74,6 +76,11 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
         }
         (WM_HOTKEY, keys) => Event::Shortcut { id: w as i32, modifiers: keys & 0xF, key: keys >> 16 },
         (shortcuts::HEARD, key) => Event::Keys(w as u32, key),
+        (tray::MESSAGE, WM_LBUTTONDBLCLK | WM_MBUTTONDBLCLK) => {
+            IS_SECOND.set(true);
+            return 0;
+        }
+        (tray::MESSAGE, WM_LBUTTONUP | WM_MBUTTONUP) if IS_SECOND.take() => return 0,
         (tray::MESSAGE, WM_LBUTTONUP) => Event::Click(Mouse::Left),
         (tray::MESSAGE, WM_MBUTTONUP) => Event::Click(Mouse::Middle),
         (tray::MESSAGE, WM_RBUTTONUP) => Event::Click(Mouse::Right),
@@ -94,6 +101,16 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
 /// Null on other threads, where nothing can be done with it.
 pub fn window() -> HWND {
     if IS_MAIN.get() { WINDOW.load(Ordering::Acquire) as HWND } else { null_mut() }
+}
+
+/// In two seconds it is told again that the icon is gone.
+pub fn add_icon_later() {
+    let (window, message) = (WINDOW.load(Ordering::Acquire), EXPLORER_STARTED.get());
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        // SAFETY: only numbers.
+        unsafe { PostMessageW(window as HWND, message, 0, 0) };
+    });
 }
 
 /// From any thread: does it on the main one, after what happens there now.
