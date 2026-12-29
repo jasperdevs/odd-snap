@@ -207,7 +207,9 @@ impl Shared {
         let mut slot = 1;
         loop {
             self.pause.wait(&self.stop);
-            if self.stop.load(Ordering::Relaxed) || self.pause.active(self.created) >= longest {
+            // Who stops at once still gets the one picture, also when the computer had no time for it until now.
+            let stops = self.stop.load(Ordering::Relaxed);
+            if stops && self.first.lock().unwrap().is_some() || self.pause.active(self.created) >= longest {
                 break;
             }
             let mut pixels = vec![0; size.pixels()];
@@ -218,6 +220,9 @@ impl Shared {
                 }
                 drop(first);
                 self.hand_over(&send, pixels);
+            }
+            if stops {
+                break;
             }
             // On a fixed clock, so short delays do not add up. Missed slots are skipped.
             let elapsed = self.pause.active(start).as_secs_f64();

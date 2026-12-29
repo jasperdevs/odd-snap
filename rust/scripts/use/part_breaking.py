@@ -1,0 +1,526 @@
+"""What nobody should do, and people do anyway: two things at once, windows closed halfway, broken files, and hours of use."""
+import random
+import threading
+import winreg
+
+from base import *
+
+FREE = (300, 300, 620, 480)
+EDITOR = "Edit picture"
+
+
+def still_works(t, count=None):
+    """One capture from beginning to end."""
+    t.app.calm()
+    before = len(t.files())
+    t.app.capture()
+    drag(*FREE)
+    t.app.no_overlay()
+    same("a capture afterwards", place_of(t.picture(count=before + 1)), FREE)
+
+
+def open_picture(t, name="picture", size=(700, 460), color="white"):
+    file = WORK / f"{name}.png"
+    Image.new("RGB", size, color).save(file)
+    t.app.run("open", str(file))
+    t.app.window(EDITOR)
+    time.sleep(0.4)
+    return file
+
+
+@check("a capture while the menu of the icon is open")
+def _(t):
+    t.app.open_tray()
+    keys("alt+shift+s")
+    time.sleep(1)
+    keys("esc"), keys("esc")
+    time.sleep(0.5)
+    still_works(t)
+
+
+@check("a capture while the settings are open", "The settings window hides before a capture")
+def _(t):
+    t.app.run("settings")
+    window = t.app.window("Settings", 12)
+    time.sleep(0.5)
+    x, y = window.middle
+    keys("alt+shift+s")
+    wait("the capture screen", t.app.overlay)
+    drag(x - 60, y - 40, x + 60, y + 40)
+    t.app.no_overlay()
+    same("the page, not the settings", place_of(t.picture()), (x - 60, y - 40, x + 60, y + 40))
+
+
+@check("a capture while an editor asks about its changes")
+def _(t):
+    open_picture(t)
+    t.app.press("Rectangle", window=EDITOR)
+    x, y = t.app.window(EDITOR).middle
+    drag(x - 100, y - 60, x + 40, y + 40)
+    keys("alt+f4")
+    wait("the question", lambda: t.app.find("Discard"))
+    keys("alt+shift+s")
+    time.sleep(1)
+    if t.app.overlay():
+        drag(100, 100, 160, 150)
+        t.app.no_overlay()
+    question = t.app.find("Discard")
+    true("the question is still there", question)
+    question.click()
+    t.app.no_window(EDITOR)
+    still_works(t)
+
+
+@check("a capture while something is recorded", settings={"AdjustRecordingArea": False, "RecordingCountdownSeconds": 0, "RecordingFormat": 0})
+def _(t):
+    keys("alt+shift+r")
+    wait("the capture screen", t.app.overlay)
+    drag(800, 300, 1100, 500)
+    t.app.part("Stop", seconds=10)
+    time.sleep(0.5)
+    t.app.capture()
+    drag(300, 560, 500, 700)
+    t.app.no_overlay()
+    same("the picture", place_of(t.picture()), (300, 560, 500, 700))
+    true("it still records", t.app.find("Stop"))
+    keys("alt+shift+r")
+    wait("the recording", lambda: t.files("gif"), 15)
+    with Image.open(t.file("gif", seconds=15)) as picture:
+        same("its size", picture.size, (300, 200))
+
+
+@check("a recording that is stopped at once", settings={"AdjustRecordingArea": False, "RecordingCountdownSeconds": 0, "RecordingFormat": 0})
+def _(t):
+    keys("alt+shift+r")
+    wait("the capture screen", t.app.overlay)
+    drag(300, 300, 500, 440)
+    wait("it records", lambda: t.app.find("Stop"), 10, every=0.01)
+    keys("alt+shift+r")
+    with Image.open(t.file("gif", seconds=15)) as picture:
+        same("its size", picture.size, (200, 140))
+
+
+@check("the capture screen is closed by another program")
+def _(t):
+    t.app.capture()
+    drag(*FREE, release=False)
+    win32gui.PostMessage(t.app.overlay().handle, win32con.WM_CLOSE, 0, 0)
+    t.app.no_overlay()
+    mouse_up()
+    still_works(t)
+
+
+@check("another window takes the keyboard during a capture", "Escape works even when another program has the keyboard")
+def _(t):
+    t.app.capture()
+    notes = Page("notes")
+    try:
+        time.sleep(0.5)
+        keys("esc")
+        t.app.no_overlay()
+    finally:
+        notes.close()
+    still_works(t)
+
+
+@check("the mouse button goes up somewhere else")
+def _(t):
+    t.app.capture()
+    drag(*FREE, release=False)
+    # As when Windows shows the lock screen: nobody hears of the button.
+    user32.ReleaseCapture()
+    win32gui.PostMessage(t.app.overlay().handle, 0x1F, 0, 0)
+    mouse_up()
+    time.sleep(0.5)
+    if t.app.overlay():
+        keys("esc")
+        t.app.no_overlay()
+    still_works(t)
+
+
+@check("ten editors at once")
+def _(t):
+    for n in range(10):
+        file = WORK / f"many {n}.png"
+        Image.new("RGB", (300 + n * 20, 200), (n * 20, 100, 200)).save(file)
+        t.app.run("open", str(file))
+    wait("10 editors", lambda: len(t.app.windows(EDITOR)) == 10, 15)
+    for window in t.app.windows(EDITOR)[::2]:
+        win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
+    wait("5 editors", lambda: len(t.app.windows(EDITOR)) == 5)
+    still_works(t)
+
+
+@check("the file of an open editor is deleted, and then saved")
+def _(t):
+    file = open_picture(t, "gone")
+    t.app.press("Black out", window=EDITOR)
+    x, y = t.app.window(EDITOR).middle
+    drag(x - 60, y - 40, x + 60, y + 40)
+    file.unlink()
+    time.sleep(0.3)
+    keys("ctrl+s")
+    wait("there is a file again, or a message", lambda: file.exists() or t.files() or t.app.messages(), 8)
+    found = file if file.exists() else (t.files() or [None])[-1]
+    true("nothing is lost", found is not None or t.app.windows(EDITOR))
+    if found:
+        with Image.open(found) as picture:
+            same("the middle is black", picture.convert("RGB").getpixel((picture.width // 2, picture.height // 2)), (0, 0, 0))
+
+
+@check("the file of an open editor is locked by another program", errors=True)
+def _(t):
+    file = open_picture(t, "locked")
+    before = file.read_bytes()
+    handle = kernel32.CreateFileW(str(file), 0x80000000, 1, None, 3, 0, None)
+    try:
+        t.app.press("Black out", window=EDITOR)
+        x, y = t.app.window(EDITOR).middle
+        drag(x - 60, y - 40, x + 60, y + 40)
+        keys("ctrl+s")
+        wait("it says so, or saves somewhere else", lambda: any("fail" in (a + b).lower() for a, b in t.app.messages()) or t.files(), 8)
+        same("the file is as it was", file.read_bytes(), before)
+        true("the drawing is not lost", t.app.windows(EDITOR) or t.files())
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+@check("a picture that is none", errors=True)
+def _(t):
+    for name, content in (("empty.png", b""), ("text.png", b"this is no picture"), ("half.png", None)):
+        file = WORK / name
+        if content is None:
+            Image.effect_noise((400, 300), 80).save(file)
+            content = file.read_bytes()[: file.stat().st_size // 3]
+        file.write_bytes(content)
+        t.app.run("open", str(file))
+        wait(f"a message about {name}, or the editor", lambda: t.app.messages() or t.app.windows(EDITOR), 8)
+        t.app.calm()
+    t.app.run("open", str(WORK / "is not there.png"))
+    wait("a message about a file that is not there", t.app.messages, 8)
+    still_works(t)
+
+
+@check("a picture of 12000 × 9000")
+def _(t):
+    file = WORK / "huge.png"
+    Image.new("RGB", (12000, 9000), (30, 60, 90)).save(file, compress_level=1)
+    t.app.run("open", str(file))
+    t.app.window(EDITOR, 25)
+    wait("it answers", t.app.answers, 20)
+    x, y = t.app.window(EDITOR).middle
+    keys("x")
+    drag(x - 80, y - 40, x + 80, y + 40)
+    keys("ctrl+s")
+
+    def is_black():
+        try:
+            with Image.open(file) as picture:
+                return picture.size == (12000, 9000) and picture.convert("RGB").getpixel((6000, 4500)) == (0, 0, 0)
+        except OSError:
+            return False
+
+    wait("it is saved", is_black, 40, every=1)
+
+
+@check("a picture of 1 × 1 and one of 1 × 3000")
+def _(t):
+    for size in ((1, 1), (1, 3000), (3000, 1)):
+        open_picture(t, f"thin {size[0]}", size)
+        keys("ctrl+r"), keys("ctrl+z")
+        t.app.calm()
+    still_works(t)
+
+
+@check("very long names and strange letters", settings={"FileNameTemplate": "ä漢 " + "long " * 60 + ": * ? < > | \" / \\"})
+def _(t):
+    t.app.capture()
+    drag(*FREE)
+    file = t.file()
+    print("     ", len(str(file)), file.name[:60])
+    same("where", place_of(t.picture()), FREE)
+    t.app.run("open", str(file))
+    t.app.window(EDITOR)
+
+
+# Damaged files
+
+def with_settings(t, text):
+    t.app.stop()
+    file = DATA / "settings.json"
+    for old in DATA.glob("settings.json*"):
+        old.unlink()
+    file.write_bytes(text)
+    t.app.launch()
+    t.app.wanted = None
+
+
+@check("damaged settings", errors=True)
+def _(t):
+    good = json.dumps(USUAL).encode()
+    for text in (b"", b"\0" * 400, b"{", b"[]", b"null", good[: len(good) // 2], b"\xef\xbb\xbf" + good, json.dumps(USUAL | {"UiScale": "large", "HotkeyKey": -5, "ToastButtons": 7, "EnabledTools": {}, "SaveDirectory": None}).encode()):
+        with_settings(t, text)
+        time.sleep(0.5)
+        true(f"it runs with {text[:20]!r}", t.app.answers())
+        if t.app.windows():
+            t.app.calm()
+        t.app.stop()
+
+
+@check("a damaged history", errors=True)
+def _(t):
+    t.app.capture()
+    drag(*FREE)
+    t.file()
+    time.sleep(1)
+    t.app.stop()
+    file = HISTORY / "history.db"
+    file.write_bytes(b"this is no database" * 200)
+    for more in HISTORY.glob("history.db-*"):
+        more.unlink()
+    t.app.launch()
+    still_works(t)
+    wait("the new one is in history", lambda: any("shot" in str(row.get("file_path", "")) for row in t.app.history()), 8)
+
+
+@check("the history is locked by another program", errors=True)
+def _(t):
+    base = sqlite3.connect(HISTORY / "history.db", timeout=5)
+    try:
+        base.execute("begin exclusive")
+        t.app.capture()
+        drag(*FREE)
+        t.app.no_overlay()
+        same("the picture is saved", place_of(t.picture()), FREE)
+        time.sleep(2)
+        true("it answers", t.app.answers())
+    finally:
+        base.rollback()
+        base.close()
+    still_works(t)
+
+
+@check("the folder for captures is a file", errors=True)
+def _(t):
+    CAPTURES.parent.mkdir(exist_ok=True)
+    shutil.rmtree(CAPTURES, ignore_errors=True)
+    CAPTURES.write_text("a file")
+    try:
+        t.app.capture()
+        drag(*FREE)
+        t.app.message("Save failed")
+        same("it is copied", place_of(wait("a copied picture", copied_picture)), FREE)
+    finally:
+        CAPTURES.unlink()
+
+
+@check("the clipboard is kept by another program")
+def _(t):
+    t.app.capture()
+    win32clipboard.OpenClipboard()
+    let = threading.Timer(1.0, lambda: None)
+    try:
+        drag(*FREE)
+        t.app.no_overlay()
+        time.sleep(0.4)
+    finally:
+        win32clipboard.CloseClipboard()
+        let.cancel()
+    same("the file", place_of(t.picture()), FREE)
+    same("and the copy", place_of(wait("a copied picture", copied_picture)), FREE)
+
+
+# The screen and the look change
+
+def look(dark):
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", 0, winreg.KEY_SET_VALUE) as key:
+        for name in ("AppsUseLightTheme", "SystemUsesLightTheme"):
+            winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, 0 if dark else 1)
+    user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "ImmersiveColorSet", 2, 3000, None)
+    time.sleep(0.8)
+
+
+@check("light and dark change while everything is open", "It changes at once when Windows switches between light and dark", "Icon is the logo in white on a dark taskbar and black on a light one")
+def _(t):
+    try:
+        look(False)
+        light = screen(t.app.tray_place())
+        open_picture(t)
+        t.app.run("settings")
+        t.app.window("Settings", 12)
+        look(True)
+        dark = screen(t.app.tray_place())
+        true("the icon is another one", differs(light, dark) > 0.05)
+        true(f"it is light on dark: {pixels(dark).max()} and dark on light: {pixels(light).min()}", pixels(dark).max() > 230 and pixels(light).min() < 30)
+        for window in t.app.windows():
+            left, top, right, bottom = window.area
+            print("     ", window.title, "brightness", int(pixels(screen((left + 12, bottom - 30, right - 12, bottom - 12))).mean()))
+        look(False)
+    finally:
+        look(False)
+    still_works(t)
+
+
+def screen_size(w, h):
+    mode = win32api.EnumDisplaySettings(None, -1)
+    mode.PelsWidth, mode.PelsHeight, mode.Fields = w, h, win32con.DM_PELSWIDTH | win32con.DM_PELSHEIGHT
+    return win32api.ChangeDisplaySettings(mode, 0)
+
+
+@check("another resolution between captures and during one", "Monitors plugged in, removed or changed between captures still work")
+def _(t):
+    w, h = monitor()
+    try:
+        if screen_size(1280, 1024):
+            raise Fail("this machine does not change its screen")
+        time.sleep(2)
+        t.app.run("fullscreen")
+        same("the size", t.picture().size, (1280, 1024))
+        t.app.calm()
+        t.app.capture()
+        same("the capture screen", t.app.overlay().size, (1280, 1024))
+        screen_size(w, h)
+        time.sleep(2)
+        if t.app.overlay():
+            same("the capture screen covers everything", t.app.overlay().size, (w, h))
+            keys("esc")
+    finally:
+        screen_size(w, h)
+        time.sleep(1)
+    still_works(t)
+
+
+@check("the taskbar starts again")
+def _(t):
+    subprocess.run(["taskkill", "/f", "/im", "explorer.exe"], capture_output=True)
+    time.sleep(2)
+    if b"explorer.exe" not in subprocess.run(["tasklist"], capture_output=True).stdout:
+        subprocess.Popen(["explorer.exe"])
+    wait("the taskbar", lambda: win32gui.FindWindow("Shell_TrayWnd", None), 30)
+
+    def is_there():
+        try:
+            return t.app.tray_place()
+        except Fail:
+            return None
+
+    wait("the icon is back", is_there, 30)
+    time.sleep(3)
+    for window in windows_of():
+        if window.kind == "CabinetWClass":
+            win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
+    t.page.to_front()
+    still_works(t)
+
+
+# A long time
+
+@check("300 captures: speed, memory and handles", settings={"ToastDurationSeconds": 1})
+def _(t):
+    seen, waits = [], []
+    for n in range(300):
+        began = time.time()
+        keys("alt+shift+s", pause=0)
+        wait("the capture screen", t.app.overlay, every=0.005)
+        waits.append(time.time() - began)
+        time.sleep(0.05)
+        if n % 5 == 4:
+            keys("esc")
+        else:
+            drag(300, 300, 700, 600, steps=3)
+        t.app.no_overlay()
+        if n % 50 == 49:
+            time.sleep(3)
+            seen.append(t.app.memory())
+            print("     ", n + 1, "memory %d MB, handles %d, drawing %d, windows %d" % (seen[-1][0] >> 20, *seen[-1][1:]), "| capture screen after %.0f ms" % (1000 * sorted(waits[-50:])[25]), flush=True)
+    files = wait("240 files", lambda: len(t.files()) == 240 and t.files(), 20)
+    same("different names", len({file.name for file in files}), 240)
+    first, last = seen[1], seen[-1]
+    true(f"memory {first[0] >> 20} to {last[0] >> 20} MB", last[0] < first[0] * 1.25 + (30 << 20))
+    for what, a, b in zip(("handles", "drawing objects", "window objects"), first[1:], last[1:]):
+        true(f"{what} {a} to {b}", b <= a + 40)
+
+
+@check("60 editors one after the other: memory and handles")
+def _(t):
+    seen = []
+    for n in range(60):
+        open_picture(t, f"one {n % 3}")
+        keys("r")
+        x, y = t.app.window(EDITOR).middle
+        drag(x - 60, y - 40, x + 60, y + 40, steps=3)
+        keys("ctrl+z")
+        for window in t.app.windows(EDITOR):
+            win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
+        time.sleep(0.15)
+        if t.app.windows(EDITOR):
+            t.app.calm()
+        if n % 20 == 19:
+            time.sleep(2)
+            seen.append(t.app.memory())
+            print("     ", n + 1, "memory %d MB, handles %d, drawing %d, windows %d" % (seen[-1][0] >> 20, *seen[-1][1:]), flush=True)
+    first, last = seen[0], seen[-1]
+    true(f"memory {first[0] >> 20} to {last[0] >> 20} MB", last[0] < first[0] * 1.25 + (30 << 20))
+    for what, a, b in zip(("handles", "drawing objects", "window objects"), first[1:], last[1:]):
+        true(f"{what} {a} to {b}", b <= a + 40)
+
+
+# Anything, in any order
+
+@check("six minutes of clicking and typing anything")
+def _(t):
+    seed = int(time.time())
+    print("      seed", seed)
+    dice = random.Random(seed)
+    w, h = monitor()
+    words = ("capture", "fullscreen", "window", "last", "copy", "text", "color", "scan", "scroll", "gif", "pin", "toolbar", "recent", "history", "paste", "pin-copied", "settings")
+    some_keys = ("esc", "enter", "tab", "space", "delete", "left", "down", "a", "r", "t", "x", "n", "ctrl+z", "ctrl+y", "ctrl+c", "ctrl+v", "ctrl+a", "ctrl+s", "ctrl+d", "shift+tab", "home")
+    done, end = [], time.time() + 360
+    while time.time() < end:
+        what = dice.choice(("word", "click", "click", "drag", "drag", "key", "key", "key", "part", "part", "right", "wheel", "icon"))
+        if what == "word":
+            how = dice.choice(words)
+            t.app.run(how, wait_for=False)
+        elif what == "part":
+            # Not what installs, uploads or opens other programs.
+            parts = [part for part in t.app.parts() if part.is_shown and part.kind in ("button", "tab item", "list item", "check box", "menu item") and not re.search("install|download|upload|web|site|open in|share|print|uninstall|quit|lens|browse|folder|system", part.name, re.I)]
+            if not parts:
+                continue
+            part = dice.choice(parts)
+            how = part.name
+            part.click()
+        elif what in ("click", "right"):
+            how = dice.randrange(w), dice.randrange(h - 60)
+            click(*how, button="left" if what == "click" else "right", times=dice.choice((1, 1, 2)))
+        elif what == "drag":
+            how = [dice.randrange(w), dice.randrange(h - 60), dice.randrange(w), dice.randrange(h - 60)]
+            drag(*how, steps=5)
+        elif what == "key":
+            how = dice.choice(some_keys)
+            keys(how)
+        elif what == "wheel":
+            how = dice.randrange(-5, 6)
+            wheel(how)
+        else:
+            how = dice.choice(("left", "right", "middle"))
+            t.app.tray_click(how)
+        done.append(f"{what} {how}")
+        time.sleep(dice.choice((0, 0.05, 0.2, 0.5)))
+        if len(done) % 10 == 0:
+            for window in windows_of():
+                # Other programs that it opened.
+                if window.kind in ("CabinetWClass", "Chrome_WidgetWin_1", "ApplicationFrameWindow") and window.title:
+                    win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
+        if not t.app.is_running() or len(done) % 15 == 0 and not t.app.answers():
+            raise Fail(f"it {'hangs' if t.app.is_running() else 'ended'} after {done[-25:]}")
+    print("     ", len(done), "things done")
+    let_go()
+    for _ in range(4):
+        keys("esc")
+    if t.app.find("Discard recording", "Discard") and t.app.find("Stop"):
+        t.app.press("Stop")
+        time.sleep(3)
+    t.app.calm()
+    t.page.to_front()
+    shutil.rmtree(CAPTURES, ignore_errors=True)
+    still_works(t)

@@ -53,6 +53,8 @@ struct State {
     number: usize,
     icons: IconCache,
     done: Done,
+    /// What `shown` was in the last capture. New memory of that size takes longer than drawing in it.
+    spare: Vec<u32>,
 }
 
 thread_local! {
@@ -97,7 +99,7 @@ impl Overlay {
         };
         let window = surface::open(start, Rc::new(hears))?;
         WINDOW.set(window);
-        STATE.set(Some(State { open: None, number: 0, icons: IconCache::default(), done: Box::new(done) }));
+        STATE.set(Some(State { open: None, number: 0, icons: IconCache::default(), done: Box::new(done), spare: Vec::new() }));
         Some(Self { window })
     }
 
@@ -112,6 +114,11 @@ impl Overlay {
 
     pub fn is_open(&self) -> bool {
         with(|_| ()).is_some()
+    }
+
+    /// Nobody captures for a while.
+    pub fn give_memory_back(&self) {
+        STATE.with_borrow_mut(|s| if let Some(s) = s { s.spare = Vec::new() });
     }
 
     /// Shows the frozen picture with the bar on it, both at once. The bar is on the monitor with the pointer. False when
@@ -157,7 +164,8 @@ impl Overlay {
         let mut capture = CaptureBoard::new(capture, frozen, look, now() as i32, Box::new(make));
         capture.choose_tool(start.tool);
         let all = Rect::new(0, 0, area.w, area.h);
-        let mut shown = vec![0; area.w as usize * area.h as usize];
+        let mut shown = STATE.with_borrow_mut(|s| std::mem::take(&mut s.as_mut().unwrap().spare));
+        shown.resize(area.w as usize * area.h as usize, 0);
         STATE.with_borrow_mut(|s| {
             let s = s.as_mut().unwrap();
             capture.draw(&mut shown, &mut s.icons, all);
@@ -271,6 +279,8 @@ fn finish(outcome: Outcome) {
         caught::run(|| done(outcome, &open.capture));
         STATE.with_borrow_mut(|s| s.as_mut().unwrap().done = done);
     }
+    // The callback can have opened the next one already, which made its own.
+    STATE.with_borrow_mut(|s| if let Some(s) = s { s.spare = open.shown });
 }
 
 /// For Escape where it comes like a shortcut. False when it is something else.

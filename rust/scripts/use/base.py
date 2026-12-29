@@ -28,10 +28,11 @@ from PIL import Image, ImageGrab
 
 HERE = Path(__file__).parent
 user32, shell32, kernel32 = ctypes.windll.user32, ctypes.windll.shell32, ctypes.windll.kernel32
-DATA = Path(os.environ["APPDATA"]) / "OddSnap"
 WORK = Path("C:/use")
 CAPTURES = WORK / "captures"
-HISTORY = Path.home() / "Pictures" / "OddSnap History"
+# A copy that is not installed keeps everything beside itself.
+DATA = WORK / "program" / "OddSnap"
+HISTORY = DATA / "History"
 # What every check starts with, unless it asks for something else.
 USUAL = {
     "HasCompletedSetup": True, "MuteSounds": True, "WriteDiagnosticLogs": True, "InterfaceLanguage": "en", "ShowNewsAfterUpdate": False,

@@ -59,6 +59,15 @@ pub fn grab(area: Rect, pointer: bool) -> Result<Image, String> {
     system::grab(area, pointer)
 }
 
+/// The same for a capture screen that someone waits for. The graphics card can wait for something to change, so Windows only
+/// asks it for what a plain copy gets wrong.
+pub fn grab_quickly(area: Rect, pointer: bool) -> Result<Image, String> {
+    #[cfg(all(windows, not(feature = "made-up")))]
+    return system::grab_quickly(area, pointer);
+    #[cfg(any(not(windows), feature = "made-up"))]
+    system::grab(area, pointer)
+}
+
 /// One window without anything in front of or behind it, with its see-through corners. For any program. Colors are
 /// multiplied by how solid they are.
 pub fn grab_window(window: Handle) -> Result<Image, String> {

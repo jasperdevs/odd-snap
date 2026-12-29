@@ -37,7 +37,7 @@ def _(t):
 @check("a middle click on the icon opens History", "Middle click opens History")
 def _(t):
     t.app.tray_click("middle")
-    window = t.app.window("OddSnap Settings") if t.app.windows("OddSnap Settings") else wait("a window", t.app.windows)[0]
+    window = t.app.window("Settings") if t.app.windows("Settings") else wait("a window", t.app.windows)[0]
     true("History is what it shows", "History" in t.app.text())
 
 
@@ -111,12 +111,12 @@ def _(t):
 @check("tray menu: Settings, twice and minimized", "Opening Settings again brings the open window forward, also when minimized")
 def _(t):
     t.app.tray("Settings")
-    window = t.app.window("OddSnap Settings", 12)
+    window = t.app.window("Settings", 12)
     user32.ShowWindow(window.handle, 6)
     time.sleep(0.5)
     t.app.tray("Settings")
     wait("it is in front again", lambda: front() == window.handle and not user32.IsIconic(window.handle))
-    same("windows of the settings", len(t.app.windows("OddSnap Settings")), 1)
+    same("windows of the settings", len(t.app.windows("Settings")), 1)
 
 
 @check("tray menu: Recent captures")
@@ -168,10 +168,10 @@ def _(t):
     keys("esc")
     t.app.tray_click()
     wait("the recording is over", lambda: not t.app.find("Stop"), 10)
-    same("the settings opened", t.app.windows("OddSnap Settings"), [])
+    same("the settings opened", t.app.windows("Settings"), [])
 
 
-CLICKS = {1: "History", 2: "a full picture", 5: "OddSnap Settings", 6: "the menu", 7: "nothing"}
+CLICKS = {1: "History", 2: "a full picture", 5: "Settings", 6: "the menu", 7: "nothing"}
 for _number, _what in CLICKS.items():
     @check(f"a click on the icon set to {_what}", settings={"TrayLeftClickAction": _number})
     def _(t, number=_number):
@@ -181,7 +181,7 @@ for _number, _what in CLICKS.items():
         elif number == 2:
             same("the size", t.picture().size, monitor())
         elif number == 5:
-            t.app.window("OddSnap Settings", 12)
+            t.app.window("Settings", 12)
         elif number == 6:
             wait("the menu", t.app.menu)
         else:
@@ -308,7 +308,7 @@ def _(t):
 @check("started again without a word", "Started again with nothing asked, the running one opens Settings", "Only one OddSnap runs; a second start waits 250 ms, passes on what was asked and ends")
 def _(t):
     t.app.run()
-    t.app.window("OddSnap Settings", 12)
+    t.app.window("Settings", 12)
     running = subprocess.run(["tasklist", "/fi", "imagename eq OddSnap.exe", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout.count("OddSnap.exe")
     same("programs that run", running, 1)
 
@@ -398,7 +398,7 @@ def _(t):
         text = t.app.message("Hotkey conflict")
         true(f"both are in {text!r}", "Alt+Shift+S" in text and "Alt+Shift+C" in text)
         t.app.press("Open Keyboard Shortcuts")
-        t.app.window("OddSnap Settings", 12)
+        t.app.window("Settings", 12)
     finally:
         user32.UnregisterHotKey(None, 1), user32.UnregisterHotKey(None, 2)
         t.app.stop()

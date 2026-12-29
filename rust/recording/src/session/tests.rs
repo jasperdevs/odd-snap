@@ -137,6 +137,16 @@ fn a_gif_works_without_ffmpeg() {
     assert!(gray > SIZE.pixels() * 9 / 10, "{gray}");
 }
 
+#[test]
+fn a_gif_that_is_stopped_at_once_still_has_a_picture() {
+    let folder = Folder::new("oddsnap_test_").unwrap();
+    let path = folder.0.join("short.gif");
+    let what = What { path: path.clone(), format: Format::Gif, size: SIZE };
+    let session = Session::start(None, what, &settings(json!({})), made_up(true), SystemClock::shared(), no_report()).unwrap();
+    let done = session.finish().unwrap();
+    assert!(done.picture.is_some() && std::fs::read(&path).unwrap().starts_with(b"GIF89a"));
+}
+
 struct Red;
 
 impl Camera for Red {

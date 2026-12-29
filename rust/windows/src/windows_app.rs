@@ -549,13 +549,17 @@ impl App {
     }
 
     fn grab(&self, monitor: &Monitor, all_monitors: bool) -> Option<(Image, Rect)> {
+        self.grab_with(monitor, all_monitors, screen::grab)
+    }
+
+    fn grab_with(&self, monitor: &Monitor, all_monitors: bool, grab: fn(Rect, bool) -> Result<Image, String>) -> Option<(Image, Rect)> {
         let area = if all_monitors && !self.made_up { all_screens() } else { monitor.area };
         if self.made_up {
             return Some((Image { pixels: vec![0xFF46_82B4; area.w as usize * area.h as usize], width: area.w, height: area.h }, area));
         }
         // Some desktops ask the user first, and settings can change until there is an answer.
         let with_pointer = self.settings.borrow().show_pointer;
-        let picture = screen::grab(area, with_pointer).inspect_err(|why| {
+        let picture = grab(area, with_pointer).inspect_err(|why| {
             self.log.error(&format!("capture.screen: {why}"));
             self.why_not.replace(self.text(why));
         });
@@ -564,7 +568,7 @@ impl App {
 
     /// What the capture screen covers.
     fn grab_to_choose(&self, monitor: &Monitor, all_monitors: bool) -> Option<(Image, Rect)> {
-        self.grab(monitor, all_monitors && screen::can_span())
+        self.grab_with(monitor, all_monitors && screen::can_span(), screen::grab_quickly)
     }
 
     /// Only for files that can be see-through.

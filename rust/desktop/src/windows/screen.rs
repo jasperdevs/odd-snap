@@ -110,15 +110,54 @@ fn grab_all(area: Rect) -> Option<Vec<u32>> {
     // Between monitors of different sizes there is nothing.
     let mut all = vec![0xFF00_0000; usize::try_from(area.w).ok()? * usize::try_from(area.h).ok()?];
     for monitor in &monitors {
-        let (picture, place) = (grab_monitor(&mut card, monitor)?, monitor.area);
-        let part = place.intersect(area);
-        for y in part.y..part.bottom() {
-            let from = (y - place.y) as usize * place.w as usize + (part.x - place.x) as usize;
-            let to = (y - area.y) as usize * area.w as usize + (part.x - area.x) as usize;
-            all[to..][..part.w as usize].copy_from_slice(&picture[from..][..part.w as usize]);
-        }
+        copy_part(&grab_monitor(&mut card, monitor)?, monitor.area, &mut all, area, monitor.area.intersect(area));
     }
     Some(all)
+}
+
+/// `part` of the screen, from a picture of one place into one of another.
+fn copy_part(picture: &[u32], place: Rect, to: &mut [u32], area: Rect, part: Rect) {
+    for y in part.y..part.bottom() {
+        let from = (y - place.y) as usize * place.w as usize + (part.x - place.x) as usize;
+        let start = (y - area.y) as usize * area.w as usize + (part.x - area.x) as usize;
+        to[start..][..part.w as usize].copy_from_slice(&picture[from..][..part.w as usize]);
+    }
+}
+
+pub fn grab_quickly(area: Rect, pointer: bool) -> Result<Image, String> {
+    let Some(mut pixels) = copy_from_screen(area).filter(|_| !is_compatible()) else { return grab(area, pointer) };
+    let full = front_window_area();
+    for monitor in monitors() {
+        let part = monitor.area.intersect(area);
+        if part.is_empty() {
+            continue;
+        }
+        // A plain copy has wrong colors with HDR, and misses some games that have the screen to themselves.
+        let misses_game = || {
+            let mut own = vec![0; part.w as usize * part.h as usize];
+            copy_part(&pixels, area, &mut own, part, part);
+            super::this_pc::has_game() || is_black(&own, part.w as usize)
+        };
+        let is_wrong = info_of(monitor.id as usize as HMONITOR).is_some_and(|info| white::mixes_light(&info.szDevice));
+        if is_wrong || full.intersect(monitor.area) == monitor.area && misses_game() {
+            let better = grab_monitor(&mut CARD.lock().unwrap_or_else(PoisonError::into_inner), &monitor);
+            if let Some(better) = better {
+                copy_part(&better, monitor.area, &mut pixels, area, part);
+            }
+        }
+    }
+    if pointer {
+        pointer::draw(&mut pixels, area);
+    }
+    Ok(Image { pixels, width: area.w, height: area.h })
+}
+
+/// Of the window that has the keyboard, in any program.
+fn front_window_area() -> Rect {
+    let mut area = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    // SAFETY: Windows writes one rectangle, or nothing when there is no such window.
+    unsafe { GetWindowRect(GetForegroundWindow(), &mut area) };
+    rect(area)
 }
 
 fn grab_monitor(card: &mut Option<GraphicsCard>, monitor: &Monitor) -> Option<Vec<u32>> {

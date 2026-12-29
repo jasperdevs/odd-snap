@@ -33,6 +33,7 @@ pub(super) fn rest(app: &App) -> bool {
         return true;
     }
     LAST.set(Some(Instant::now()));
+    app.overlay.give_memory_back();
     this_pc::give_memory_back();
     true
 }
