@@ -162,7 +162,7 @@ fn blacked_out_pixels_are_not_kept() {
     let step = |number| Arc::new(Drawing::from(Kind::Step { at: p(15, 15), number, color: RED }));
     let list = [step(1), Arc::new(Kind::Blackout(Rect::new(5, 5, 20, 20)).into()), step(2)];
     // Shown at half size, like large pictures are.
-    let (picture, others) = bake(&secret, Rect::new(0, 0, 50, 40), &list, |_| Rect::new(10, 10, 10, 10));
+    let (picture, others) = bake(&secret, Rect::new(0, 0, 50, 40), None, &list, |_| Rect::new(10, 10, 10, 10));
     for y in 0..80 {
         for x in 0..100 {
             let black = (10..50).contains(&x) && (10..50).contains(&y);
@@ -899,11 +899,20 @@ fn a_long_picture_on_a_background_keeps_its_drawings_where_they_are() {
     let white = |width: i32, height: i32| Image { pixels: vec![0xFFFF_FFFF; (width * height) as usize], width, height };
     let mut document = Document::new(white(460, 9000), vec![Arc::new(Drawing::from(Kind::Rectangle { rect: Rect::new(5, 500, 15, 20), color: RED, filled: true }))]);
     document.shown = Rect::new(0, 0, 28, 550);
+    // One of the C# app says no scale.
+    for scale in [None, Some(9000.0 / 550.0)] {
+        document.scale = scale;
+        it_stays(&document);
+    }
+}
+
+fn it_stays(document: &Document) {
+    let white = |width: i32, height: i32| Image { pixels: vec![0xFFFF_FFFF; (width * height) as usize], width, height };
     let first_red = |document: &Document| {
         let image = Drawings::open(document, None, 1, &view(), &mut Boxes).rendered_on(Arc::new(document.picture.image.clone()), p(0, 0), &view(), &mut Boxes);
         image.pixels.iter().position(|pixel| *pixel == 0xFFFF_0000).unwrap() as i32 / image.width
     };
-    let before = first_red(&document);
-    let after = first_red(&document.on_backdrop(json!({}), white(560, 9100), Rect::new(50, 50, 460, 9000)));
+    let before = first_red(document);
+    let after = first_red(&document.clone().on_backdrop(json!({}), white(560, 9100), Rect::new(50, 50, 460, 9000)));
     assert!((after - 50 - before).abs() <= 8, "{before} {after}");
 }

@@ -58,6 +58,9 @@ pub struct Document {
     pub drawings: Vec<Arc<Drawing>>,
     /// Where the picture was on the canvas the drawings were made on. Their positions refer to it.
     pub shown: Rect,
+    /// How many pixels of the picture one of that canvas was, both ways: `shown` is in whole pixels, and for a long and
+    /// narrow picture that says it wrong. The C# app does not say it, and stretched each side by itself.
+    pub scale: Option<f32>,
     pub next_step: i32,
     pub backdrop: Option<Backdrop>,
     /// The file as it was before it was first replaced, and its ending with the dot. Leave it out once something was
@@ -100,6 +103,7 @@ impl Document {
     pub fn new(picture: Image, drawings: Vec<Arc<Drawing>>) -> Self {
         Self {
             shown: Rect::new(0, 0, picture.width, picture.height),
+            scale: None,
             picture: Picture { image: picture, per_meter: None },
             drawings,
             next_step: 1,
@@ -110,9 +114,13 @@ impl Document {
         }
     }
 
+    pub(crate) fn larger(&self) -> (f32, f32) {
+        larger(&self.picture.image, self.shown, self.scale)
+    }
+
     /// The same on a background. `whole` is the picture with it, and `placement` is where the picture went.
     pub fn on_backdrop(self, look: Value, whole: Image, placement: Rect) -> Self {
-        let (x, y) = larger(&self.picture.image, self.shown);
+        let (x, y) = self.larger();
         let scaled = |size: i32, by: f32| (size as f32 / by).round_ties_even() as i32;
         let shown = Rect::new(self.shown.x - scaled(placement.x, x), self.shown.y - scaled(placement.y, y), scaled(whole.width, x), scaled(whole.height, y));
         let size = (whole.width, whole.height);
@@ -149,6 +157,9 @@ impl Document {
         let mut all = self.other.clone();
         all.insert("Drawings".into(), drawings.into());
         all.insert("Shown".into(), rect(self.shown));
+        if let Some(scale) = self.scale {
+            all.insert("PictureScale".into(), scale.into());
+        }
         all.insert("NextStepNumber".into(), self.next_step.into());
         all.insert("Look".into(), self.backdrop.as_ref().map_or(Value::Null, |backdrop| backdrop.look.clone()));
         all.insert("Placement".into(), rect(self.backdrop.as_ref().map_or(Rect::EMPTY, |backdrop| backdrop.placement)));
@@ -192,6 +203,7 @@ impl Document {
         let mut fields = Fields(all);
         let (shown, next_step, placement) = (fields.rect("Shown")?, fields.whole("NextStepNumber", 1)?.max(1), fields.rect("Placement")?);
         let (ending, saved_as) = (fields.maybe_text("OriginalExtension")?, fields.maybe_text("SavedAs")?);
+        let scale = Some(fields.size("PictureScale", 0.0)?).filter(|scale| *scale > 0.0);
         let look = fields.0.remove("Look").filter(|look| !look.is_null());
         let before = entry(&mut file, BACKDROP)?;
         let backdrop = match (look, before) {
@@ -204,7 +216,7 @@ impl Document {
             Some(ending) => entry(&mut file, ORIGINAL)?.map(|original| (original, ending)),
             None => None,
         };
-        Ok(Self { picture, drawings, shown, next_step, backdrop, original, saved_as, other: fields.0 })
+        Ok(Self { picture, drawings, shown, scale, next_step, backdrop, original, saved_as, other: fields.0 })
     }
 
     /// The file a document was saved for, without reading the rest.
@@ -268,23 +280,19 @@ impl Picture {
     }
 }
 
-/// How much larger the picture is than where it was shown, sideways and down. The same both ways, unless it was
-/// stretched: a side of only a few pixels says it wrong when it was rounded.
-pub(crate) fn larger(picture: &Image, shown: Rect) -> (f32, f32) {
+/// How much larger the picture is than where it was shown, sideways and down.
+fn larger(picture: &Image, shown: Rect, scale: Option<f32>) -> (f32, f32) {
     let side = |real: i32, shown: i32| real as f32 / shown.max(1) as f32;
-    let (x, y) = (side(picture.width, shown.w), side(picture.height, shown.h));
-    let both = if picture.width >= picture.height { x } else { y };
-    let is_rounded = |real: i32, shown: i32| (real as f32 / both - shown as f32).abs() <= 1.0;
-    if is_rounded(picture.width, shown.w) && is_rounded(picture.height, shown.h) { (both, both) } else { (x, y) }
+    scale.map_or_else(|| (side(picture.width, shown.w), side(picture.height, shown.h)), |scale| (scale, scale))
 }
 
 /// Makes blacked out areas part of the picture, and drops what is completely behind one.
 ///
-/// `shown` is where the picture was when the drawings were made on it. Returns the picture and the other drawings.
-pub fn bake(picture: &Image, shown: Rect, drawings: &[Arc<Drawing>], mut bounds: impl FnMut(&Drawing) -> Rect) -> (Image, Vec<Arc<Drawing>>) {
+/// `shown` is where the picture was when the drawings were made on it, and `scale` as in a `Document`. Returns the picture and the other drawings.
+pub fn bake(picture: &Image, shown: Rect, scale: Option<f32>, drawings: &[Arc<Drawing>], mut bounds: impl FnMut(&Drawing) -> Rect) -> (Image, Vec<Arc<Drawing>>) {
     let mut picture = picture.clone();
     let all = Rect::new(0, 0, picture.width, picture.height);
-    let (x, y) = larger(&picture, shown);
+    let (x, y) = larger(&picture, shown, scale);
     let mut to = Surface::new(&mut picture, all);
     let black = |drawing: &Arc<Drawing>| if let Kind::Blackout(area) = drawing.kind { Some(area) } else { None };
     for area in drawings.iter().filter_map(black).filter(|area| !area.is_empty()) {

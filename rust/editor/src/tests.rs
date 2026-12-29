@@ -525,9 +525,12 @@ fn drawings_on_a_long_capture_are_where_they_were_when_it_opens_again() {
     let hidden = rows(&saved.picture, &black);
     assert!(hidden.0 > 8000, "{hidden:?}");
     let kept = rows(&saved.document.picture.image, &black);
+    let mut file = std::io::Cursor::new(Vec::new());
+    saved.document.write(&mut file).unwrap();
+    let document = Document::read(file).unwrap();
     assert!((0..=1).contains(&(hidden.0 - kept.0)) && (0..=1).contains(&(kept.1 - hidden.1)), "all that was seen black is black in the file for editing: {hidden:?} {kept:?}");
     for size in [(1000, 700), (900, 500), (1500, 1300)] {
-        let again = Rig::open(saved.document.clone(), size).editor.rendered();
+        let again = Rig::open(document.clone(), size).editor.rendered();
         let drawn = |pixel: u32| pixel != 0xFFFF_FFFF;
         let (before, after) = (rows(&saved.picture, &drawn), rows(&again, &drawn));
         let far = (before.0 - after.0).abs().max((before.1 - after.1).abs());

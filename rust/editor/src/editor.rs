@@ -534,7 +534,7 @@ impl Editor {
     fn baked(&self) -> (Image, Vec<Arc<Drawing>>) {
         let (drawings, view, real) = (&self.board.drawings, &self.board.view, self.board.real());
         let picture = drawings.backdrop().map_or(&*real, |backdrop| &backdrop.picture.image);
-        self.board.with_fonts(|fonts| bake(picture, drawings.picture_area(), drawings.list(), |drawing| drawings.bounds(drawing, view, fonts)))
+        self.board.with_fonts(|fonts| bake(picture, drawings.picture_area(), Some(view.picture_scale), drawings.list(), |drawing| drawings.bounds(drawing, view, fonts)))
     }
 
     /// `map` says where a pixel of the picture ends up on the next one, and `scale` how much larger things get.

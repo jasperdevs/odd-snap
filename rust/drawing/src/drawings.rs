@@ -1121,7 +1121,7 @@ impl Drawings {
                 })
                 .collect();
             let shown = Rect::new(0, 0, part.w, part.h);
-            let (picture, list) = bake(&cut(canvas.picture, part), shown, &moved, |drawing| paint.bounds(drawing));
+            let (picture, list) = bake(&cut(canvas.picture, part), shown, None, &moved, |drawing| paint.bounds(drawing));
             Some(Document { next_step: self.state.next_step, ..Document::new(picture, list) })
         })
     }
@@ -1129,6 +1129,7 @@ impl Drawings {
     /// Everything, as it is kept to go on with later. `picture` is the real one if a large one is shown smaller.
     pub fn document(&self, picture: Option<&Image>, view: &View, fonts: &mut dyn Fonts) -> Document {
         let area = self.state.area;
+        let scale = picture.map(|_| view.picture_scale).filter(|scale| *scale != 1.0);
         self.with(view, fonts, |paint, canvas| {
             let own;
             let picture = match picture {
@@ -1138,13 +1139,13 @@ impl Drawings {
                     &own
                 }
             };
-            let (baked, list) = bake(picture, area, canvas.list, |drawing| paint.bounds(drawing));
+            let (baked, list) = bake(picture, area, scale, canvas.list, |drawing| paint.bounds(drawing));
             // The picture below the background must not show it either.
             let backdrop = self.state.backdrop.as_ref().map(|backdrop| {
-                let (image, _) = bake(&backdrop.picture.image, canvas.area, canvas.list, |_| Rect::EMPTY);
+                let (image, _) = bake(&backdrop.picture.image, canvas.area, scale, canvas.list, |_| Rect::EMPTY);
                 Backdrop { picture: Arc::new(Picture { image, ..Picture::clone(&backdrop.picture) }), ..backdrop.clone() }
             });
-            Document { shown: area, next_step: self.state.next_step, backdrop, ..Document::new(baked, list) }
+            Document { shown: area, scale, next_step: self.state.next_step, backdrop, ..Document::new(baked, list) }
         })
     }
 
@@ -1156,7 +1157,7 @@ impl Drawings {
         let from = document.shown;
         // Onto the real picture, and from there onto the canvas.
         let scale = crate::view::shown_scale(image, &picture);
-        let (x, y) = crate::document::larger(image, from);
+        let (x, y) = document.larger();
         let (x, y) = (x / scale, y / scale);
         let map = |p: P| (to.x as f32 + (p.0 - from.x as f32) * x, to.y as f32 + (p.1 - from.y as f32) * y);
         let mut drawings = Self::new(picture, seed);

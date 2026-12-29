@@ -152,7 +152,6 @@ ahead like in 0.11.4. Opened and closed 16 times, what stays stops growing at ab
 
 ## Found in the C# app, not fixed there
 - Saving a video with a silence never ends with some new FFmpegs (seen with a build of October 2026). Fixed in Rust.
-- Drawings on a long, narrow picture move when it is opened again. Fixed in Rust, also for files that are there already.
 - History: a repair that is interrupted loses everything, and one that skips a row deletes the damaged original.
 - Two copies that are open at once write over each other's lists of texts, colors and codes.
 
