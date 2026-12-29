@@ -3,7 +3,7 @@ use super::surface;
 use crate::events::Event;
 use crate::surface::Input;
 use objc2::rc::{autoreleasepool, Retained};
-use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
+use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, sel, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
 use objc2_core_foundation::{kCFRunLoopCommonModes, CFRetained, CFRunLoop, CFRunLoopSource, CFRunLoopSourceContext, CGPoint};
@@ -81,6 +81,11 @@ define_class!(
     }
 
     impl AppListener {
+        #[unsafe(method(oddsnapQuits:))]
+        fn quits(&self, _: Option<&AnyObject>) {
+            guarded((), || happen(Event::Quits));
+        }
+
         #[unsafe(method(looksChanged:))]
         fn looks_changed(&self, _: &NSNotification) {
             // The settings of the system are only new a moment later.

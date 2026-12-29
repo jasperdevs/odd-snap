@@ -20,6 +20,13 @@ fn state(part: &windows::Win32::UI::Accessibility::IUIAutomationElement) -> Stri
         if let Ok(now) = part.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId).and_then(|p| p.CurrentToggleState()) {
             state.push(if now == ToggleState_On { "on" } else { "off" }.to_owned());
         }
+        // What OddSnap draws itself.
+        if let Ok(now) = part.GetCurrentPatternAs::<IUIAutomationLegacyIAccessiblePattern>(UIA_LegacyIAccessiblePatternId).and_then(|p| p.CurrentState()) {
+            const PRESSED_OR_CHECKED: u32 = 0x8 | 0x10;
+            if now & PRESSED_OR_CHECKED != 0 && !state.iter().any(|one| one == "on") {
+                state.push("on".to_owned());
+            }
+        }
         if let Ok(is) = part.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId).and_then(|p| p.CurrentIsSelected()) {
             state.push(if is.as_bool() { "chosen" } else { "not chosen" }.to_owned());
         }

@@ -1,5 +1,5 @@
 //! The menu of the program. It is never seen, because OddSnap has no menu bar. But without it nothing hears the shortcuts to
-//! copy, paste and close, in windows of OddSnap and in those of macOS.
+//! copy, paste, close and quit, in windows of OddSnap and in those of macOS.
 
 use objc2::rc::Retained;
 use objc2::runtime::Sel;
@@ -14,6 +14,11 @@ fn item(main: MainThreadMarker, title: &str, action: Sel, key: &str) -> Retained
 
 pub fn make(main: MainThreadMarker, app: &NSApplication) {
     let (all, top, edit) = (NSMenu::new(main), NSMenuItem::new(main), NSMenu::new(main));
+    // The first menu belongs to the program.
+    let (first, own) = (NSMenuItem::new(main), NSMenu::new(main));
+    own.addItem(&item(main, "Quit OddSnap", sel!(oddsnapQuits:), "q"));
+    first.setSubmenu(Some(&own));
+    all.addItem(&first);
     // A large letter means Shift too.
     for (title, action, key) in [
         ("Undo", sel!(undo:), "z"), ("Redo", sel!(redo:), "Z"), ("Cut", sel!(cut:), "x"), ("Copy", sel!(copy:), "c"), ("Paste", sel!(paste:), "v"),

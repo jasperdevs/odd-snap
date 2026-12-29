@@ -12,7 +12,7 @@ use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOn
 use objc2_app_kit::*;
 use objc2_foundation::{NSArray, NSNumber, NSString};
 use oddsnap_core::geometry::Point;
-use oddsnap_core::readable::Readable;
+use oddsnap_core::readable::{Readable, Role};
 use oddsnap_editor::MouseButton;
 
 struct Pressed {
@@ -68,16 +68,34 @@ impl Part {
         // SAFETY: plain values of the types that these are for, and the view stays longer than its parts.
         unsafe {
             this.setAccessibilityParent(Some(&own.view));
-            this.setAccessibilityRole(Some(NSAccessibilityButtonRole));
+            this.setAccessibilityRole(Some(match part.role {
+                Role::Button => NSAccessibilityButtonRole,
+                Role::Text => NSAccessibilityStaticTextRole,
+                Role::Picture => NSAccessibilityImageRole,
+                Role::Field => NSAccessibilityTextFieldRole,
+                Role::Check => NSAccessibilityCheckBoxRole,
+                Role::Slider => NSAccessibilitySliderRole,
+                Role::Choice => NSAccessibilityPopUpButtonRole,
+            }));
         }
         this.setAccessibilityLabel(Some(&NSString::from_str(&part.name)));
-        if !part.shortcut.is_empty() {
-            this.setAccessibilityHelp(Some(&NSString::from_str(&part.shortcut)));
+        let help: Vec<&str> = [&part.help, &part.shortcut].into_iter().map(String::as_str).filter(|text| !text.is_empty() && *text != part.name).collect();
+        if !help.is_empty() {
+            this.setAccessibilityHelp(Some(&NSString::from_str(&help.join(", "))));
         }
+        this.setAccessibilityEnabled(!part.is_off);
         this.setAccessibilitySelected(part.is_on);
-        if part.is_on {
-            // SAFETY: what a button that stays pressed has as its value.
-            unsafe { this.setAccessibilityValue(Some(&NSNumber::new_i32(1))) };
+        // SAFETY: a text or a number, which is what these have as their value.
+        unsafe {
+            match part.role {
+                // VoiceOver reads the value of a text, not its label.
+                Role::Text => this.setAccessibilityValue(Some(&NSString::from_str(&part.name))),
+                Role::Check => this.setAccessibilityValue(Some(&NSNumber::new_i32(part.is_on.into()))),
+                _ if !part.value.is_empty() => this.setAccessibilityValue(Some(&NSString::from_str(&part.value))),
+                // One that stays pressed.
+                _ if part.is_on => this.setAccessibilityValue(Some(&NSNumber::new_i32(1))),
+                _ => {}
+            }
         }
         this.setAccessibilityFocused(part.has_focus);
         this

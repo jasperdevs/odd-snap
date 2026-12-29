@@ -500,7 +500,17 @@ impl App {
         let mut new = self.values.borrow().clone();
         let mut any = false;
         for (name, value) in changed {
-            any |= *new.get(name) != value && new.set(name, value);
+            if *new.get(name) == value {
+                continue;
+            }
+            let fits = match value {
+                Value::Object(group) => new.set_group(name, group),
+                value => new.set(name, value),
+            };
+            if !fits {
+                self.log.error(&format!("settings.keep-choices: {name} does not fit"));
+            }
+            any = true;
         }
         if any {
             settings::replace(self, new);
@@ -1138,6 +1148,7 @@ fn happened(event: Event) {
             }
         }
         Event::StartedAgain => settings::open(&app, None),
+        Event::Quits => quit(&app),
         Event::Timer(idle::REST) => {
             if idle::rest(&app) {
                 events::stop_timer(idle::REST);

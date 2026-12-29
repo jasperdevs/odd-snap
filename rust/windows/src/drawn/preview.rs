@@ -150,7 +150,6 @@ pub fn tell(message: &Message, settings: &Settings, act: Option<Box<dyn FnOnce()
         Some(())
     })??;
     stack(&monitor, settings.preview_position);
-    describe(window);
     Some(window)
 }
 
@@ -186,7 +185,6 @@ fn open(made: Made, image: Option<Rc<Image>>, act: Option<Box<dyn FnOnce()>>, se
     };
     OPEN.with_borrow_mut(|all| all.push(open));
     stack(&monitor, position);
-    describe(window);
     // It never takes the keyboard from what the user is doing.
     surface::show(window, false);
     Some(window)
@@ -206,6 +204,8 @@ pub fn saved(window: Handle, path: Option<PathBuf>) -> bool {
     })
     .is_some();
     update(window);
+    // Some buttons are only there with a file.
+    describe(window);
     is_open
 }
 
@@ -297,7 +297,10 @@ fn stack(monitor: &Monitor, position: Position) {
         }
         windows
     });
-    windows.into_iter().for_each(update);
+    for window in windows {
+        update(window);
+        describe(window);
+    }
 }
 
 fn close_where(which: impl Fn(&Open) -> bool) {
@@ -405,6 +408,7 @@ pub fn pin(window: Handle, pinned: bool) -> Option<bool> {
         was
     });
     update(window);
+    describe(window);
     was
 }
 

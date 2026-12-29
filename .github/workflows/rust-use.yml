@@ -4,7 +4,7 @@ name: Rust in use
 on:
   push:
     branches: ["claude/rust-**"]
-    paths: ["rust/**", "!rust/**/*.md", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", "!rust/scripts/*.ps1", ".github/workflows/rust-use.yml"]
+    paths: ["rust/**", "!rust/**/*.md", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", "!rust/scripts/*.ps1", "!rust/scripts/use_linux/**", "!rust/scripts/use_mac/**", ".github/workflows/rust-use.yml"]
   workflow_dispatch:
 
 permissions:

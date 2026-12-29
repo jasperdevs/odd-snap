@@ -30,6 +30,8 @@ pub enum Event {
     Timer(usize),
     /// The system ends the program after this, whatever it is doing.
     Ends,
+    /// Command and Q. Only on a Mac.
+    Quits,
     /// The system wants these files opened, for example because they were dropped on the icon of the program.
     Open(Vec<std::path::PathBuf>),
     /// The user started the program again, and the system told this one instead of starting another. Only on macOS.

@@ -167,6 +167,22 @@ impl Values {
         true
     }
 
+    /// A group, like all choices of the drawing tools. What nobody knows in it is kept: a newer version can have more.
+    pub fn set_group(&mut self, group: &str, new: serde_json::Map<String, Value>) -> bool {
+        if !KEYS.iter().any(|(name, ..)| name.split_once('.').is_some_and(|(object, _)| object == group)) {
+            return false;
+        }
+        let mut fit = true;
+        for (name, value) in new {
+            let key = format!("{group}.{name}");
+            match find(&key) {
+                Some(_) => fit &= self.set(&key, value),
+                None => put(&mut self.all, &key, value),
+            }
+        }
+        fit
+    }
+
     /// Settings that go along with another.
     fn follow(&mut self, key: &str) {
         const GPU: i64 = 1;
@@ -375,6 +391,17 @@ fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    #[test]
+    fn a_group_is_kept_whole() {
+        let mut values = from("{}");
+        let Value::Object(new) = json!({ "LineWeight": 2.0, "SavedColors": [-65536, 5], "FavoriteFonts": ["Arial"], "New": 5 }) else { unreachable!() };
+        assert!(values.set_group("Annotation", new));
+        let all = values.to_json();
+        assert_eq!((&all["Annotation"]["LineWeight"], &all["Annotation"]["SavedColors"][1], &all["Annotation"]["New"]), (&json!(2.0), &json!(5), &json!(5)));
+        assert!(!values.set_group("Annotation", Map::from_iter([("LineWeight".to_owned(), json!("wide"))])));
+        assert!(!values.set_group("Nothing", Map::new()));
+    }
 
     fn usual() -> Usual {
         Usual { folder: std::env::temp_dir().join("Pictures"), portable: false }

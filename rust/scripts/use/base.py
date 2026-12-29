@@ -377,6 +377,11 @@ def monitor():
     return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
 
 
+def work_area():
+    """Without the taskbar: left, top, right, bottom."""
+    return win32api.GetMonitorInfo(win32api.MonitorFromPoint((0, 0)))["Work"]
+
+
 # The page behind
 
 class Page:
@@ -488,9 +493,13 @@ class App:
         file = HISTORY / "history.db"
         if not file.exists():
             return []
-        with sqlite3.connect(f"file:{file}?mode=ro", uri=True, timeout=5) as base:
+        # Leaving "with" does not close it, and then nobody can delete the file.
+        base = sqlite3.connect(f"file:{file}?mode=ro", uri=True, timeout=5)
+        try:
             base.row_factory = sqlite3.Row
             return [dict(row) for row in base.execute(f"select * from {table}")]
+        finally:
+            base.close()
 
     def memory(self):
         """Private bytes, handles, objects for drawing and windows."""
@@ -525,7 +534,9 @@ class App:
                 title = line.split("\t", 1)[1]
             elif re.match(r"-?\d+ -?\d+ -?\d+ -?\d+\t", line):
                 found.append(Part(line, title))
-        return [part for part in found if window in (None, part.window)]
+        # A list that is open is part of its window and a window of its own.
+        once = {(part.name, part.kind, part.left, part.top, part.right, part.bottom, part.window): part for part in reversed(found)}
+        return [part for part in reversed(once.values()) if window in (None, part.window)]
 
     def find(self, *names, window=None, kind=None):
         """The first part that has one of these names, with a shortcut behind it or not. None when it is not there."""
