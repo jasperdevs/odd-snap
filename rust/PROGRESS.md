@@ -79,11 +79,11 @@ opened and no sound played, since the user heard earlier tests. So **nobody has 
 ### Not tried
 GitHub's machines cannot do these, so nobody knows yet whether they work:
 - a real camera and a real microphone (made-up ones work)
-- HDR and turned monitors, and a graphics card: those machines have none
-- the shortcuts while a game fills the screen, a pen, and typing Chinese or Japanese
-- real uploads, sticker models and translations: they need accounts or large downloads
+- HDR and a real graphics card: those machines have none
+- the shortcuts while a game fills the screen
+- uploads to the real services: they need accounts (made-up servers work)
 - Office, a printer of paper (printing to a file works), and apps to share with
-- a full disk, sleep and the lock screen
+- sleep and the lock screen
 - sound in a recording on a Mac: those have no speakers (video and GIF work)
 - the Store version
 
@@ -107,6 +107,10 @@ they find the buttons, fields and texts of every window.
 `.github/workflows/rust.yml`: clippy and tests; `desktop/examples/system_check.rs` tries every function of the system;
 `scripts/try.ps1` uses the app and takes pictures; `scripts/pack.sh` makes the packages; `scripts/update.ps1` and `update.sh`
 go from the real 0.11.4 to them and back. The scripts refuse to run without `CI`, because they open windows.
+`scripts/use*/run.py` clicks, drags and types in the running app, and ticks in `FEATURES.md` what it saw.
+
+Tests that do anything in any order, and compare what is shown with a full repaint each time: `cargo test any_order` in
+`editor`, with `ODDSNAP_SEED` and `ODDSNAP_TRIES` for other or more of them. A failure prints the last things that were done.
 
 ## Size on Windows (x64), made with `pack.sh` on this PC
 | | 0.11.4 | Rust |
@@ -147,6 +151,8 @@ ahead like in 0.11.4. Opened and closed 16 times, what stays stops growing at ab
 - Needs the user: signing, releases, winget and Store.
 
 ## Found in the C# app, not fixed there
+- Saving a video with a silence never ends with some new FFmpegs (seen with a build of October 2026). Fixed in Rust.
+- Drawings on a long, narrow picture move when it is opened again. Fixed in Rust, also for files that are there already.
 - History: a repair that is interrupted loses everything, and one that skips a row deletes the damaged original.
 - Two copies that are open at once write over each other's lists of texts, colors and codes.
 
