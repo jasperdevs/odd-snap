@@ -161,7 +161,7 @@ pub fn has_picture() -> bool {
 /// The copied picture, or picture file. The error is for the log.
 pub fn picture() -> Result<Option<Image>, String> {
     let (file, dib) = {
-        let Some(clipboard) = Open::new() else { return Err("the clipboard is busy".into()) };
+        let Some(clipboard) = Open::new() else { return Err(crate::clipboard::BUSY.into()) };
         // As a PNG first: it is the only one that keeps see-through parts.
         // SAFETY: the text lives as long as the call.
         if let Some(png) = clipboard.bytes(unsafe { RegisterClipboardFormatW(super::wide("PNG").as_ptr()) }) {

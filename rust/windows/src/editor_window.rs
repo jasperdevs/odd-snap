@@ -216,12 +216,12 @@ impl Editors {
     }
 
     fn picture(&self, path: &Path) -> Option<Image> {
-        open::file(path).map_err(|why| self.host.warn(&format!("editor.add-picture: {why}"))).ok()
+        open::file(path).map_err(|why| self.host.tell_error("Edit failed", "OddSnap could not open this image.", &why)).ok()
     }
 
     fn pasted(&self) -> Option<Image> {
         clipboard::picture().unwrap_or_else(|why| {
-            self.host.warn(&format!("clipboard.read-picture: {why}"));
+            self.host.tell_error("No image copied", &why, "");
             None
         })
     }

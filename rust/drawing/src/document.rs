@@ -18,6 +18,10 @@ const PICTURE: &str = "picture.png";
 const BACKDROP: &str = "before-background.png";
 const ORIGINAL: &str = "original";
 
+/// Anything beyond these comes from a damaged file, and would take all the memory to draw.
+const FURTHEST: u32 = 1_000_000;
+const LARGEST: f32 = 20_000.0;
+
 /// Pixels are not multiplied by their alpha, and see-through ones keep their color.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Picture {
@@ -108,9 +112,9 @@ impl Document {
 
     /// The same on a background. `whole` is the picture with it, and `placement` is where the picture went.
     pub fn on_backdrop(self, look: Value, whole: Image, placement: Rect) -> Self {
-        let scale = self.shown.w as f32 / self.picture.image.width.max(1) as f32;
-        let scaled = |size: i32| (size as f32 * scale).round_ties_even() as i32;
-        let shown = Rect::new(self.shown.x - scaled(placement.x), self.shown.y - scaled(placement.y), scaled(whole.width), scaled(whole.height));
+        let (x, y) = larger(&self.picture.image, self.shown);
+        let scaled = |size: i32, by: f32| (size as f32 / by).round_ties_even() as i32;
+        let shown = Rect::new(self.shown.x - scaled(placement.x, x), self.shown.y - scaled(placement.y, y), scaled(whole.width, x), scaled(whole.height, y));
         let size = (whole.width, whole.height);
         let per_meter = self.picture.per_meter;
         Self {
@@ -153,6 +157,25 @@ impl Document {
         add(INDEX, Value::from(all).to_string().as_bytes(), SimpleFileOptions::default().compression_method(CompressionMethod::Deflated))?;
         file.finish()?;
         Ok(())
+    }
+
+    /// The file with something else in its index. For tests of damaged ones.
+    #[doc(hidden)]
+    pub fn with_index(&self, change: &mut dyn FnMut(&mut Value)) -> Vec<u8> {
+        let mut whole = Cursor::new(Vec::new());
+        self.write(&mut whole).expect("it can be written");
+        let mut from = ZipArchive::new(whole).expect("it can be read");
+        let mut to = ZipWriter::new(Cursor::new(Vec::new()));
+        for name in from.file_names().map(str::to_owned).collect::<Vec<_>>() {
+            let mut bytes = entry(&mut from, &name).ok().flatten().unwrap_or_default();
+            if name == INDEX {
+                let mut all = serde_json::from_slice(&bytes).expect("it is JSON");
+                change(&mut all);
+                bytes = all.to_string().into_bytes();
+            }
+            to.start_file(name, SimpleFileOptions::default()).and_then(|()| Ok(to.write_all(&bytes)?)).expect("it can be written");
+        }
+        to.finish().expect("it can be written").into_inner()
     }
 
     pub fn read(from: impl Read + Seek) -> Result<Self, Broken> {
@@ -368,8 +391,9 @@ impl Fields {
         self.0.remove(name).map_or(Ok(missing), |value| read(&value).ok_or_else(|| wrong(name)))
     }
 
+    /// Places and sizes in pixels. No picture is this large, so a drawing further away is not one that anybody made.
     fn numbers<const N: usize>(value: &Value) -> Option<[i32; N]> {
-        let numbers: Vec<i32> = value.as_array()?.iter().map(whole).collect::<Option<_>>()?;
+        let numbers: Vec<i32> = value.as_array()?.iter().map(|value| whole(value).filter(|number| number.unsigned_abs() <= FURTHEST)).collect::<Option<_>>()?;
         numbers.try_into().ok()
     }
 
@@ -396,6 +420,12 @@ impl Fields {
 
     fn float(&mut self, name: &str, missing: f32) -> Result<f32, Broken> {
         self.take(name, missing, |value| value.as_f64().map(|value| value as f32).filter(|value| value.is_finite()))
+    }
+
+    /// A size, which is not less than nothing.
+    fn size(&mut self, name: &str, missing: f32) -> Result<f32, Broken> {
+        let size = self.float(name, missing)?;
+        if (0.0..=LARGEST).contains(&size) { Ok(size) } else { Err(wrong(name)) }
     }
 
     fn yes(&mut self, name: &str) -> Result<bool, Broken> {
@@ -437,7 +467,7 @@ fn from_json(value: Value, pictures: &[Arc<Picture>]) -> Result<Drawing, Broken>
         "text" => Kind::Text(Text {
             at: f.point("Pos")?,
             text: f.text("Text")?,
-            size: f.float("FontSize", 0.0)?,
+            size: f.size("FontSize", 0.0)?,
             color: f.color()?,
             bold: f.yes("Bold")?,
             italic: f.yes("Italic")?,
@@ -445,7 +475,7 @@ fn from_json(value: Value, pictures: &[Arc<Picture>]) -> Result<Drawing, Broken>
             shadow: f.yes("Shadow")?,
             background: f.yes("Background")?,
             family: f.text("FontFamily")?,
-            outline_width: f.float("StrokeWidth", 2.0)?,
+            outline_width: f.size("StrokeWidth", 2.0)?,
             text_box: match f.whole("BackgroundStyle", 0)? {
                 0 => TextBox::Fill,
                 1 => TextBox::Dark,
@@ -454,7 +484,7 @@ fn from_json(value: Value, pictures: &[Arc<Picture>]) -> Result<Drawing, Broken>
             },
         }),
         "magnifier" => Kind::Magnifier { at: f.point("Pos")?, source: f.rect("SrcRect")? },
-        "emoji" => Kind::Emoji { at: f.point("Pos")?, emoji: f.text("Emoji")?, size: f.float("Size", 0.0)? },
+        "emoji" => Kind::Emoji { at: f.point("Pos")?, emoji: f.text("Emoji")?, size: f.size("Size", 0.0)? },
         "line" => Kind::Line { from: f.point("From")?, to: f.point("To")?, color: f.color()? },
         "ruler" => Kind::Ruler { from: f.point("From")?, to: f.point("To")? },
         "rectshape" => Kind::Rectangle { rect: f.rect("Rect")?, color: f.color()?, filled: f.yes("Filled")? },
@@ -464,8 +494,8 @@ fn from_json(value: Value, pictures: &[Arc<Picture>]) -> Result<Drawing, Broken>
     f.0.remove("$type");
     Ok(Drawing {
         kind,
-        weight: f.float("Weight", 1.0)?,
-        scale: f.float("Scale", 1.0)?,
+        weight: f.size("Weight", 1.0)?,
+        scale: f.size("Scale", 1.0)?,
         hand_drawn: f.yes("HandDrawn")?,
         seed: f.whole("Seed", 0)?,
         rotation: f.float("Rotation", 0.0)?,

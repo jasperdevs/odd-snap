@@ -496,13 +496,11 @@ def _(t):
         x_, y = card(t, name).middle
         move(x_, y)
         time.sleep(0.8)
-        before = pixels(screen()).astype(int)
         click(x_, y, "right")
         wait("the menu", lambda: rows_now(t))
         time.sleep(0.5)
-        other = abs(pixels(screen()).astype(int) - before).max(axis=-1) > 12
-        down, across = other.any(axis=1).nonzero()[0], other.any(axis=0).nonzero()[0]
-        left, top, right, bottom = across[0], down[0], across[-1], down[-1]
+        # What looks different is more than the menu: the card under the mouse changes too.
+        left, top, right, bottom = next(window.area for window in t.app.windows() if window.kind == "free" and max(window.size) < 600)
         true(f"a menu at {left, top, right, bottom} for a click at {x_, y}", abs(left - x_) < 40 and abs(top - y) < 40 and right - left < 500)
         keys("esc")
         wait("the menu is closed", lambda: not rows_now(t))

@@ -206,10 +206,10 @@ pub(super) fn open_any(app: &Rc<App>, path: Option<PathBuf>, what: For) {
 }
 
 pub(super) fn open_copied(app: &App, what: For) {
-    let picture = clipboard::picture().unwrap_or_else(|why| {
-        app.log.warning(&format!("clipboard.read-picture: {why}"));
-        None
-    });
+    let picture = match clipboard::picture() {
+        Ok(picture) => picture,
+        Err(why) => return app.tell_error("No image copied", &why, ""),
+    };
     match picture {
         None => app.tell("No image copied", "Copy an image first, then try again."),
         Some(picture) if what == For::Pinning => pin(app, picture, None),

@@ -628,7 +628,7 @@ def _(t):
         same("the pointer in an area", drawn(t.picture(), (700, 400, 900, 600), 40) > 0.001, bool(shows))
 
 
-@check("OddSnap is left out of its own pictures")
+@check("OddSnap is left out of its own pictures", settings={"ShowOddSnapUiInScreenshots": False})
 def _(t):
     # The capture screen cannot be tried: while it is open nothing else is captured, and other programs do see it here.
     t.app.run("fullscreen")

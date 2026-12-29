@@ -892,3 +892,18 @@ fn frames_and_typed_text_are_drawn_over_the_window() {
     assert_eq!(painter.picture(), &*picture);
     assert_eq!(sight.to_canvas(crate::path::whole(sight.to_window((12.0, 34.0)))), p(12, 34));
 }
+
+/// It is shown 28 pixels wide, which says nothing exact about where something is from top to bottom.
+#[test]
+fn a_long_picture_on_a_background_keeps_its_drawings_where_they_are() {
+    let white = |width: i32, height: i32| Image { pixels: vec![0xFFFF_FFFF; (width * height) as usize], width, height };
+    let mut document = Document::new(white(460, 9000), vec![Arc::new(Drawing::from(Kind::Rectangle { rect: Rect::new(5, 500, 15, 20), color: RED, filled: true }))]);
+    document.shown = Rect::new(0, 0, 28, 550);
+    let first_red = |document: &Document| {
+        let image = Drawings::open(document, None, 1, &view(), &mut Boxes).rendered_on(Arc::new(document.picture.image.clone()), p(0, 0), &view(), &mut Boxes);
+        image.pixels.iter().position(|pixel| *pixel == 0xFFFF_0000).unwrap() as i32 / image.width
+    };
+    let before = first_red(&document);
+    let after = first_red(&document.on_backdrop(json!({}), white(560, 9100), Rect::new(50, 50, 460, 9000)));
+    assert!((after - 50 - before).abs() <= 8, "{before} {after}");
+}

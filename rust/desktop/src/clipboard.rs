@@ -7,7 +7,7 @@ use std::path::Path;
 
 /// Or why it is not copied, in English.
 pub type Copied = Result<(), &'static str>;
-const BUSY: &str = "Windows clipboard is busy or unavailable. Try again in a moment.";
+pub(crate) const BUSY: &str = "Windows clipboard is busy or unavailable. Try again in a moment.";
 const GONE: &str = "The file is no longer on disk.";
 
 thread_local! {

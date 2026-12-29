@@ -16,6 +16,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod anything;
+mod damaged;
 
 const NONE: Modifiers = Modifiers { shift: false, ctrl: false, alt: false };
 const CTRL: Modifiers = Modifiers { ctrl: true, ..NONE };

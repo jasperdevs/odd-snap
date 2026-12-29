@@ -72,7 +72,7 @@ class Fail(AssertionError):
         super().__init__(*all)
         try:
             self.seen = screen()
-            self.windows = [f"{one.title!r} {one.kind} {one.area}" for one in App.now.windows()]
+            self.windows = [f"{one.title!r} {one.kind} {one.area}" for one in App.now.windows()] + [f"it said: {said}" for said in App.now.told]
         except Exception:
             pass
 
@@ -257,8 +257,8 @@ def click(to_x, to_y, button="left", times=1):
     time.sleep(0.04)
     for n in range(times):
         if n:
-            # No hand is faster, and GTK gives a new page its places in between.
-            time.sleep(0.07)
+            # As fast as most people are, and GTK gives a new page its places in between, also on a slow computer.
+            time.sleep(0.15)
         mouse_down(button)
         mouse_up(button)
 
@@ -484,9 +484,15 @@ class Said(str):
     """Words that were read from the screen, where a dot or a space can be lost, and one letter of a long text can be wrong.
     It is the same as what it has."""
 
+    # Letters that look the same: "QR" is often read as "OR".
+    ALIKE = str.maketrans("0q1i5", "oolls")
+
     def __contains__(self, text):
         wanted, own = bare(text), str(self)
         if wanted in bare(own):
+            return True
+        alike = lambda text: bare(text).translate(self.ALIKE)
+        if len(wanted) >= 14 and alike(text) in alike(own):
             return True
         return len(wanted) >= 14 and find_words(text, [(word, (0, 0, 0, 0)) for word in own.split()], 0.92) is not None
 
@@ -667,8 +673,15 @@ def front():
 
 
 def to_front(handle):
-    ask_window(handle, "_NET_ACTIVE_WINDOW", 2, X.CurrentTime, 0)
-    wait("it is in front", lambda: front() == handle, 4)
+    for tries_left in (3, 2, 1, 0):
+        ask_window(handle, "_NET_ACTIVE_WINDOW", 2, X.CurrentTime, 0)
+        try:
+            wait("it is in front", lambda: front() == handle, 1.2)
+            break
+        except Fail:
+            # Another window can have asked for the keyboard at the same time.
+            if not tries_left:
+                raise
     time.sleep(0.15)
 
 
@@ -1020,7 +1033,9 @@ class MenuRow(Part):
 MENU_NAMES = (
     "Copy image", "Copy GIF", "Copy video", "Copy link", "Copy previous link", "Upload now", "Upload again", "Uploading...", "Open in", "Edit", "Pin on top", "Print",
     "Make smaller", "Open in default app", "Show in folder", "Delete", "ChatGPT", "Claude", "Gemini", "Google Lens", "Move up", "Move down", "Move to More menu",
-    "Pin to toolbar", "Add shortcut", "Change shortcut", "Clear shortcut", "File name", "OCR text", "Exact match",
+    "Pin to toolbar", "Add shortcut", "Change shortcut", "Clear shortcut", "File name", "OCR text", "Exact match", "Re-upload", "Retry upload",
+    # Those that GTK has for every field.
+    "Cut", "Copy", "Paste", "Select All", "Insert Emoji",
 )
 _menus = {}
 
@@ -1121,6 +1136,8 @@ class Row(SimpleNamespace):
 class App:
     # The one of this run.
     now = None
+    # The last messages that were read, for a check that waits for another one.
+    told = []
 
     def __init__(self, program, desktop):
         App.now = self
@@ -1475,6 +1492,9 @@ class App:
             edge = pixels(screen((left + 6, top + 16, left + 9, bottom - 16)))
             return bool((abs(edge - edge[0, 0]) <= 2).all())
         said = [(window.size[1], Said(" ".join(word for word, _ in self.said(window)))) for window in self.corner() if window.size[1] < 130 or is_plain(window)]
+        for _, one in said:
+            if str(one) not in map(str, App.told):
+                App.told[:] = [*App.told[-7:], one]
         # A long one is as high as the preview of a low picture, which says nothing.
         return [(one, one) for height, one in said if height < 100 or len(one) > 20]
 
@@ -1653,11 +1673,31 @@ def answer_file(t, name, dialog=None):
         except Fail:
             return None
 
+    def type_it():
+        """For a window that a screen reader does not find. Its field is there after ctrl+l all the same."""
+        to_front(dialog.handle)
+        keys("ctrl+l")
+        time.sleep(0.5)
+        keys("ctrl+a")
+        write(name)
+        time.sleep(0.6)
+        # What GTK added is chosen, and goes away with this.
+        keys("delete")
+        for _ in range(2):
+            keys("enter")
+            try:
+                return wait("the window to choose a file is gone", is_gone, 2)
+            except Fail:
+                pass
+        return False
+
     for step in range(5):
         if is_gone():
             return True
         one = field() or show_field(step)
         if one is None:
+            if type_it():
+                return True
             seen.append("no field")
             continue
         for _ in range(3):
@@ -1907,6 +1947,7 @@ def run_all(program, out, only=None):
         if only and only.lower() not in one.name.lower():
             continue
         began, why, seen, then = time.time(), None, None, ()
+        App.told.clear()
         tools = Tools(app=app, page=page, desktop=desktop, log_start=0, began=began, out=out)
         try:
             if one.fresh or one.settings != app.wanted or not app.is_running():

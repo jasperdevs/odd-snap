@@ -688,7 +688,17 @@ def _(t):
     e = Editor(t, file)
     to_front(e.window.handle)
     before = file.read_bytes()
-    keys("v", "ctrl+a", "delete")
+    # Its end is not covered. No key picks all drawings, so the line is clicked there.
+    with Image.open(file) as saved_:
+        color = saved_.convert("RGB").getpixel((right + 40, middle - 60))
+    keys("v")
+    # Between the bars of the editor, which have this color too.
+    left_, top_, right_, bottom_ = e.window.area
+    place = left_, top_ + 100, right_, bottom_ - 80
+    line = wait("the line in the editor", lambda: box_of(screen(place), color, 6))
+    click(place[0] + line[2] - 12, place[1] + (line[1] + line[3]) // 2)
+    time.sleep(0.2)
+    keys("delete")
     time.sleep(0.3)
     keys("ctrl+s")
     wait("it is saved without the line", lambda: file.read_bytes() != before, 12)

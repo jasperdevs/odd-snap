@@ -1085,10 +1085,10 @@ fn listen_to(shown: &Card, key: &str) {
     let click = gtk4::GestureClick::builder().button(gdk::BUTTON_PRIMARY).build();
     let of = key.to_owned();
     click.connect_released(move |click, _, x, y| {
-        let is_on_it = click.widget().is_some_and(|card| card.contains(x, y));
-        if is_on_it {
-            with_history(|window, history| history.press(window, &of));
-        }
+        let Some(card) = click.widget().filter(|card| card.contains(x, y)) else { return };
+        // A click alone does not give it the keyboard, and then Delete would go to another button.
+        card.grab_focus();
+        with_history(|window, history| history.press(window, &of));
     });
     card.add_controller(click);
 

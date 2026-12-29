@@ -427,9 +427,12 @@ pub fn soon(run: impl FnOnce() + 'static) {
 
 /// Scrolls so that this is in the middle.
 pub fn to_middle(scroll: &gtk4::ScrolledWindow, widget: &impl IsA<gtk4::Widget>) {
-    let Some((_, y)) = scroll.child().and_then(|inside| widget.translate_coordinates(&inside, 0.0, 0.0)) else { return };
+    // In what is scrolled, not in what shows it: when something got the keyboard right before, that has moved already, but
+    // its place there is still the old one.
+    let Some(inside) = scroll.child().and_then(|shows| shows.first_child()) else { return };
+    let Some((_, y)) = widget.translate_coordinates(&inside, 0.0, 0.0) else { return };
     let way = scroll.vadjustment();
-    way.set_value(way.value() + y - (way.page_size() - f64::from(widget.height())) / 2.0);
+    way.set_value(y + f64::from(inside.margin_top()) - (way.page_size() - f64::from(widget.height())) / 2.0);
 }
 
 /// "Disable animations". Those that the system turned off stay off.

@@ -292,8 +292,11 @@ impl Window {
                 return glib::Propagation::Proceed;
             }
             with(|window| {
-                let list = &window.shell().found;
+                let shell = window.shell();
+                let list = &shell.found;
                 if let Some(row) = list.row_at_index(0) {
+                    // Escape closed it.
+                    shell.left.set_visible_child_name("found");
                     list.select_row(Some(&row));
                     row.grab_focus();
                 }
@@ -314,9 +317,12 @@ impl Window {
             if key != gdk::Key::Escape {
                 return glib::Propagation::Proceed;
             }
+            // What was typed stays.
             with(|window| {
-                window.shell().search.set_text("");
-                window.shell().search.grab_focus();
+                let shell = window.shell();
+                shell.left.set_visible_child_name("menu");
+                shell.search.grab_focus();
+                shell.search.set_position(-1);
             });
             glib::Propagation::Stop
         });
@@ -352,8 +358,8 @@ impl Window {
         describe(&back, &texts.translate(words::OPEN_MENU), "");
         back.connect_clicked(|_| {
             with(|window| {
-                window.shell().both.navigate(adw::NavigationDirection::Back);
-                window.shell().menu.grab_focus();
+                let menu = window.shell().menu.clone();
+                window.open_menu(menu.selected_row().map_or_else(|| menu.clone().upcast(), |row| row.upcast()));
             });
         });
         page_bar.pack_start(&back);
@@ -361,10 +367,7 @@ impl Window {
         tip(&find, &texts.translate(words::SEARCH));
         describe(&find, &texts.translate(words::SEARCH), "");
         find.connect_clicked(|_| {
-            with(|window| {
-                window.shell().both.navigate(adw::NavigationDirection::Back);
-                window.shell().search.grab_focus();
-            });
+            with(|window| window.open_menu(window.shell().search.clone().upcast()));
         });
         page_bar.pack_start(&find);
         let host = adw::Bin::builder().vexpand(true).build();
@@ -415,6 +418,19 @@ impl Window {
 
     fn shell(&self) -> Rc<Shell> {
         self.shell.borrow().clone().expect("it is made before the window is shown")
+    }
+
+    /// The menu of a narrow window. `gets`: what has the keyboard then.
+    fn open_menu(&self, gets: gtk4::Widget) {
+        let both = self.shell().both.clone();
+        both.navigate(adw::NavigationDirection::Back);
+        // Nothing gets it before it is shown, which can be later.
+        let tries = Cell::new(0);
+        both.add_tick_callback(move |_, _| {
+            tries.set(tries.get() + 1);
+            let is_done = tries.get() > 60 || gets.is_mapped() && gets.grab_focus();
+            if is_done { glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
+        });
     }
 
     pub fn go_to_page(&self, title: &str) {

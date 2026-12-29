@@ -571,6 +571,8 @@ def _(t):
     same("its size", pin.size, (420, 310))
     true("the editor stays", not e.is_gone())
     left, top, right, bottom = pin.area
+    # A new pin asks for the keyboard a second time, in case the window manager gave it to another one.
+    time.sleep(0.5)
     to_front(e.handle)
     t.page.to_front()
     time.sleep(0.3)
@@ -930,7 +932,15 @@ def _(t):
     wait("they are in the folder of OddSnap", lambda: kept() - before)
     second.FILES.mkdir(parents=True, exist_ok=True)
     other = second.FILES / "another name.png"
+    # Only a file of the history opens with its drawings. It is there with its new name, as if it had been given it there.
+    t.app.quit()
     shutil.move(file, other)
+    history = sqlite3.connect(HISTORY / "history.db", timeout=10)
+    with history:
+        changed = history.execute("UPDATE history_entries SET file_path = ?, file_name = ? WHERE file_path = ?", (str(other), other.name, str(file))).rowcount
+    history.close()
+    same("entries of the history with another name", changed, 1)
+    t.app.launch()
     e = first.opened_file(t, other)
     e.pick(160, 100)
     keys("delete")

@@ -479,4 +479,44 @@ mod tests {
         assert_eq!(one.key(keys::C, ctrl).ask, Some(PinAsk::Copy));
         assert!(!one.key(keys::C, NONE).taken);
     }
+
+    /// What it says has changed is all that changed, and it never gets lost or larger than the screens.
+    #[test]
+    fn whatever_is_done_with_it_is_shown() {
+        use crate::anything::Dice;
+        for seed in 1..=40 {
+            let mut dice = Dice::new(seed);
+            let mut pin = pin(dice.between(1, 700), dice.between(1, 500));
+            let pixels = |pin: &mut Pin| {
+                let place = pin.place();
+                let mut to = vec![0; (place.w * place.h) as usize];
+                pin.draw(&mut to);
+                (place.w, to)
+            };
+            let (mut shown, mut place, mut opacity) = (pixels(&mut pin), pin.place(), pin.opacity());
+            for step in 0..60 {
+                let p = at(place.x + dice.between(-20, place.w + 20), place.y + dice.between(-20, place.h + 20));
+                let held = Modifiers { shift: dice.one_in(3), ctrl: dice.one_in(4), alt: false };
+                let what = dice.below(9);
+                let moved = match what {
+                    0..=2 => pin.moved(p),
+                    3 => {
+                        let moved = pin.moved(p);
+                        pin.press(p);
+                        moved
+                    }
+                    4 => pin.release(p),
+                    5 => pin.leave(),
+                    6 => pin.wheel(dice.one_in(2), p, held),
+                    7 => pin.key(*dice.one_of(&[keys::ZERO, keys::PLUS, keys::MINUS, keys::LEFT, keys::DOWN, keys::C]), held),
+                    _ => pin.menu_chosen(*dice.one_of(&[4, 1025, 1050, 1100, 7])),
+                };
+                let now = pixels(&mut pin);
+                assert!(moved.is_drawn || now == shown, "{seed}, step {step}: {what} changes the picture and does not say so");
+                assert!(moved.is_placed || (pin.place(), pin.opacity()) == (place, opacity), "{seed}, step {step}: {what} moves it and does not say so");
+                (shown, place, opacity) = (now, pin.place(), pin.opacity());
+                assert!(place.w <= 2001 && place.h <= 801 && (0.1..=1.0).contains(&opacity), "{seed}, step {step}: {place:?} {opacity}");
+            }
+        }
+    }
 }

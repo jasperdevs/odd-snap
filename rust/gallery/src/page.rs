@@ -445,7 +445,7 @@ impl Page {
     pub fn buttons(&self, texts: &Texts) -> Buttons {
         let many = |count| texts.translate(self.tab.many(count));
         let number = |count: usize| Arg::Number(count as i64);
-        let (total, selected, works) = (self.all.len(), self.selected.len(), self.state == State::Ready);
+        let (total, selected, works) = (self.all.len(), self.selected().len(), self.state == State::Ready);
         let select = if self.selecting { "Finish selecting {0}" } else { "Select {0}" };
         let several = many(2);
         let named = |text: &str| texts.format(text, &[(&*several).into()]);
@@ -574,7 +574,7 @@ impl Page {
     }
 
     pub fn ask_delete_selected(&self, texts: &Texts) -> Vec<Question> {
-        let count = self.selected.len();
+        let count = self.selected().len();
         if count == 0 {
             return vec![];
         }
@@ -759,5 +759,89 @@ mod tests {
             assert!(button.label == "Refresh index" && button.enabled);
         }
         assert_eq!(page.search_words(true).unwrap().label, "Search screenshots (indexing...)");
+    }
+
+    /// Captures come and go while someone types, filters, selects and changes the page.
+    #[test]
+    fn what_is_selected_is_always_seen_whatever_is_done() {
+        for seed in 1..=300_u64 {
+            let mut state = seed << 20;
+            let mut below = |n: u64| {
+                state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+                let mixed = (state ^ state >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                (((mixed ^ mixed >> 27).wrapping_mul(0x94D0_49BB_1331_11EB) >> 33) % n) as usize
+            };
+            let en = texts("en");
+            let (mut page, mut did) = (Page::new(SEARCH), Vec::new());
+            for _ in 0..120 {
+                let what = below(13);
+                did.push(what);
+                match what {
+                    0 => page.open(Tab::ALL[below(6)]),
+                    1..=3 => {
+                        let count = below(9);
+                        let data = match page.tab().kinds() {
+                            [] => {
+                                let format = if page.tab() == Tab::Colors { "" } else { "QR_CODE" };
+                                Data::Notes((0..count).map(|i| note(["1A2B3C", "hello there", "FFFFFF"][i % 3], format, below(20) as i64)).collect())
+                            }
+                            kinds => {
+                                let mut all: Vec<Arc<Entry>> = Vec::new();
+                                for i in 0..count {
+                                    let mut one = entry(&format!("{}.png", below(12) * 12 + i), kinds[below(kinds.len() as u64)], i as i64);
+                                    one.upload_provider = [None, Some("Imgur".into()), Some("imgur ".into()), Some("S3".into())][below(4)].clone();
+                                    one.upload_url = one.upload_provider.as_ref().filter(|_| below(3) > 0).map(|_| "https://example.com/1".into());
+                                    all.push(Arc::new(one));
+                                }
+                                Data::Files { entries: all, elsewhere: below(2) == 0 }
+                            }
+                        };
+                        page.load((below(8) > 0).then_some(data));
+                    }
+                    4 => page.set_query(["", " ", "1", "fff", "\u{130}", "hello THERE"][below(6)]),
+                    5 => page.set_uploads([Uploads::All, Uploads::Failed][below(2)]),
+                    6 => {
+                        let there = page.providers();
+                        page.set_provider(there.get(below(3)).map_or("", String::as_str));
+                    }
+                    7 => page.set_selecting(below(3) > 0),
+                    8 | 9 => {
+                        let was = page.selected().len();
+                        let i = below(9);
+                        let selects = page.press(i);
+                        assert_eq!(selects, page.is_selecting(), "{seed} {did:?}");
+                        assert!(was.abs_diff(page.selected().len()) <= 1 || page.items().count() > 0, "{seed} {did:?}");
+                    }
+                    10 => page.set_opened(below(9), below(2) == 0),
+                    11 => {
+                        if let Some(query) = page.wanted() {
+                            let some: Vec<_> = page.entries().into_iter().filter(|_| below(2) == 0).collect();
+                            page.found(&query, (below(5) > 0).then_some(&some));
+                            assert_eq!(page.wanted(), None, "it does not ask again and again: {seed} {did:?}");
+                        }
+                    }
+                    _ => page.set_search(Search { bar: below(4) > 0, exact: below(2) == 0, sources: Sources { name: below(3) > 0, text: below(3) > 0 } }),
+                }
+                let selected = page.selected();
+                assert_eq!((0..page.len()).filter(|i| page.is_selected(*i)).count(), selected.len(), "{seed} {did:?}");
+                assert!(selected.is_empty() || page.is_selecting(), "{seed} {did:?}");
+                let buttons = page.buttons(&en);
+                if page.is_selecting() {
+                    assert_eq!(buttons.can_delete, !selected.is_empty() && page.state() == State::Ready, "{seed} {did:?}");
+                    assert!(selected.is_empty() || buttons.delete.contains(&selected.len().to_string()), "{} for {}: {seed} {did:?}", buttons.delete, selected.len());
+                }
+                for i in 0..page.len() {
+                    let key = page.item(i).unwrap().key();
+                    assert_eq!(page.item(page.position(&key).unwrap()).unwrap().key(), key, "{seed} {did:?}");
+                }
+                assert!(page.is_empty() == page.empty(&en).is_some() || page.state() != State::Ready, "an empty page says why: {seed} {did:?}");
+                let _ = page.count(&en);
+            }
+            // Without filters and a search everything is there again.
+            page.set_query("");
+            page.set_uploads(Uploads::All);
+            page.set_provider("");
+            assert_eq!(page.len(), page.all().len(), "{seed} {did:?}");
+        }
     }
 }

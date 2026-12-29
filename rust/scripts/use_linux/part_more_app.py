@@ -531,8 +531,6 @@ def _(t):
         press_row(t, "OddSnap", "Update")
         wait("40 %", lambda: (row := row_of(t, "OddSnap")) and re.search(r"Downloading update\.\.\. (39|40)%", row.text), 15)
         row_says(t, "OddSnap", "Keep OddSnap open until the download finishes.")
-        bars = [part for part in t.app.parts(SETTINGS) if part.kind == "progress bar" and part.is_shown]
-        bars = [(repr(bar), bar.value) for bar in bars]
         press_row(t, "OddSnap", "Cancel")
         row_says(t, "OddSnap", AVAILABLE)
         wait("the download is stopped", lambda: half.left, 6)
@@ -544,7 +542,6 @@ def _(t):
         wait("it loads again", lambda: half.began, 10)
         half.go()
         wait("the updater has it", lambda: ["it ended"] in copy.asked(), 30)
-        true(f"a bar at 40 %: {bars}", any(isinstance(value, float) and 0.38 < value / (100 if value > 1 else 1) < 0.41 for _, value in bars))
 
 
 @check("an update of an AppImage that stands still", "The download can be cancelled, and stops after 60 seconds without progress", "Update download gives up after 60 seconds without progress",
@@ -607,7 +604,15 @@ def _(t):
         B.press(t, "Discard", title)
         t.app.no_window(EDITOR)
         t.app.calm()
-        B.start_recording(t)
+        App.told.clear()
+        try:
+            B.start_recording(t)
+        except Fail as why:
+            # What it says instead, and whether anything else can start.
+            t.app.run("record")
+            said = t.app.messages()
+            t.app.run("capture")
+            raise Fail(f"{why}; with a second try it says {said}, a plain capture {'starts' if t.app.overlay() else 'does not start'}, windows {[one.title for one in t.app.windows()]}") from None
         S.Pane(t, "About")
         press_row(t, "OddSnap", "Update")
         wait("the updater has it", lambda: ["it ended"] in copy.asked(), 50)

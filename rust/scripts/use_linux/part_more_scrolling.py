@@ -266,6 +266,7 @@ def _(t):
         key_down("down")
         try:
             wait("it ends by itself", lambda: not bar(t.app), 25)
+            ended = time.time()
         finally:
             key_up("down")
         same("the pointer", where(), (650, 450))
@@ -278,7 +279,9 @@ def _(t):
         true(f"{a_second:.1f} turns a second", 5.3 < a_second < 7.7)
         steps = numpy.diff([one["time"] for one in moving])
         true(f"steady: {steps.min():.2f} to {steps.max():.2f} seconds between them", steps.max() < 0.4)
-        true("it waited at the end", turns[-1]["time"] - moving[-1]["time"] > 0.8)
+        # It stops turning when the page is behind, so the last turn says nothing about it.
+        waited = ended - moving[-1]["time"]
+        true(f"it waited at the end: {waited:.2f} seconds", waited > 1.0)
         same_page(t.picture(seconds=20), page.expected(0, 3000))
         same("the page behind", t.page.heard(began, "key"), [])
 
@@ -344,7 +347,8 @@ def _(t):
             near = lambda at, place: at is not None and abs(at - middle(place)) < 30
             keys("tab")
             time.sleep(0.2)
-            true(f"a ring around Finish: {ringed(before)}", near(ringed(before), finish))
+            has = x().get_input_focus().focus
+            true(f"a ring around Finish: {ringed(before)}; the keyboard is with {getattr(has, 'id', has)}, the bar is {bar(t.app).handle} and the page {t.page.window}", near(ringed(before), finish))
             keys("right")
             time.sleep(0.2)
             true(f"a ring around Cancel: {ringed(before)}", near(ringed(before), cancel))

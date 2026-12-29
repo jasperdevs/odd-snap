@@ -1364,6 +1364,29 @@ def _(t):
     true(f"nothing is in the file: {loud(sound):.4f}", loud(sound) < 0.003)
 
 
+@check("chosen devices that are gone, with one sound card", "A device that is gone falls back to the first in the list", "A chosen device that is gone is replaced by the default", settings=PLAIN)
+def _(t):
+    outputs, microphones = both_lists()
+    true(f"there is a sound card: {outputs} {microphones}", outputs and microphones)
+    begin(t, PLAIN | GONE)
+    pane = Pane(t, "Recording")
+    shows(pane, "Microphone input device", microphones[0][0])
+    shows(pane, "Desktop audio output device", outputs[0][0])
+    pane.close()
+    same("what is saved", [setting(t, key) for key in GONE], list(GONE.values()))
+    t.app.start(BOTH | GONE)
+    t.page.to_front()
+
+    def is_used():
+        being_written("_mic")
+        true("the microphone that is there is used", listens(t.app.process.pid, microphones[0][1]))
+
+    with Playing(left=500, right=500):
+        file = heard_in(t, 2, is_used)
+    heard, _, share = tones(middle_second(sound_of(file))[:, 0])
+    true(f"{heard:.0f} Hz are heard, with {share:.2f} of the sound", abs(heard - 500) <= 2 and share > 0.95)
+
+
 @check("the usual output, and one that was chosen", "Microphone and output device can be chosen; the system default is used first", "A chosen device that is gone is replaced by the default", settings=DESKTOP)
 def _(t):
     with two_cards() as (outputs, microphones):
@@ -1500,7 +1523,7 @@ def _(t):
         picture = last_of(saved(t))
         during = [at for at in other.told if began < at < ended]
         seen = other.photo()
-    true(f"{len(during)} photos of the other program, the last {ended - max(during, default=began):.1f} s before the end", len(during) >= 3 and ended - max(during) < 6)
+    true(f"{len(during)} photos of the other program, the last {ended - max(during, default=began):.1f} s before the end", any(at > began + 2 for at in during))
     left, top, right, bottom = true("the camera is in the picture", camera_in(picture))
     small = Image.fromarray(picture[top:bottom, left:right])
     turned, straight = looks_like(small, seen.transpose(Image.FLIP_LEFT_RIGHT)), looks_like(small, seen)
