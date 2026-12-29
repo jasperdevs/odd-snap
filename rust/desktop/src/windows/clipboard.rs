@@ -175,9 +175,17 @@ pub fn picture() -> Result<Option<Image>, String> {
     };
     match (file, dib) {
         (Some(file), _) => open::file(&file).map(Some),
-        (None, Some(dib)) => open::read(&bitmap_file(&dib).ok_or("the copied picture is broken")?).map(Some),
+        (None, Some(dib)) => open::read(&bitmap_file(&dib).ok_or("the copied picture is broken")?).map(visible).map(Some),
         (None, None) => Ok(None),
     }
+}
+
+/// Some programs leave the place for "see-through" empty, and then all of the picture would be.
+fn visible(mut picture: Image) -> Image {
+    if picture.pixels.iter().all(|pixel| pixel >> 24 == 0) {
+        picture.pixels.iter_mut().for_each(|pixel| *pixel |= 0xFF00_0000);
+    }
+    picture
 }
 
 /// What the clipboard has is a file without the start that says where the pixels are.
@@ -194,7 +202,13 @@ fn bitmap_file(dib: &[u8]) -> Option<Vec<u8>> {
         _ => 0,
     };
     let colors = if colors == 0 && bits <= 8 { 1 << bits } else { colors.min(256) };
-    let start = 14 + header.checked_add(masks + colors * 4)?;
+    let start = header.checked_add(14 + masks + colors * 4)?;
+    // One that says it is much larger than what is there would take all the memory before it turns out to be broken.
+    let (wide, high) = (u64::from((number(4)? as i32).unsigned_abs()), u64::from((number(8)? as i32).unsigned_abs()));
+    let needs = (wide * u64::from(bits)).div_ceil(32).checked_mul(4 * high)?;
+    if matches!(packing, 0 | 3 | 6) && needs / 2 > dib.len() as u64 {
+        return None;
+    }
     let mut file = b"BM".to_vec();
     for n in [dib.len() as u32 + 14, 0, start] {
         file.extend(n.to_le_bytes());
@@ -217,6 +231,48 @@ mod tests {
     #[test]
     fn very_large_pictures_have_no_png() {
         assert!(has_png(4000 * 3000) && !has_png(4000 * 3001));
+    }
+
+    #[test]
+    fn a_picture_that_only_forgot_to_say_so_is_not_see_through() {
+        // A header with a place for it, which says 0 everywhere.
+        let (mut dib, colors) = (vec![0; 124], [0x0010_2030_u32, 0x0040_5060]);
+        for (at, number) in [(0, 124_u32), (4, 2), (8, 1), (12, 1 | 32 << 16), (16, 3), (40, 0xFF_0000), (44, 0xFF00), (48, 0xFF), (52, 0xFF00_0000)] {
+            dib[at..at + 4].copy_from_slice(&number.to_le_bytes());
+        }
+        dib.extend(colors.iter().flat_map(|color| color.to_le_bytes()));
+        let picture = visible(open::read(&bitmap_file(&dib).unwrap()).unwrap());
+        assert_eq!(picture.pixels, [0xFF10_2030, 0xFF40_5060]);
+        let half = Image { pixels: vec![0, 0x8012_3456], width: 2, height: 1 };
+        assert_eq!(visible(half.clone()), half);
+    }
+
+    #[test]
+    fn a_damaged_copied_picture_is_refused() {
+        let whole = Image { pixels: (0..600).map(|i: u32| i.wrapping_mul(2_654_435_761)).collect(), width: 30, height: 20 }.dib();
+        let mut dice = 1_u64;
+        let mut roll = |most: usize| {
+            dice = dice.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (dice >> 33) as usize % most
+        };
+        for _ in 0..2000 {
+            let mut dib = whole.clone();
+            for _ in 0..=roll(4) {
+                // Mostly in the header.
+                let end = if roll(4) == 0 { dib.len() } else { 44 };
+                let at = roll(end);
+                let any = roll(256) as u8;
+                dib[at] = [0, 1, 0x7F, 0x80, 0xFF, any][roll(6)];
+            }
+            if roll(4) == 0 {
+                let length = roll(dib.len());
+                dib.truncate(length);
+            }
+            // Read or not, but it does not end here.
+            if let Some(Ok(picture)) = bitmap_file(&dib).map(|file| open::read(&file)) {
+                assert_eq!(picture.pixels.len(), picture.width as usize * picture.height as usize);
+            }
+        }
     }
 
     #[test]

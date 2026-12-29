@@ -902,7 +902,7 @@ def _(t):
     same("the bar", bar_names(t), [*ALL_TOOLS, "Color", "Close"])
 
 
-@check("a bar that is too long", "If the bar is longer than the monitor minus 16 px, its last tools move to More", settings=EVERYTHING | {"CaptureDockSide": 2})
+@check("a bar that is too long", "If the bar is longer than the monitor minus 16 px, its last tools move to More", "Tools that do not fit the width move into More tools, last one first", settings=EVERYTHING | {"CaptureDockSide": 2})
 def _(t):
     left, top, right, bottom = work_area()
     t.app.capture()

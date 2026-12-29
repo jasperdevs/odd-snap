@@ -479,7 +479,7 @@ def _(t):
         wait(f"{key} is used", lambda: shortcut(t, "Center") == (0, code))
 
 
-@check("Print Screen and Pause in the setup", settings=NEW, fresh=True)
+@check("Print Screen and Pause in the setup", "Print Screen and Pause are read when let go", settings=NEW, fresh=True)
 def _(t):
     set_up_window(t)
     press(t, "Center capture")
@@ -1161,7 +1161,7 @@ def _(t):
         same("the version that was seen", t.app.settings()["LastNewsSeen"], "v0.1.0")
 
 
-@check("no news after the setup", "Not shown to someone who just did setup", settings=NEW, fresh=True)
+@check("no news after the setup", "Not shown to someone who just did setup", "Version whose news was last shown", settings=NEW, fresh=True)
 def _(t):
     with Internet(t, "refuse") as net:
         t.app.start(NEW | {"ShowNewsAfterUpdate": True}, is_new=True)

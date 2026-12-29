@@ -960,7 +960,7 @@ def own_words(t, words, rows, stay=()):
     return hides(t, rows, stay)
 
 
-@check("own words", "Own words are split by comma, semicolon or new line", "A match covers the whole word", "* in an own word stands for any letters", settings=READ)
+@check("own words", "Own words are split by comma, semicolon or new line", "A match covers the whole word", "* in an own word stands for any letters", "Words to hide: comma list, * stands for any characters, default empty", settings=READ)
 def _(t):
     own_words(t, "Margaret, Rosewood; Falcon\nwinter", [["Name", "Margaret", "today"], ["Street", "Rosewood", "today"], ["Bird", "Falcon", "today"], ["Place", "midwinterland", "today"]], [["Season", "Summer", "today"]])
     own_words(t, "proj-*, *@corp.example", [["Plan", "proj-lighthouse", "today"], ["Mail", "someone@corp.example", "today"]], [["Plan", "project", "today"], ["Mail", "someone@garden.test", "today"]])

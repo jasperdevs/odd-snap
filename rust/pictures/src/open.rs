@@ -121,6 +121,38 @@ mod tests {
     }
 
     #[test]
+    fn a_damaged_file_is_refused_or_partly_shown() {
+        let photo = Image { pixels: (0..90 * 60).map(|i: u32| i.wrapping_mul(2_654_435_761) | 0xFF00_0000).collect(), width: 90, height: 60 };
+        let mut whole: Vec<_> = [Format::Png, Format::Bmp, Format::Jpeg].map(|format| photo.file(format, 80).unwrap()).into();
+        whole.push(webp::write(&photo).unwrap());
+        let mut gif = Vec::new();
+        let frame = image::Frame::new(image::RgbaImage::from_pixel(90, 60, image::Rgba([9, 90, 200, 255])));
+        image::codecs::gif::GifEncoder::new(&mut gif).encode_frames([frame.clone(), frame]).unwrap();
+        whole.push(gif);
+        let mut dice = 7_u64;
+        let mut roll = |most: usize| {
+            dice = dice.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (dice >> 33) as usize % most
+        };
+        for _ in 0..6000 {
+            let mut file = whole[roll(whole.len())].clone();
+            for _ in 0..=roll(5) {
+                let end = if roll(3) == 0 { file.len() } else { 70 };
+                let at = roll(end);
+                let any = roll(256) as u8;
+                file[at] = [0, 1, 0x7F, 0x80, 0xFF, any][roll(6)];
+            }
+            if roll(4) == 0 {
+                let length = roll(file.len());
+                file.truncate(length);
+            }
+            if let Ok(picture) = read(&file) {
+                assert_eq!(picture.pixels.len(), picture.width as usize * picture.height as usize);
+            }
+        }
+    }
+
+    #[test]
     fn a_photo_is_turned_as_the_camera_was_held() {
         // What a camera writes when it is held upright: turn it to the right.
         let mut exif = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0".to_vec();
