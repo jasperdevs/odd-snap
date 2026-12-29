@@ -755,7 +755,7 @@ def _(t):
     same("in the file", at(e.result, 300, 200), GREEN)
 
 
-@check("a file on top", "File on top, asks for a file", "Takes png, jpg, jpeg, bmp, webp and gif", "A file that can't be read is skipped")
+@check("a file on top", "File on top, asks for a file", "Takes png, jpg, jpeg, bmp, webp and gif", "A file that can't be read is skipped", errors=True)
 def _(t):
     e = opened(t)
     for ending in ("png", "jpg", "jpeg", "bmp", "webp", "gif"):

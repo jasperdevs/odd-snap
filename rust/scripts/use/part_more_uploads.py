@@ -956,7 +956,7 @@ def _(t):
             same("the fields", (sorted(form), form["size"][1]), (["image_file", "size"], b"auto"))
             with Image.open(io.BytesIO(form["image_file"][1])) as picture:
                 same("the area that was chosen", place_of(picture.convert("RGB")), (300, 300, 460, 390))
-            row = row_of(t, file)
+            row = row_soon(t, file)
             same("history", (row["kind"], row["upload_provider"]), (2, "Remove.bg"))
         finally:
             slow.go()

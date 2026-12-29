@@ -22,9 +22,6 @@ from part_recording import AREA, PLAIN, about, is_from, saved, stop, tell  # noq
 # Those checks belong to the other part.
 del CHECKS[_before:]
 
-NOT_OURS = "not a problem of OddSnap: "
-
-
 # The second display. All places are pixels as in base.py; the program counts in points.
 
 SECOND = (1280, 800)
@@ -646,17 +643,25 @@ def _(t):
         t.app.start(DESKTOP | {"RecordingFormat": number})
         t.page.to_front()
 
+        players = []
+
         def meanwhile():
+            # Here macOS gives nothing of a player that was there before, see the check of whose sound it gives.
+            players.append(helper("tone", left=440, right=660, loud=0.3, device=None, area=[0, 640, 40, 680]))
             same("channels, rate and bits", being_written("_desktop")[0], (2, RATE, 16))
             same("a file for the microphone", [name for name in videos() if "_mic" in name], [])
 
-        with usual(), playing(440, 660):
-            file = record(t, meanwhile)
+        with usual():
+            try:
+                file = record(t, meanwhile, 4)
+            finally:
+                for one in players:
+                    one.close()
         same("files that are left", videos(), [f"shot.{ending}"])
         same("the sound", sound_facts(file), [(codec, str(RATE), 2)])
         sound = sound_of(file)
-        heard(f"left in {ending}", sound[:, 0], 440, 660)
-        heard(f"right in {ending}", sound[:, 1], 660, 440)
+        heard(f"left in {ending}", sound[-3 * RATE:, 0], 440, 660)
+        heard(f"right in {ending}", sound[-3 * RATE:, 1], 660, 440)
         length = about(file).length
         true(f"it is as long as the picture: {len(sound) / RATE:.2f} and {length:.2f}", abs(len(sound) / RATE - length) < 0.35)
         t.app.calm()
@@ -664,18 +669,35 @@ def _(t):
         copy()
 
 
+@check("the sound of a program that played before the recording", settings=DESKTOP)
+def _(t):
+    # Most people start music first. On GitHub's machines macOS gave nothing of it, and nobody knows yet whose fault that is.
+    with usual(), playing(440, 660):
+        file = record(t)
+    heard("what played before", sound_of(file)[:, 0], 440, 660)
+
+
 @check("microphone and desktop together", "Both together are mixed at full loudness", settings=BOTH | {"MicrophoneDeviceId": OTHER})
 def _(t):
-    def meanwhile():
-        time.sleep(1)
-        # The microphone hears only what is played to its own card.
-        heard("the microphone", being_written("_mic")[1][:, 0], 900, 440)
-        heard("the desktop", being_written("_desktop")[1][:, 0], 440)
+    players = []
 
-    with usual(), playing(440, 440, 0.3), playing(900, 900, 0.3, OTHER):
-        file = record(t, meanwhile)
+    def meanwhile():
+        # Only once it records, as in the check before.
+        players.append(helper("tone", left=440, right=440, loud=0.3, device=None, area=[0, 640, 40, 680]))
+        time.sleep(2.5)
+        # The microphone hears only what is played to its own card.
+        heard("the microphone", being_written("_mic")[1][-RATE:, 0], 900, 440)
+        heard("the desktop", being_written("_desktop")[1][-RATE:, 0], 440)
+
+    with usual(), playing(900, 900, 0.3, OTHER):
+        try:
+            file = record(t, meanwhile, 3)
+        finally:
+            for one in players:
+                one.close()
     same("tracks with sound", len(sound_facts(file)), 1)
-    sound = sound_of(file)[:, 0]
+    # The end, where both are.
+    sound = sound_of(file)[-3 * RATE:, 0]
     for tone in (440, 900):
         heard("the video", sound, tone)
     true(f"it is not turned down: {strength(sound[RATE // 2:RATE * 3 // 2], 440):.3f}", strength(sound[RATE // 2:RATE * 3 // 2], 440) > 0.2)
@@ -709,6 +731,19 @@ def _(t):
     true(f"nothing of OddSnap is in the sound of the desktop: {levels['desktop']:.4f}", levels["desktop"] < 0.003)
 
 
+def shown_lights(area, seconds):
+    """How often macOS itself shows the light in this time, to tell it from a picture that is missing in the video."""
+    left, top, right, bottom = area
+    middle = ((left + right) // 2 - 8, (top + bottom) // 2 - 8, (left + right) // 2 + 8, (top + bottom) // 2 + 8)
+    end, count, was_white = time.time() + seconds, 0, True
+    while time.time() < end:
+        is_white = pixels(view(middle)).mean() > 200
+        count += is_white and not was_white
+        was_white = is_white
+        time.sleep(0.02)
+    return count
+
+
 def starts_of(level, at):
     """When it gets high."""
     is_high = level > max(level.max() / 2, 1e-6)
@@ -721,7 +756,7 @@ def _(t):
         # Nothing plays yet.
         time.sleep(2)
         lights.append(helper("beeps", area=[value / scale() for value in AREA]))
-        time.sleep(4)
+        print(f"      in 4 seconds macOS itself showed the light {shown_lights(AREA, 4)} times")
         t.app.press("Pause")
         t.app.part("Resume")
         time.sleep(3.4)
@@ -903,7 +938,7 @@ NOTHING = {"WindowDetection": 0, "ShowCaptureMagnifier": False, "ShowCrosshairGu
 
 
 def bar_of_tools(t):
-    parts = [t.app.part(name) for name in ("Rectangle select", "Close")]
+    parts = [t.app.part(name) for name in ("Select", "Close")]
     return min(part.area[0] for part in parts), min(part.area[1] for part in parts), max(part.area[2] for part in parts), max(part.area[3] for part in parts)
 
 
@@ -1030,18 +1065,19 @@ def _(t):
         # Words can be left of them.
         middle = middle_of(ends[0][:2] + ends[1][2:])[0]
         true(f"and near its middle: {middle}", abs(middle - middle_of(d.second.work)[0]) < SECOND[0] / 6)
-        beside_it, far = d.place(100, 660, 700, 100), (100, 600, 700, 740)
         keys("esc")
         is_away(t, d.second)
-        before = view(beside_it), view(far)
         open_over(t, d.second, "record")
         drag(*area)
         stop_button = t.app.part("Stop", seconds=12)
         true(f"the bar {stop_button.around} is there too", is_in(stop_button.around, d.second.area))
         time.sleep(1)
-        dark = [pixels(view(place)).mean() / pixels(old).mean() for place, old in zip((beside_it, far), before)]
-        true(f"it is dark around it: {dark[0]:.2f}", dark[0] < 0.85)
-        true(f"but not on the main one: {dark[1]:.3f}", abs(dark[1] - 1) < 0.02)
+        # macOS leaves the dark windows out of every picture, so only where they are can be seen.
+        (left, top, right, bottom), (x, y, end_x, end_y) = d.second.area, area
+        there = {window.area for window in t.app.windows()}
+        dark = {(left, top, right, y), (left, end_y, right, bottom), (left, y, x, end_y), (end_x, y, right, end_y)}
+        true(f"it is dark around it: {there}", dark <= there)
+        same("windows on the main one, which stays as it is", [one for one in there if one[0] < d.main.area[2]], [])
         time.sleep(1)
         stop(t)
         file = saved(t)

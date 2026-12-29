@@ -345,6 +345,8 @@ def _(t):
             middle = lambda place: (place[0] + place[2]) / 2
             before = screen(bar(t.app).area)
             near = lambda at, place: at is not None and abs(at - middle(place)) < 30
+            # The window manager can give it to the page for a moment.
+            wait_or_not(lambda: getattr(x().get_input_focus().focus, "id", None) == bar(t.app).handle, 3)
             keys("tab")
             time.sleep(0.2)
             has = x().get_input_focus().focus

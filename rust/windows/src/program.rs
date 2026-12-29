@@ -116,10 +116,12 @@ pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> Ex
         }
         Start::Uninstall => return if program.uninstall().is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE },
         Start::Update(package) => {
-            if updates::apply(&program.copy, &package, Some(arguments)).is_ok() {
+            // The updater ends every copy, and what is not saved there would be lost. Then the next start does it.
+            let runs = matches!(OnlyOne::take(&program.names), Ok(None));
+            if !runs && updates::apply(&program.copy, &package, Some(arguments)).is_ok() {
                 return ExitCode::SUCCESS;
             }
-            // The old version still works.
+            // This version still works, and what was asked for is passed on below.
             oddsnap_setup::Normal { asked: Asked::from_arguments(arguments), ..Default::default() }
         }
         Start::Normal(normal) => normal,

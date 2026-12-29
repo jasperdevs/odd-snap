@@ -1,6 +1,7 @@
 """The pages of the settings with everything on them, uploads to a server of this file on this Mac, languages, light and
 dark, and frames and shapes of backgrounds. Many checks are those of Windows, see part_more_capture.py."""
 import atexit
+import ctypes
 import socket
 import ssl
 import tempfile
@@ -431,17 +432,21 @@ def _(t):
 
 @contextmanager
 def look_of_macos(dark):
-    """As the switch in the settings of macOS does it, and back again."""
-    from Foundation import NSDistributedNotificationCenter
-    read = lambda: subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True).stdout.strip()
+    """As the switch in the settings of macOS does it, and back again. Writing AppleInterfaceStyle is not enough: Apple's own
+    controls and the menu bar stay as they were."""
+    macos = ctypes.CDLL("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight")
+    is_dark, set_dark = macos.SLSGetAppearanceThemeLegacy, macos.SLSSetAppearanceThemeLegacy
+    is_dark.restype, is_dark.argtypes, set_dark.restype, set_dark.argtypes = ctypes.c_bool, [], None, [ctypes.c_bool]
+    read = lambda: subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True).stdout.strip() == "Dark"
 
-    def to(style):
-        subprocess.run(["defaults", *(("write", "-g", "AppleInterfaceStyle", style) if style else ("delete", "-g", "AppleInterfaceStyle"))], capture_output=True)
-        NSDistributedNotificationCenter.defaultCenter().postNotificationName_object_userInfo_deliverImmediately_("AppleInterfaceThemeChangedNotification", None, None, True)
+    def to(wanted):
+        set_dark(wanted)
+        wait(f"{NOT_OURS}macOS is dark: {wanted}", lambda: is_dark() == read() == wanted, 6)
+        time.sleep(0.5)
 
-    before = read()
-    to("Dark" if dark else "")
+    before = is_dark()
     try:
+        to(dark)
         yield
     finally:
         to(before)
@@ -550,13 +555,27 @@ class Files:
         return getattr(os, name)
 
 
+class Hole:
+    """A file with nothing in it, as `win32file` makes them."""
+
+    def __init__(self, path):
+        self.file = open(path, "wb")
+
+    def Close(self):
+        self.file.close()
+
+
+HOLES = SimpleNamespace(
+    GENERIC_WRITE=0, CREATE_ALWAYS=0, FILE_BEGIN=0, CreateFile=lambda path, *_: Hole(path), DeviceIoControl=lambda *_: None,
+    SetFilePointer=lambda one, at, _: one.file.seek(at), SetEndOfFile=lambda one: one.file.truncate(),
+)
 KIND = {"button": "AXButton", "combo box": "AXPopUpButton", None: None}
 uploads = borrow("uploads", [
     "a capture goes to the own server", "answers of other shapes", "headers that would break the request", "addresses without https are refused", "what a server says is wrong", "the own words of a server",
     "a server that is not there", "nothing is chosen", "a host that is not set up", "a capture that is deleted while it uploads",
     "a large file asks first", "S3 and those like it", "Immich", "Azure Blob", "FTP", "files over the limit", "uploading from history",
     "an upload from history that fails", "no host for an upload from history", "the test", "a test without an answer", "the window is closed during a test", "a port that is no number",
-], certificate=certificate, link_of=link_of, row_of=row_of, open_uploads=open_uploads, service=service, page_tab=lambda t, name: t.app.go_to(name), fill_in=fill_in, os=Files(),
+], certificate=certificate, link_of=link_of, row_of=row_of, open_uploads=open_uploads, service=service, page_tab=lambda t, name: t.app.go_to(name), fill_in=fill_in, os=Files(), win32file=HOLES,
     into_view=lambda t, name, kind=None: shared.PartLike(t.app.control(name, kind=KIND[kind])), test_upload=lambda t: t.app.control("Test upload", kind="AXButton").click())
 
 

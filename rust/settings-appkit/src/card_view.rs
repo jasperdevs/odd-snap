@@ -372,7 +372,9 @@ impl CardView {
                 }
                 // The marks only have pictures, so the card says what they mean.
                 let more_words = [&info.plays, &info.mark.as_ref().map(|(_, says)| says.clone()), &info.provider.as_ref().map(|(_, says)| says.clone())];
-                let words = info.lines.iter().map(|line| line.text.clone()).chain(more_words.into_iter().flatten().cloned());
+                // Nobody hears that it is red.
+                let lines = info.lines.iter().map(|line| if line.is_error { format!("{}: {}", line.name, line.text) } else { line.text.clone() });
+                let words = lines.chain(more_words.into_iter().flatten().cloned());
                 let words = NSString::from_str(&words.collect::<Vec<_>>().join(", "));
                 // SAFETY: the value can be a text.
                 unsafe { self.setAccessibilityValue(Some(&words)) };

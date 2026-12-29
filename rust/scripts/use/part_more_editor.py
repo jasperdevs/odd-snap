@@ -630,7 +630,8 @@ def _(t):
     same("and nothing after its end", start, len(data))
     same("files beside it", [one.name for one in file.parent.iterdir() if one.is_file()], [file.name])
     Pane(t, "Capture").flip("Keep drawings changeable", "KeepDrawingsChangeable", False)
-    wait("the drawings are gone", lambda: not (DATA / "drawings").exists() or not any((DATA / "drawings").iterdir()))
+    # The folder goes too, also while it is looked at.
+    wait("the drawings are gone", lambda: not list((DATA / "drawings").glob("*")))
     true("the picture stays", file.exists())
     same("with its line", at(Image.open(file).convert("RGB"), 130, 60), RED)
 

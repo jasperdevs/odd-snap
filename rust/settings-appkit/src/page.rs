@@ -353,7 +353,7 @@ impl Built {
 
     /// Something has another size, or is shown or hidden now.
     pub fn changed(&self) {
-        self.sheet.setNeedsLayout(true);
+        self.place();
     }
 
     pub fn place(&self) {

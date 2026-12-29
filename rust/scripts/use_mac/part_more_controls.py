@@ -9,6 +9,11 @@ import sys
 if __name__ == "__main__":
     from AppKit import NSApplication, NSBackingStoreBuffered, NSColor, NSMakeRect, NSScreen, NSWindow
 
+    class Free(NSWindow):
+        def constrainFrameRect_toScreen_(self, area, _):
+            """It stays under the menu bar and the Dock."""
+            return area
+
     main = NSScreen.screens()[0]
     scale, high = main.backingScaleFactor(), main.frame().size.height
     app = NSApplication.sharedApplication()
@@ -16,12 +21,12 @@ if __name__ == "__main__":
     shown = []
     for title, (left, top, right, bottom), color, alpha in json.loads(sys.argv[1]):
         area = NSMakeRect(left / scale, high - bottom / scale, (right - left) / scale, (bottom - top) / scale)
-        # Without a title macOS lets it go under the menu bar.
-        window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(area, 0, NSBackingStoreBuffered, False)
+        window = Free.alloc().initWithContentRect_styleMask_backing_defer_(area, 0, NSBackingStoreBuffered, False)
         window.setTitle_(title)
         window.setHasShadow_(False)
         window.setBackgroundColor_(NSColor.colorWithDeviceRed_green_blue_alpha_(*(part / 255 for part in color), 1))
         window.setAlphaValue_(alpha)
+        window.setFrame_display_(area, True)
         window.orderFrontRegardless()
         shown.append(window)
     app.activateIgnoringOtherApps_(True)
@@ -247,14 +252,15 @@ class Own:
         self.windows = windows
 
     def __enter__(self):
-        self.process = subprocess.Popen([sys.executable, __file__, json.dumps(self.windows)])
+        self.process = subprocess.Popen([sys.executable, __file__, json.dumps(self.windows)], stderr=subprocess.PIPE, text=True)
         wanted = {tuple(area) for _, area, _, alpha in self.windows if alpha}
         try:
             wait("the windows of the other program", lambda: wanted <= {window.area for window in windows_of(self.process.pid)}, 20)
             wait("it has the keyboard", lambda: front() == self.process.pid)
-        except Exception:
+        except Fail as why:
+            there = [window.area for window in windows_of(self.process.pid)]
             self.__exit__()
-            raise
+            raise Fail(f"{why}; wanted {wanted}, but {there}; {self.process.stderr.read()[-600:]}") from None
         time.sleep(0.3)
         return self
 
@@ -323,11 +329,37 @@ class Flashes:
         self.thread.join()
 
 
+@contextmanager
+def movement(t):
+    """The machines of GitHub have "Reduce motion" turned on, and then OddSnap has no flash. A program asks for it when it
+    starts, so this asks with a new one and starts OddSnap again."""
+    names = (("com.apple.universalaccess", "reduceMotion"), ("com.apple.Accessibility", "ReduceMotionEnabled"))
+    ask_macos = "from AppKit import NSWorkspace; print(int(NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion()))"
+    is_less = lambda: subprocess.run([sys.executable, "-c", ask_macos], capture_output=True, text=True).stdout.strip() != "0"
+
+    def to(value):
+        for domain, name in names:
+            subprocess.run(["defaults", "write", domain, name, "-bool", value], capture_output=True)
+        time.sleep(0.5)
+
+    if not is_less():
+        yield
+        return
+    to("false")
+    try:
+        if is_less():
+            raise Fail(f"{NOT_OURS}macOS allows no movement on this machine, so there is no flash")
+        t.app.start(t.app.wanted)
+        t.page.to_front()
+        yield
+    finally:
+        to("true")
+        t.app.stop()
+
+
 @check("the flash comes and goes", "The flash is gone after 0.8 seconds", settings={"DisableAnimations": False})
 def _(t):
-    from AppKit import NSWorkspace
-    true("macOS itself allows movement on this machine", not NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion())
-    with Flashes(t) as seen:
+    with movement(t), Flashes(t) as seen:
         t.app.capture()
         t.app.take()
         done = time.time()
@@ -341,6 +373,11 @@ def _(t):
 
 @check("clicks go through the flash", "Clicks go through the flash", settings={"DisableAnimations": False})
 def _(t):
+    with movement(t):
+        click_in_the_flash(t)
+
+
+def click_in_the_flash(t):
     x, y = (FREE[0] + FREE[2]) // 2, (FREE[1] + FREE[3]) // 2
     for attempt in range(6):
         t.app.capture()
@@ -548,7 +585,9 @@ def _(t):
     left, top, _, bottom = window.area
     resize(window.handle, left, top, round(300 * scale()), bottom - top)
     now = t.app.window("General")
-    same("how wide it still is", now.size[0], round((232 + 484) * scale()))
+    # There can be a line between the two.
+    wide = now.size[0] / scale()
+    true(f"how wide it still is: {wide:g}", 232 + 484 <= wide <= 232 + 484 + 1)
     t.app.go_to("Previews")
     same("the title", t.app.window("Previews").size[0], now.size[0])
 
@@ -653,8 +692,9 @@ def _(t):
     for page in PAGES:
         t.app.go_to(page)
         for part in t.app.parts(page):
-            # The three buttons of the window have no name on any Mac, only a kind.
-            if part.kind not in NAMED or not part.is_shown or str(ask(part.element, "AXSubrole") or "") in ("AXCloseButton", "AXMinimizeButton", "AXFullScreenButton", "AXZoomButton"):
+            # The three buttons of the window and the parts of a scroll bar have no name on any Mac, only a kind.
+            if part.kind not in NAMED or not part.is_shown or str(ask(part.element, "AXSubrole") or "") in (
+                    "AXCloseButton", "AXMinimizeButton", "AXFullScreenButton", "AXZoomButton", "AXIncrementArrow", "AXDecrementArrow", "AXIncrementPage", "AXDecrementPage"):
                 continue
             count += 1
             if not part.names and not part.help and ask(part.element, "AXTitleUIElement") is None:

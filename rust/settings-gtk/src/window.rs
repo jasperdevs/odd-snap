@@ -42,6 +42,8 @@ pub struct Start {
 struct Shell {
     /// The menu and the page side by side, or one of them in a narrow window.
     both: adw::Leaflet,
+    /// The half with the page. The last child of `both` is not always this one: that has parts of its own.
+    right: gtk4::Box,
     menu: gtk4::ListBox,
     search: gtk4::SearchEntry,
     found: gtk4::ListBox,
@@ -413,7 +415,7 @@ impl Window {
         };
         folded(&both);
         both.connect_folded_notify(folded);
-        Shell { both, menu, search, found, left, title, problem, host }
+        Shell { both, right, menu, search, found, left, title, problem, host }
     }
 
     fn shell(&self) -> Rc<Shell> {
@@ -1128,9 +1130,8 @@ pub fn mark(widget: &gtk4::Widget) {
 }
 
 impl Shell {
-    /// The half with the page.
     fn right(&self) -> gtk4::Widget {
-        self.both.last_child().expect("the page is in it")
+        self.right.clone().upcast()
     }
 }
 

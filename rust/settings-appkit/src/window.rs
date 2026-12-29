@@ -132,11 +132,13 @@ pub fn open(start: Start) -> Result<(), Error> {
     let window = Window::new(start, here);
     OPEN.set(Some(window.clone()));
     window.fill(page);
+    // By hand, because `center` takes the main screen for a window that was never shown.
     if let Some(screen) = pointed_screen(here) {
-        window.window.setFrameOrigin(screen.visibleFrame().origin);
+        let (free, size) = (screen.visibleFrame(), window.window.frame().size);
+        // As macOS has it: a little above the middle.
+        let (x, y) = ((free.size.width - size.width) / 2.0, (free.size.height - size.height) * 0.75);
+        window.window.setFrameOrigin(NSPoint::new((free.origin.x + x).round(), (free.origin.y + y).round()));
     }
-    // Of the screen where it is.
-    window.window.center();
     // Not the field to search in, which would be the first.
     if let Some(side) = &*window.side.borrow() {
         window.window.setInitialFirstResponder(Some(&side.list));
@@ -443,7 +445,6 @@ impl Window {
         let built = self.built.borrow().get(&p).cloned();
         if let Some(built) = built {
             built.unfold(fold, None);
-            built.place();
         }
     }
 
@@ -542,8 +543,6 @@ impl Window {
         self.keep(p, |view| view.at == at);
         let next = self.values().next_after(setting).filter(|_| self.values().read(setting) != before);
         let Some(built) = self.shown_page().filter(|_| next.is_some()) else { return };
-        // It can be there only since now.
-        built.place();
         let view = built.controls().find(|view| Some(view.control.setting) == next && view.is_shown.get());
         if let Some(first) = view.and_then(|view| view.piece.first()) {
             self.focus(first);

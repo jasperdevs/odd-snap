@@ -38,7 +38,11 @@ def _(t):
     e.draw(300, 60, 380, 120)
     e.draw(420, 60, 500, 120)
     # Below the bar for text, which has a red dot.
-    letters = lambda: editor.red_in(e.seen(), 40, 102, 280, 150)
+    # Not the gray "Type here..." that comes when there are none.
+    def letters():
+        seen = pixels(e.seen())[102:150, 40:280].astype(int)
+        return int((seen[..., 0] - seen[..., 1] > 100).sum())
+
     second = lambda: editor.red_in(e.seen(), 410, 50, 510, 130)
     editor.typing(e, "HHHHH")
     true(f"both are there: {letters(), second()}", letters() > 400 and second() > 300)
@@ -153,8 +157,12 @@ def _(t):
     # Those with an area for something else.
     press("ScrollCapture")
     wait("the screen to choose an area", t.app.overlay)
-    hint = t.app.part("Drag to select scrolling area", window="OddSnap")
-    true(f"the words at {hint.area} are at the top, in the middle", hint.top < 80 and abs(hint.middle[0] - monitor()[0] / 2) < 120)
+    # The words are only drawn, so a program finds none of them.
+    time.sleep(0.4)
+    middle = monitor()[0] // 2
+    around = pixels(screen((middle - 90, 28, middle + 90, 46))).astype(int)
+    light, dark = float((around.min(axis=-1) > 235).mean()), int((around.max(axis=-1) < 90).sum())
+    true(f"words on a light panel at the top, in the middle: {light:.2f} light, {dark} dark pixels", light > 0.6 and dark > 100)
     leave()
     for shortcut, ending in (("alt+shift+r", None), ("_recordGif", ".gif")):
         press(shortcut) if shortcut in TOGETHER else keys(shortcut)
@@ -492,9 +500,15 @@ def _(t):
     films.without_ffmpeg(t)
 
     def opened(times):
+        # A Windows that was asked once can take its own player the next time.
+        plays = lambda: next((one for one in windows_of() if "Media Player" in one.title and one.handle not in before), None)
         count = lambda: got.exists() and got.read_text(encoding="utf-8").lower().split("\n").count(video.path.lower()) >= times
         # Windows can ask first which program it is, because this one is new.
-        if wait(f"the other program got it {times} times, or Windows asks", lambda: count() or past.question_which_app(t), 15) is not True:
+        found = wait(f"the other program got it {times} times, or Windows asks", lambda: count() or plays() or past.question_which_app(t), 40)
+        if isinstance(found, Window):
+            win32gui.PostMessage(found.handle, win32con.WM_CLOSE, 0, 0)
+            return
+        if found is not True:
             time.sleep(0.5)
             question = past.question_which_app(t)
             next(part for part in question if part.is_shown and part.name.startswith("Python")).click()
@@ -502,6 +516,7 @@ def _(t):
             next(part for part in question if part.is_shown and part.name == "Just once").click()
         wait(f"the other program got it {times} times", count, 15)
 
+    before = {one.handle for one in windows_of()}
     past.open_page(t, past.VIDEOS)
     past.card(t, "a video.mkv", "video").click()
     opened(1)
@@ -557,7 +572,10 @@ def _(t):
     t.app.message("Nothing to pin yet")
     card = shown.cards(t)[0].area
     title = t.app.part("Nothing to pin yet", window="OddSnap", kind="text")
-    true(f"the text at {title.left} starts 16 after the edge at {card[0]}", abs(title.left - card[0] - 16) <= 1)
+    # The icon before the text comes first.
+    row = pixels(screen((card[0] + 4, title.top, title.left - 2, title.bottom))).astype(int)
+    drawn = numpy.flatnonzero((abs(row - row[0, 0]).max(axis=-1) > 60).any(axis=0))
+    true(f"the icon starts 16 after the edge, or a little later: {drawn[:3] + 4}", len(drawn) and 15 <= drawn[0] + 4 <= 19)
     t.app.calm()
     pane = Pane(t, "Capture", large=False)
     # The menu at the side is 220 wide.
@@ -591,6 +609,9 @@ def _(t):
 
     def push(by):
         """Presses the button, moves this far and lets go."""
+        # The tip of the last time is gone after this.
+        move(20, 700)
+        time.sleep(0.5)
         x, y = layout.button("Save").middle
         move(x, y)
         time.sleep(0.3)
@@ -604,10 +625,13 @@ def _(t):
 
     push(1)
     true("1 pixel is a click, which picks it up", layout.spots())
-    layout.button("Save").click()
+    # Its tip has the same name.
+    button = lambda: next(part for part in layout.pane.all if part.name == "Save button" and part.is_shown and part.kind == "button")
+    layout.read()
+    button().click()
     time.sleep(0.8)
     if layout.spots():
-        part = layout.button("Save")
+        part = button()
         move(*part.middle)
         time.sleep(0.4)
         mouse_down()

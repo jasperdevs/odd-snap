@@ -2,7 +2,7 @@
 
 use crate::cards::Said;
 use crate::finder::LongList;
-use crate::look::{list_size, say, set_text, set_title, solid, Ink, Look};
+use crate::look::{color_danger, list_size, say, set_text, set_title, solid, Ink, Look};
 use crate::page::{At, Maker};
 use crate::places::{grid, Area};
 use crate::views::{on_act, on_typing, on_use, on_writing, put, size_of, Typing};
@@ -208,6 +208,7 @@ impl Piece {
                 if *danger && later.is_empty() {
                     button.setHasDestructiveAction(true);
                     button.setContentTintColor(Some(&NSColor::systemRedColor()));
+                    color_danger(&button);
                 }
                 Self::Button(button)
             }
@@ -478,6 +479,9 @@ impl Piece {
                     if let Some(control) = view.downcast_ref::<NSControl>().filter(|control| control.isEnabled() != is_enabled) {
                         control.setEnabled(is_enabled);
                     }
+                }
+                if let Self::Button(button) = self {
+                    color_danger(button);
                 }
             }
         }

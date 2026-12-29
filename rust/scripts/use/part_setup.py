@@ -12,6 +12,8 @@ from base import *
 FREE = (300, 300, 620, 480)
 SETUP, SETTINGS, NEWS, HOW = "OddSnap", "Settings", "What's new in OddSnap", "How it works"
 NEW = {"HasCompletedSetup": False}
+# Of another system.
+TWICE_CAN_BE_ONCE = False
 RECORDS = {"RecordingFormat": 1, "AdjustRecordingArea": False, "RecordingCountdownSeconds": 0}
 PICTURES = Path.home() / "Pictures"
 VERSION = "0.11.5"
@@ -287,8 +289,10 @@ def _(t):
     # Enter presses the main button.
     keys("enter")
     says(t, "Draw first, then capture")
-    # Twice at once is one page each.
+    # Twice at once is one page each. For GTK it can be one.
     t.app.part("Next", window=SETUP, kind="button").click(times=2)
+    if TWICE_CAN_BE_ONCE and not wait_or_not(lambda: "You're all set!" in t.app.text(SETUP), 2):
+        press(t, "Next")
     says(t, "You're all set!")
     same("Skip on the last page", t.app.find("Skip setup", window=SETUP, kind="button"), None)
     same("finished before the end", t.app.settings()["HasCompletedSetup"], False)

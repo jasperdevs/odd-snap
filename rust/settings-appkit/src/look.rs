@@ -11,7 +11,7 @@ use objc2::{msg_send, sel, AnyThread, MainThreadMarker};
 use objc2_app_kit::*;
 use objc2_core_foundation::{CFData, CFRetained};
 use objc2_core_graphics::{CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo};
-use objc2_foundation::{ns_string, NSData, NSInteger, NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{ns_string, NSData, NSInteger, NSMutableAttributedString, NSPoint, NSRange, NSRect, NSSize, NSString};
 use oddsnap_core::image::Image;
 use oddsnap_pages::{Icon, Picture, LOGO};
 
@@ -285,7 +285,21 @@ pub fn set_title(button: &NSButton, title: &str) {
     let new = NSString::from_str(title);
     if *button.title() != *new {
         button.setTitle(&new);
+        color_danger(button);
     }
+}
+
+/// A button that deletes says so in red. The tint of a button is only for its picture, so its words get the color here.
+/// Also called once it can be pressed or not.
+pub fn color_danger(button: &NSButton) {
+    if !button.hasDestructiveAction() {
+        return;
+    }
+    let title = NSMutableAttributedString::from_attributed_nsstring(&button.attributedTitle());
+    let color = if button.isEnabled() { NSColor::systemRedColor() } else { NSColor::disabledControlTextColor() };
+    // SAFETY: a color is what this attribute has, and the title is as long as it says.
+    unsafe { title.addAttribute_value_range(NSForegroundColorAttributeName, &color, NSRange::new(0, title.length())) };
+    button.setAttributedTitle(&title);
 }
 
 /// How high a text is when it is this wide.

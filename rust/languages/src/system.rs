@@ -87,7 +87,7 @@ fn named(text: &str, system: System, is_english: bool) -> String {
             let is_said_twice = after.starts_with(" system language");
             let is_about_language = is_said_twice || after.starts_with(" language");
             let new = match before {
-                "" => "The system",
+                _ if before.is_empty() || before.trim_end().ends_with(['.', '!', '?']) => "The system",
                 _ if is_about_language && before.ends_with("the ") => "system",
                 _ => "the system",
             };
@@ -129,6 +129,12 @@ fn after_plus(text: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sentence_begins_with_a_large_letter() {
+        let text = "Turn it off. Windows keeps it, and Windows is asked.";
+        assert_eq!(named(text, System::Linux, true), "Turn it off. The system keeps it, and the system is asked.");
+    }
 
     #[test]
     fn the_control_key_becomes_the_command_key() {

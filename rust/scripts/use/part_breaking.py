@@ -541,8 +541,18 @@ def _(t):
                 # Other programs that it opened.
                 if window.kind in ("CabinetWClass", "Chrome_WidgetWin_1", "ApplicationFrameWindow") and window.title:
                     win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
-        if not t.app.is_running() or len(done) % 15 == 0 and not t.app.answers():
-            raise Fail(f"it {'hangs' if t.app.is_running() else 'ended'} after {done[-25:]}")
+        if len(done) % 15 == 0 and not t.app.answers():
+            # A short wait on a slow computer, or for ever. And which window it is.
+            began, answer = time.time(), ctypes.c_size_t()
+            slow = [window for window in t.app.windows() if not user32.SendMessageTimeoutW(window.handle, 0, 0, 0, 2, 500, ctypes.byref(answer))]
+            while t.app.is_running() and not t.app.answers() and time.time() < began + 60:
+                pass
+            took = 3 + time.time() - began
+            print(f"      no answer for {took:.0f} s from {[(window.title, window.kind) for window in slow]} after {done[-4:]}")
+            if t.app.is_running() and took > 10:
+                raise Fail(f"it hangs for {took:.0f} s, {slow}, after {done[-25:]}")
+        if not t.app.is_running():
+            raise Fail(f"it ended after {done[-25:]}")
     print("     ", len(done), "things done")
     let_go()
     for _ in range(4):

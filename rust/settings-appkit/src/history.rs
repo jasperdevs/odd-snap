@@ -6,7 +6,7 @@ use crate::cards::{card, code_picture, Card, Said};
 use crate::dates::SystemDates;
 use crate::later::{guarded, later, on_main, Timer};
 use crate::lists::open_below;
-use crate::look::{announce, bits, high, say, set_text, set_title, Ink, Look};
+use crate::look::{announce, bits, color_danger, high, say, set_text, set_title, Ink, Look};
 use crate::places::Area;
 use crate::views::{keep, ns, on_act, on_typing, on_use, put, size_of, Room, Typing};
 use crate::window::{with, Window};
@@ -693,6 +693,7 @@ impl Gallery {
             set_title(button, label);
             say(button, &Said { tip: help.to_owned(), name: name.to_owned(), help: help.to_owned() });
             button.setEnabled(enabled);
+            color_danger(button);
         };
         let buttons = page.buttons(&texts);
         press(&controls.select, &buttons.select, &buttons.select_help, &buttons.select_help, buttons.can_select);

@@ -88,7 +88,7 @@ class PartLike:
                 "keyboard": lambda: bool(self.part.now("AXFocused"))}[word]()
 
     def click(self, button="left", times=1):
-        click(*self.middle, button, times)
+        self.part.click(button, times)
 
     def __repr__(self):
         return repr(self.part)
@@ -125,7 +125,8 @@ class AppLike:
         return [PartLike(part) for part in self._parts(window)]
 
     def text(self, window=None):
-        return "\n".join(name for part in self._parts(window) for name in part.names)
+        # A card of History is a button that says more than its name.
+        return "\n".join(name for part in self._parts(window) for name in [*part.names, *([str(part.value)] if part.kind == "AXButton" and part.value else [])])
 
     def find(self, *names, window=None, kind=None):
         # The rows of a menu are not in any window.

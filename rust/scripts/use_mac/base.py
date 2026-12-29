@@ -44,6 +44,7 @@ PAGES = ("General", "Previews", "Tools", "Capture", "Recording", "OCR", "Sticker
 EDITOR = "Edit picture"
 FREE = (300, 300, 620, 480)
 CHECKS = []
+NOT_OURS = "not a problem of OddSnap: "
 
 
 class Fail(AssertionError):
@@ -102,7 +103,7 @@ KEYS |= {letter: n for n, letter in enumerate("asdfhgzxcv|bqweryt123465=97-80]ou
 # Their keys, and the bit that says that they are held.
 HELD = {"cmd": (55, 1 << 20), "option": (58, 1 << 19), "ctrl": (59, 1 << 18), "shift": (56, 1 << 17)}
 # A keyboard sends these with the bit of the fn key, and the arrows as if they were on the number pad.
-ARROWS, FURTHER = {123, 124, 125, 126}, {115, 116, 117, 119, 121, *(KEYS[f"f{n}"] for n in range(1, 13))}
+ARROWS, FURTHER = {123, 124, 125, 126}, {115, 116, 117, 119, 121, 105, 107, 113, *(KEYS[f"f{n}"] for n in range(1, 13))}
 _held = set()
 _button = None
 _scale = None
@@ -490,7 +491,31 @@ class Part:
             self.area = frame(self.element) or self.area
         return self
 
+    def cross_above(self):
+        """The cross of a message or a preview of OddSnap that lies above it. On this small screen that can be."""
+        x, y = self.middle
+        if not self.window or not any(one.program == "OddSnap" and one.level == ABOVE and not one.title and one.size != monitor()
+                                      and one.area[0] <= x < one.area[2] and one.area[1] <= y < one.area[3] for one in windows_of()):
+            return None
+        app = AX.AXUIElementCreateApplication(AX.AXUIElementGetPid(self.element, None)[1])
+        error, one = AX.AXUIElementCopyElementAtPosition(app, x / scale(), y / scale(), None)
+        while not error and one is not None and ask(one, "AXRole") != "AXWindow":
+            one = ask(one, "AXParent")
+        if error or one is None:
+            return None
+        inside = [one]
+        for _ in range(4):
+            inside = [child for element in inside for child in ask(element, "AXChildren") or ()]
+            for part in (Part(child, "", self.around) for child in inside):
+                if part.is_named("Close notification", "Close preview") and part.is_shown:
+                    return part
+        return None
+
     def click(self, button="left", times=1):
+        cross = self.cross_above()
+        if cross:
+            click(*cross.middle)
+            wait("the message above it is gone", lambda: not self.cross_above(), 4)
         click(*self.middle, button, times)
 
     def __repr__(self):
@@ -547,7 +572,7 @@ class Page:
 class App:
     def __init__(self, bundle):
         self.bundle, self.program = bundle, str(bundle / "Contents/MacOS/OddSnap")
-        self.process, self.wanted = None, None
+        self.process, self.wanted, self.begun = None, None, None
 
     # Starting and ending
 
@@ -563,10 +588,26 @@ class App:
         wanted = {name: value for name, value in (USUAL | self.wanted).items() if value is not None}
         (DATA / "settings.json").write_text(json.dumps(wanted), encoding="utf-8")
         self.launch()
+        self.begun = self.chosen()
 
-    def launch(self, *arguments):
+    def chosen(self):
+        """The settings without what each capture writes there. None when they cannot be read."""
+        try:
+            return {name: value for name, value in self.settings().items() if not name.startswith("LastCapture")}
+        except (OSError, ValueError):
+            return None
+
+    def is_as_begun(self):
+        """A check that changed a setting must not leave that to the next one."""
+        return self.begun is not None and self.chosen() == self.begun
+
+    def launch(self, *arguments, is_set_up=True):
+        """`is_set_up`: without that the first window is there, and the icon only comes after it."""
         self.process = subprocess.Popen([self.program, *arguments])
-        wait("the icon in the menu bar", self.icon, 20)
+        if is_set_up:
+            wait("the icon in the menu bar", self.icon, 20)
+        else:
+            self.window("OddSnap", seconds=20)
         wait("it answers", self.answers, 20)
         time.sleep(0.8)
 
@@ -577,7 +618,8 @@ class App:
 
     def quit(self):
         if self.is_running():
-            self.tray("Quit")
+            # The last row, because its name is another one in each language.
+            self.open_tray()[-1].click()
             self.wait_end()
 
     def wait_end(self, seconds=15):
@@ -880,6 +922,10 @@ class App:
             for part in self.parts():
                 if part.is_named("Close preview", "Close notification") and part.is_shown:
                     part.click()
+            for pin in self.windows("Pinned capture"):
+                # It has no red button. A click gives it the keyboard.
+                click(*pin.middle)
+                keys("esc")
             time.sleep(0.5)
         return not self.windows()
 
@@ -905,9 +951,13 @@ class Tools(SimpleNamespace):
             files = self.files(ending)
             if len(files) < count:
                 return None
-            size = files[-1].stat().st_size
-            time.sleep(0.15)
-            return files[-1] if size and files[-1].stat().st_size == size else None
+            # A video is put together with its sound in a file with another name, which is gone a moment later.
+            try:
+                size = files[-1].stat().st_size
+                time.sleep(0.15)
+                return files[-1] if size and files[-1].stat().st_size == size else None
+            except FileNotFoundError:
+                return None
 
         return wait(f"{count} files *.{ending} in the folder for captures", complete, seconds)
 
@@ -1046,7 +1096,7 @@ def run_all(bundle, out, only=None):
         began, why = time.time(), None
         tools = Tools(app=app, page=page, log_start=0, began=began)
         try:
-            if one.fresh or one.settings != app.wanted or not app.is_running():
+            if one.fresh or one.settings != app.wanted or not app.is_running() or not app.is_as_begun():
                 app.start(one.settings, is_new=one.fresh)
             if CAPTURES.is_file():
                 CAPTURES.unlink()

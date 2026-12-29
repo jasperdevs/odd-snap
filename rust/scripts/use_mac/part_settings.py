@@ -45,12 +45,16 @@ def saved(t, key, wanted):
     wait(f"{key} is {wanted!r} in the file", is_so, 4)
 
 
-def still_works(t):
-    """An area is captured and is a file."""
+def still_works(t, before=None):
+    """An area is captured and is a file. `before`: what is there when it is not only the page."""
     count = len(t.files("png"))
     t.app.capture()
     t.app.take()
-    same("a capture", place_of(t.picture(count=count + 1)), FREE)
+    picture = t.picture(count=count + 1)
+    if before:
+        true(f"a capture of what was there: {differs(before, picture):.3f} is different", differs(before, picture) < 0.01)
+    else:
+        same("a capture", place_of(picture), FREE)
     t.app.calm()
 
 
@@ -302,31 +306,34 @@ def _(t):
 
 # What is broken
 
-def with_file(t, content):
+def with_file(t, content, is_set_up=True):
     t.app.stop()
     for old in DATA.glob("settings.json*"):
         old.unlink()
     (DATA / "settings.json").write_bytes(content)
     t.app.wanted = None
-    t.app.launch()
+    t.app.launch(is_set_up=is_set_up)
 
 
 @check("damaged settings", "Without a good copy, defaults are used", errors=True)
 def _(t):
     good = json.dumps(USUAL).encode()
     for content in (b"", b"\0" * 400, b"{", b"[]", b"null", good[:len(good) // 2], b"\xff\xfe" + good):
-        with_file(t, content)
-        time.sleep(0.5)
+        # With the defaults it is as new, so it begins with the setup.
+        with_file(t, content, is_set_up=False)
         true(f"it runs with {content[:20]!r}", t.app.answers())
-        t.app.run("settings")
-        wait(f"a window with {content[:20]!r}", t.app.windows, 12)
         t.app.stop()
 
 
 @check("values that make no sense", errors=True)
 def _(t):
-    strange = {"UiScale": "large", "HotkeyKey": -5, "ToastButtons": 7, "EnabledTools": {}, "ToastPosition": 99, "RecordingFps": 10 ** 12, "CaptureMaxLongEdge": -1}
-    with_file(t, json.dumps(USUAL | strange).encode())
+    # What is of another kind makes the whole file one that cannot be read.
+    for strange in ({"UiScale": "large"}, {"HotkeyKey": -5}, {"ToastButtons": 7}, {"EnabledTools": {}}, {"RecordingFps": 10 ** 12}):
+        with_file(t, json.dumps(USUAL | strange).encode(), is_set_up=False)
+        true(f"it runs with {strange}", t.app.answers())
+        t.app.stop()
+    # A number that is too small or too large is only put right.
+    with_file(t, json.dumps(USUAL | {"UiScale": 50.0, "ToastPosition": 99, "RecordingFps": 10 ** 9, "SoundVolume": -7, "CaptureMaxLongEdge": -1}).encode())
     t.app.capture("capture")
     t.app.take()
     same("a capture", place_of(t.picture()), FREE)
@@ -348,7 +355,12 @@ def _(t):
     t.app.launch()
     t.app.open_settings("General")
     same("the volume", round(float(t.app.control("Sound volume", kind="AXSlider").now())), 35)
-    same("kept", len(list(DATA.glob("settings.json.unused-*"))), 1)
+    # It is put aside when the next one is written.
+    was = t.app.control("Mute capture sounds", kind="AXCheckBox").is_on
+    t.app.switch("Mute capture sounds")
+    saved(t, "MuteSounds", not was)
+    aside = list(DATA.glob("settings.json.unused-*"))
+    same("kept", [file.read_bytes() for file in aside], [b"{ broken"])
 
 
 @check("the settings cannot be written", "A failed save shows \"... was not saved. Previous setting restored.\"", errors=True)
@@ -403,7 +415,8 @@ def _(t):
 @check("files that are no pictures", "A picture that can't be opened shows", errors=True)
 def _(t):
     good = made("good.png").read_bytes()
-    for name, content in (("empty.png", b""), ("text.png", b"hello"), ("half.png", good[:len(good) // 2])):
+    # The third one ends before anything of the picture.
+    for name, content in (("empty.png", b""), ("text.png", b"hello"), ("start.png", good[:40])):
         file = WORK / name
         file.write_bytes(content)
         for word in ("open", "pin"):
@@ -413,6 +426,11 @@ def _(t):
             true("the message goes away", t.app.calm())
     t.app.run("open", str(WORK / "not there.png"))
     wait("a message for a file that is not there", t.app.messages)
+    true("the message goes away", t.app.calm())
+    # Of one that was cut off later, what is there is shown.
+    (WORK / "half.png").write_bytes(good[:len(good) // 2])
+    t.app.run("open", str(WORK / "half.png"))
+    t.app.window(EDITOR)
 
 
 @check("odd pictures and names")
@@ -441,7 +459,10 @@ def _(t):
 @check("a capture while the settings and the menu are open")
 def _(t):
     t.app.open_settings("General")
-    still_works(t)
+    # The settings are above the page there.
+    move(8, monitor()[1] // 2)
+    time.sleep(0.5)
+    still_works(t, screen(FREE))
     t.app.open_tray()
     keys("esc")
     still_works(t)

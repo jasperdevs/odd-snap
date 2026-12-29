@@ -203,6 +203,11 @@ def row_of(t, file):
     return next((row for row in t.app.history() if row["file_path"].lower() == str(file).lower()), None)
 
 
+def row_soon(t, file):
+    """History is written a moment after the file."""
+    return wait("the file is in the history", lambda: row_of(t, file), 10)
+
+
 def error_of(t, file, seconds=12):
     return wait("history knows what went wrong", lambda: (row := row_of(t, file)) and row["upload_error"], seconds)
 
@@ -436,7 +441,7 @@ def _(t):
     file = take(t)
     t.app.preview()
     time.sleep(1.5)
-    row = row_of(t, file)
+    row = row_soon(t, file)
     same("history", (row["upload_url"], row["upload_provider"], row["upload_error"]), (None, None, None))
     same("messages about uploads", [one for one in t.app.messages() if "pload" in one[0]], [])
     open_uploads(t)

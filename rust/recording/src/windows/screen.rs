@@ -443,9 +443,10 @@ impl Reader {
                         Err(error) if error.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(()), // nothing changed
                         result => result?,
                     }
-                    // Without this, only the pointer moved.
+                    // Without this, only the pointer moved, or it is the very first one, which can be all black. Until
+                    // something changes the screen is copied.
                     let result = match picture {
-                        Some(picture) if info.LastPresentTime != 0 || !self.has_picture => {
+                        Some(picture) if info.LastPresentTime != 0 => {
                             picture.cast::<ID3D11Texture2D>().map_err(Error::from).and_then(|texture| self.read(card, &texture))
                         }
                         _ => Ok(()),
@@ -551,9 +552,10 @@ enum Of {
     Window(HWND),
 }
 
-/// Whether Windows can give a window alone without drawing a border around it.
+/// Whether Windows can give a window alone. On Windows 10 it always draws a border around it. On Windows 11 only where
+/// `can_hide_border` is false, and then for a moment and not in the picture, which is better than wrong corners.
 pub fn can_read_windows() -> bool {
-    GraphicsCaptureSession::IsSupported().unwrap_or(false) && Service::can_hide_border()
+    GraphicsCaptureSession::IsSupported().unwrap_or(false) && Service::has("IsBorderRequired")
 }
 
 /// A window without what is behind it, with colors that are multiplied by how solid they are.
@@ -810,7 +812,8 @@ pub(super) mod tests {
             let card = Card::new(D3D_DRIVER_TYPE_HARDWARE).unwrap();
             let reader = Reader::new(&card, monitor, monitor.place, 1.0).unwrap();
             println!("{:?} hdr={} service={}", monitor.place, monitor.is_hdr, matches!(reader.stream, Stream::Service(_)));
-            wanted.push(reader.has_picture);
+            // The other way may have none until something changes.
+            wanted.push(reader.has_picture || matches!(reader.stream, Stream::Copies(..)));
         }
         assert!(!wanted.is_empty() && wanted.iter().all(|has| *has));
     }

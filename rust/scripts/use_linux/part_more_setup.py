@@ -133,7 +133,7 @@ BORROWED = (
     "no news after the setup", "news that is turned off", "how many logs there are", "a very long log", "secrets in the log",
 )
 B = S.lend(
-    "setup", BORROWED, SETUP=SETUP, SETTINGS=SETTINGS, move=base.move, bring=to_front, set_ups=set_ups, choose_keys=choose_keys, turn=turn, choose_in_list=choose_in_list, browse=browse, Locked=Locked, open_about=open_about,
+    "setup", BORROWED, TWICE_CAN_BE_ONCE=True, SETUP=SETUP, SETTINGS=SETTINGS, move=base.move, bring=to_front, set_ups=set_ups, choose_keys=choose_keys, turn=turn, choose_in_list=choose_in_list, browse=browse, Locked=Locked, open_about=open_about,
     # The other system has a switch for movement that is off on servers.
     marked=marked, user32=SimpleNamespace(SystemParametersInfoW=lambda *_: 1),
 )
