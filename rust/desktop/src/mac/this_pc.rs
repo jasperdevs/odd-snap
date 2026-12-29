@@ -50,6 +50,11 @@ pub fn has_game() -> bool {
     front().is_some_and(|window| monitors.iter().any(|monitor| window.area.intersect(monitor.area) == monitor.area))
 }
 
+pub fn end_now() -> ! {
+    // SAFETY: it only ends this process.
+    unsafe { libc::_exit(0) }
+}
+
 pub fn is_in_front() -> bool {
     main_thread();
     let app = app();

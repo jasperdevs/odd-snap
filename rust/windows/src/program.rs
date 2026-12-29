@@ -149,6 +149,10 @@ pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> Ex
     // Nobody passes anything on any more, and only then another copy may start.
     drop(listener);
     drop(lock);
+    #[cfg(windows)]
+    if result == ExitCode::SUCCESS && !cfg!(test) {
+        oddsnap_desktop::this_pc::end_now();
+    }
     result
 }
 

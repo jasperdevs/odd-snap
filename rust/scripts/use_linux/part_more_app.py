@@ -1513,7 +1513,8 @@ def _(t):
         came = wait("it looks at the lock", lambda: has_open(second.pid, file) and time.time(), 10, 0.003)
         went = wait("it gives up", lambda: not has_open(second.pid, file) and time.time(), 5, 0.003)
         true(f"it waits {went - came:.2f} seconds", 0.2 <= went - came <= 0.5)
-        same("how it ended", second.wait(5), 0)
+        # It goes on trying for half a minute, because the first one can still be starting.
+        same("how it ended", second.wait(45), 0)
 
         # One that ends just then.
         before = t.app.process.pid

@@ -755,7 +755,7 @@ def _(t):
     same("in the file", at(e.result, 300, 200), GREEN)
 
 
-@check("a file on top", "File on top, asks for a file", "Takes png, jpg, jpeg, bmp, webp and gif", "A file that can't be read is skipped without a message")
+@check("a file on top", "File on top, asks for a file", "Takes png, jpg, jpeg, bmp, webp and gif", "A file that can't be read is skipped")
 def _(t):
     e = opened(t)
     for ending in ("png", "jpg", "jpeg", "bmp", "webp", "gif"):
@@ -766,8 +766,8 @@ def _(t):
     (FILES / "no-picture.png").write_text("This is no picture.")
     add(e, "File on top...")
     file_window(t, FILES / "no-picture.png")
-    time.sleep(0.5)
-    same("no message", t.app.messages(), [])
+    # The C# app says nothing here, and then nobody knows why there is no picture.
+    t.app.message("Edit failed")
     to_front(e.handle)
     done = e.drawings()
     same("six pictures", [(one["$type"], one["Rect"][2:]) for one in done], [("image", [40, 30])] * 6)

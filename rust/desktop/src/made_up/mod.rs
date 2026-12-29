@@ -536,6 +536,10 @@ pub mod this_pc {
         false
     }
 
+    pub fn end_now() -> ! {
+        std::process::exit(0)
+    }
+
     pub fn is_in_front() -> bool {
         true
     }

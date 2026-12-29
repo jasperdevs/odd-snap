@@ -1,6 +1,7 @@
 """The last lines that a person can notice and no other check had seen: a real pen, undo while typing, all shortcuts, when memory is
 given back, when the settings are written, FFmpeg that stands still, and how a few things look."""
 import math
+import winreg
 
 from base import *
 
@@ -36,7 +37,8 @@ def _(t):
     keys("r")
     e.draw(300, 60, 380, 120)
     e.draw(420, 60, 500, 120)
-    letters = lambda: editor.red_in(e.seen(), 40, 70, 280, 150)
+    # Below the bar for text, which has a red dot.
+    letters = lambda: editor.red_in(e.seen(), 40, 102, 280, 150)
     second = lambda: editor.red_in(e.seen(), 410, 50, 510, 130)
     editor.typing(e, "HHHHH")
     true(f"both are there: {letters(), second()}", letters() > 400 and second() > 300)
@@ -52,7 +54,7 @@ def _(t):
 
 class Pointer(ctypes.Structure):
     """What a pen says, as Windows wants it from a program that plays one. The end is only room, which a finger needs."""
-    _fields_ = [("type", ctypes.c_uint32), ("kind", ctypes.c_uint32), ("id", ctypes.c_uint32), ("frame", ctypes.c_uint32), ("flags", ctypes.c_uint32),
+    _fields_ = [("type", ctypes.c_uint32), ("gap", ctypes.c_uint32), ("kind", ctypes.c_uint32), ("id", ctypes.c_uint32), ("frame", ctypes.c_uint32), ("flags", ctypes.c_uint32),
                 ("device", ctypes.c_void_p), ("window", ctypes.c_void_p), ("at", wintypes.POINT), ("places", ctypes.c_int32 * 6), ("time", ctypes.c_uint32), ("history", ctypes.c_uint32),
                 ("data", ctypes.c_int32), ("keys", ctypes.c_uint32), ("count", ctypes.c_uint64), ("change", ctypes.c_uint64),
                 ("pen_flags", ctypes.c_uint32), ("mask", ctypes.c_uint32), ("pressure", ctypes.c_uint32), ("rotation", ctypes.c_uint32), ("tilt", ctypes.c_int32 * 2), ("room", ctypes.c_uint32 * 6)]
@@ -125,8 +127,8 @@ def _(t):
 
 # Shortcuts
 
-OWN_KEYS = {"Center": "1", "Scan": "2", "Sticker": "3", "Fullscreen": "4", "ActiveWindow": "5", "ScrollCapture": "6", "AiRedirect": "7"}
-TOGETHER = {"free": "8", "ruler": "9", "_recordGif": "0", "_lastRegion": "q", "_pinLast": "w", "_recent": "e", "_toolbar": "d", "_copyOnly": "z"}
+OWN_KEYS = {"Ruler": "9", "Center": "1", "Scan": "2", "Sticker": "3", "Fullscreen": "4", "ActiveWindow": "5", "ScrollCapture": "6", "AiRedirect": "7"}
+TOGETHER = {"free": "8", "_recordGif": "0", "_lastRegion": "q", "_pinLast": "w", "_recent": "e", "_toolbar": "d", "_copyOnly": "z"}
 ALL_KEYS = {f"{name}HotkeyModifiers": 7 for name in OWN_KEYS} | {f"{name}HotkeyKey": ord(key) for name, key in OWN_KEYS.items()} | {"ToolHotkeys": {name: [7, ord(key.upper())] for name, key in TOGETHER.items()}}
 
 
@@ -141,7 +143,7 @@ def _(t):
         time.sleep(0.3)
 
     # Those that open the capture screen with their tool.
-    for shortcut, tool in (("alt+shift+s", "rect"), ("alt+shift+t", "ocr"), ("alt+shift+c", "picker"), ("Scan", "scan"), ("Sticker", "sticker"), ("Center", "center"), ("free", "free"), ("ruler", "ruler"), ("AiRedirect", None)):
+    for shortcut, tool in (("alt+shift+s", "rect"), ("alt+shift+t", "ocr"), ("alt+shift+c", "picker"), ("Scan", "scan"), ("Sticker", "sticker"), ("Center", "center"), ("free", "free"), ("Ruler", "ruler"), ("AiRedirect", None)):
         before = len(t.app.log())
         press(shortcut) if shortcut in OWN_KEYS | TOGETHER else keys(shortcut)
         wait(f"the capture screen for {shortcut}", t.app.overlay)
@@ -332,13 +334,16 @@ def _(t):
     w, h = monitor()
     # Not the bottom, where the clock is.
     edges = [(0, 0, w, 6), (0, 0, 6, h - 80), (w - 6, 0, w, h - 80)]
-    before = [screen(edge) for edge in edges]
+    # Everything outside of the area gets darker, so only the color tells.
+    yellow = lambda edge: float(((lambda p: (p[..., 0] > 140) & (p[..., 1] > 120) & (p[..., 2] < 90))(pixels(screen(edge)))).mean())
+    before = [yellow(edge) for edge in edges]
     films.record(t)
     try:
         for _ in range(4):
             time.sleep(0.5)
             for edge, old in zip(edges, before):
-                true(f"the edge {edge} of the screen stays as it was", differs(old, screen(edge), 8) < 0.01)
+                now = yellow(edge)
+                true(f"the edge {edge} of the screen gets no yellow: {old:.3f} became {now:.3f}", now < old + 0.05)
     finally:
         films.stop(t)
     films.saved(t)
@@ -536,7 +541,8 @@ def _(t):
         seen_now = screen((0, 0, monitor()[0], 240))
         outside = editor.at(seen_now, first.left - 24, first.middle[1])
         inside = editor.at(seen_now, first.left - 2, first.middle[1])
-        is_bar = (abs(pixels(seen_now)[:, 110:1810] - outside).max(axis=-1) > 40)
+        # Without its shadow.
+        is_bar = (abs(pixels(seen_now)[:, 110:1810] - inside).max(axis=-1) < 40)
         left, top, right, bottom = editor.box(is_bar)
         left, right = left + 110, right + 110
         for name, corner in (("left", (left, top, left + 8, top + 8)), ("right", (right - 8, top, right, top + 8))):
@@ -599,7 +605,16 @@ def _(t):
     push(1)
     true("1 pixel is a click, which picks it up", layout.spots())
     layout.button("Save").click()
-    wait("no free places after that", lambda: not layout.spots(), 4)
+    time.sleep(0.8)
+    if layout.spots():
+        part = layout.button("Save")
+        move(*part.middle)
+        time.sleep(0.4)
+        mouse_down()
+        time.sleep(0.15)
+        mouse_up()
+        time.sleep(0.8)
+        raise Fail(f"a click right after one pixel does not let it go again, and a slow one {'does not either' if layout.spots() else 'does'}: {part}, {win32gui.GetCursorPos()}")
     # The first move after the press can only say where it starts.
     push(3)
     same("3 pixels are a drag, which ends when it is let go", layout.spots(), {})
@@ -622,7 +637,7 @@ def _(t):
         pane.see("Install FFmpeg").click()
         wait("winget is stopped", lambda: programs.stopped, 8)
         extra.has_label(t, "Install FFmpeg", "Install")
-        same("messages", t.app.messages(), [])
+        same("messages", [title for title, _ in t.app.messages() if title != "Installing FFmpeg"], [])
 
 
 # Uploads

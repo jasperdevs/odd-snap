@@ -1694,7 +1694,9 @@ def _(t):
             before = {one.path for one in pane.read()}
             act()
             rows = lambda: {one.name.replace("_", "") for one in pane.read() if one.path not in before and one.is_shown}
-            wait(f"the menu with {what}", lambda: set(wanted) <= rows(), 4)
+            # A screen reader is not told of this menu of GTK everywhere. What it has can be read on the screen.
+            seen = lambda: {word for word in ("Paste", "Select", "Insert") if any(word == found for found, _ in words((part.left - 40, part.top - 260, part.left + 320, part.bottom + 260)))}
+            wait(f"the menu with {what}", lambda: set(wanted) <= rows() or len(seen()) == 3, 6)
             keys("esc")
             time.sleep(0.5)
         same("the text after that", value(), "from elsewhere")

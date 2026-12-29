@@ -9,7 +9,7 @@ use windows_sys::Win32::Globalization::{GetDateFormatEx, GetTimeFormatEx, GetUse
 use windows_sys::Win32::System::Memory::{GetProcessHeap, HeapCompact};
 use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED};
 use windows_sys::Win32::System::ProcessStatus::{K32EmptyWorkingSet, K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
-use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes, TerminateProcess};
 use windows_sys::Win32::System::Time::FileTimeToSystemTime;
 use windows_sys::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
@@ -74,6 +74,13 @@ pub fn has_game() -> bool {
     let mut state = 0;
     // SAFETY: Windows writes one number.
     unsafe { SHQueryUserNotificationState(&mut state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN }
+}
+
+/// The usual way out waits for every library of Windows that was used, and one of them may wait for a thread that is gone.
+pub fn end_now() -> ! {
+    // SAFETY: this process only.
+    unsafe { TerminateProcess(GetCurrentProcess(), 0) };
+    std::process::exit(0)
 }
 
 /// The user is in a window of this program.

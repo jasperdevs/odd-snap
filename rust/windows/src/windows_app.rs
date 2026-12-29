@@ -64,6 +64,8 @@ use std::time::{Instant, SystemTime};
 const COUNTDOWN: usize = 1;
 const SAVE_SETTINGS: usize = 2;
 const LEAVING: usize = 5;
+/// So long the rest may take once everything is written.
+const LONGEST_END: std::time::Duration = std::time::Duration::from_secs(4);
 /// Ctrl+Alt+Shift, as the settings file has them.
 const ALL_THREE: u32 = 7;
 
@@ -305,6 +307,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         small::close_all();
         recent::close();
         quick_bar::close();
+        preview::end();
         app.updates.stop();
         app.stop.cancel();
         upload::stop_test(&app);
@@ -316,7 +319,15 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
     if let Some(app) = APP.take() {
         app.sounds.close();
         app.save_settings();
+        app.history.end();
         removed = app.removes.get().then(|| app.program.clone());
+        if removed.is_none() && !cfg!(test) {
+            // Everything is written. A part of Windows that does not let go must not keep OddSnap there forever.
+            std::thread::spawn(|| {
+                std::thread::sleep(LONGEST_END);
+                oddsnap_desktop::this_pc::end_now();
+            });
+        }
     } // that also takes the icon away and writes history
     if let Some(program) = removed {
         // What cannot go stays, and there is nobody left to tell.

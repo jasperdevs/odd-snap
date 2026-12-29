@@ -541,7 +541,10 @@ def _(t):
         has = [name for part in pane.all if part.has("keyboard") and part.kind == "list item" for name in pane.inner(part)]
         same("what has the keyboard", has[:1], [page])
         click(*next(part for part in pane.menu() if part.name == other).middle)
-        wait("the page closes the menu", lambda: not pane.menu(True) and pane.heading() == other)
+        try:
+            wait("the page closes the menu", lambda: not pane.menu(True) and pane.heading() == other)
+        except Fail as fail:
+            raise Fail(f"{fail}, from {page} to {other}: pages {[part.name for part in pane.menu(True)]}, the title is {pane.heading()!r}") from None
     next(part for part in pane.read() if part.name == "Search settings" and BUTTON(part)).click()
     time.sleep(0.7)
     write("zoom")

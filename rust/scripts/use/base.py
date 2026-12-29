@@ -486,7 +486,7 @@ class App:
         try:
             return self.process.wait(seconds)
         except subprocess.TimeoutExpired:
-            raise Fail(f"it still runs after {seconds} seconds") from None
+            raise Fail(f"it still runs after {seconds} seconds, its icon is {'there' if self.tray_window() else 'gone'}, windows: {self.windows()}") from None
 
     def stop(self):
         if self.is_running():
@@ -596,7 +596,12 @@ class App:
             self.run(*how)
         else:
             keys("alt+shift+s")
-        wait("the capture screen", self.overlay)
+        try:
+            wait("the capture screen", self.overlay)
+        except Fail as fail:
+            state = f"it {'runs' if self.is_running() else 'has ended'} and {'answers' if self.answers() else 'does not answer'}, windows: {self.windows()}"
+            keys("alt+shift+s")
+            raise Fail(f"{fail}; {state}; with the shortcut again it {'opens' if wait_or_not(self.overlay, 6) else 'does not open'}") from None
         time.sleep(0.25)
 
     def no_overlay(self, seconds=5.0):

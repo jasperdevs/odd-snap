@@ -1,7 +1,7 @@
 //! Finds a QR code or barcode in a picture, as `BarcodeService.cs` does with the same library.
 
 use oddsnap_core::image::Image;
-use rxing::{BarcodeFormat, DecodeHints, EncodeHints, MultiFormatWriter, Writer};
+use rxing::{BarcodeFormat, DecodeHints, EncodeHints, MultiFormatWriter, Point, RXingResult, Writer};
 use std::collections::HashSet;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -22,6 +22,9 @@ const FORMATS: [(BarcodeFormat, &str); 13] = [
     (BarcodeFormat::UPC_A, "UPC_A"),
     (BarcodeFormat::UPC_E, "UPC_E"),
 ];
+
+/// From here on they are bars, which are read along one line.
+const FLAT: usize = 4;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Code {
@@ -62,15 +65,42 @@ impl Gray {
         if self.w == 0 || self.h == 0 {
             return None;
         }
+        let found = self.read()?;
+        let format = FORMATS.iter().position(|(format, _)| format == found.getBarcodeFormat())?;
+        if format >= FLAT && !self.has_more_of(&found) {
+            return None;
+        }
+        Some(found.getText()).filter(|text| !text.trim().is_empty()).map(|text| Code { text: text.to_owned(), format: FORMATS[format].1 })
+    }
+
+    fn read(&self) -> Option<RXingResult> {
         let mut hints = DecodeHints {
             PossibleFormats: Some(HashSet::from(FORMATS.map(|(format, _)| format))),
             TryHarder: Some(true),
             AlsoInverted: Some(true),
             ..Default::default()
         };
-        let found = rxing::helpers::detect_in_luma_with_hints(self.pixels, self.w as u32, self.h as u32, None, &mut hints).ok()?;
-        let format = FORMATS.iter().find(|(format, _)| format == found.getBarcodeFormat())?.1;
-        Some(found.getText()).filter(|text| !text.trim().is_empty()).map(|text| Code { text: text.to_owned(), format })
+        rxing::helpers::detect_in_luma_with_hints(self.pixels.clone(), self.w as u32, self.h as u32, None, &mut hints).ok()
+    }
+
+    /// A barcode was read from one line of pixels. Letters look like one there sooner or later, with a check digit that
+    /// is right by chance. A barcode is the same a bit above or below.
+    fn has_more_of(&self, found: &RXingResult) -> bool {
+        let points = found.getPoints();
+        let (Some(first), Some(last)) = (points.first(), points.last()) else { return true };
+        let (across, down) = ((first.x - last.x).abs(), (first.y - last.y).abs());
+        if down > across {
+            // It was found in the turned picture.
+            let turned = |p: &Point| Point { x: self.h as f32 - 1.0 - p.y, y: p.x };
+            let found = RXingResult::new(found.getText(), vec![], vec![turned(first), turned(last)], *found.getBarcodeFormat());
+            return self.turned().has_more_of(&found);
+        }
+        let (middle, away) = ((first.y + last.y) / 2.0, (across * 0.05).max(4.0));
+        [middle - away, middle + away].into_iter().filter(|y| (0.0..self.h as f32).contains(y)).any(|y| {
+            let start = y as usize * self.w;
+            let line = Self { pixels: self.pixels[start..start + self.w].repeat(16), w: self.w, h: 16 };
+            line.read().is_some_and(|again| again.getText() == found.getText())
+        })
     }
 }
 
@@ -147,6 +177,22 @@ mod tests {
             let code = Code { text: text.into(), format };
             let picture = draw(&code).unwrap_or_else(|| panic!("{format} was not drawn"));
             assert_eq!(find(&on_a_picture(&picture, 0xFF10_1020, 0xFFF0_F0E8)), Some(code), "{format}");
+        }
+    }
+
+    #[test]
+    fn one_line_of_letters_that_looks_like_a_barcode_is_none() {
+        for (format, text) in [("EAN_13", "1027978797168"), ("ITF", "12345670"), ("CODE_39", "ODDSNAP")] {
+            let code = Code { text: text.into(), format };
+            let whole = draw(&code).unwrap();
+            let of_height = |height: i32| Image { pixels: whole.pixels[..(height * whole.width) as usize].to_vec(), height, ..whole };
+            assert_eq!(find(&on_a_picture(&of_height(3), 0xFF00_0000, 0xFFFF_FFFF)), None, "{format}");
+            // A low one is still one, also when it is turned.
+            let low = on_a_picture(&of_height(30), 0xFF00_0000, 0xFFFF_FFFF);
+            assert_eq!(find(&low), Some(code.clone()), "{format}");
+            let gray = gray(&low).turned();
+            let pixels = gray.pixels.iter().map(|p| u32::from_ne_bytes([*p, *p, *p, 255])).collect();
+            assert_eq!(find(&Image { pixels, width: gray.w as i32, height: gray.h as i32 }), Some(code), "{format}, turned");
         }
     }
 

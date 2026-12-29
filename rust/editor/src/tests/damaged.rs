@@ -60,6 +60,8 @@ fn damage(value: &mut Value, dice: &mut Dice, share: usize) {
 fn a_damaged_drawing_never_stops_the_editor() {
     let from = std::env::var("ODDSNAP_SEED").ok().and_then(|seed| seed.parse().ok()).unwrap_or(1_u64);
     let tries = std::env::var("ODDSNAP_TRIES").ok().and_then(|tries| tries.parse().ok()).unwrap_or(6_u64);
+    // Without optimizing everything takes ten times as long, and more on a busy computer.
+    let longest = if cfg!(debug_assertions) { 120.0 } else { 4.0 };
     let mut wrong = Vec::new();
     for (seed, only) in (from..from + tries).flat_map(|seed| (0..one_of_each().len()).map(move |only| (seed, only))) {
         let mut dice = Dice::new(seed * 100 + only as u64);
@@ -80,7 +82,7 @@ fn a_damaged_drawing_never_stops_the_editor() {
             on.drag((300, 250), (340, 280)).key(u32::from(b'A'), CTRL).key(keys::RIGHT, NONE).key(keys::R, CTRL).key(keys::DELETE, NONE).key(keys::Z, CTRL);
             on.editor.save(false).ask.is_some()
         }));
-        if done.is_err() || began.elapsed().as_secs_f32() > 4.0 {
+        if done.is_err() || began.elapsed().as_secs_f32() > longest {
             wrong.push(format!("{} s: {}", began.elapsed().as_secs(), what.chars().take(420).collect::<String>()));
         }
     }

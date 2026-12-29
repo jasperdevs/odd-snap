@@ -9,7 +9,7 @@ use oddsnap_core::geometry::Rect;
 use oddsnap_core::image::Image;
 use oddsnap_core::light::Mapper;
 use std::rc::Rc;
-use std::sync::{mpsc, Arc, Condvar, Mutex, Once};
+use std::sync::{mpsc, Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use windows::core::{factory, IInspectable, Interface, HSTRING};
 use windows::Foundation::Metadata::ApiInformation;
@@ -17,6 +17,7 @@ use windows::Foundation::TypedEventHandler;
 use windows::Graphics::Capture::{Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureAccess, GraphicsCaptureAccessKind, GraphicsCaptureItem, GraphicsCaptureSession};
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
+use windows::Security::Authorization::AppCapabilityAccess::AppCapabilityAccessStatus;
 use windows::Win32::Foundation::{HMODULE, HWND};
 use windows::Win32::Graphics::Direct3D::*;
 use windows::Win32::Graphics::Direct3D11::*;
@@ -356,7 +357,7 @@ struct Reader {
 
 impl Reader {
     fn new(card: &Card, monitor: Monitor, part: Rect, white: f32) -> Result<Self> {
-        // On Windows 10 this service draws a yellow border around the monitor, so there it is only used for HDR.
+        // On Windows 10, and where it is not allowed to leave it out, this service draws a yellow border around the monitor, so there it is only used for HDR.
         let service = GraphicsCaptureSession::IsSupported().unwrap_or(false) && (monitor.is_hdr || Service::can_hide_border());
         let stream = if service {
             Stream::Service(Service::new(&card.device, Of::Monitor(monitor.handle), monitor.is_hdr)?)
@@ -607,23 +608,22 @@ impl Service {
         ApiInformation::IsPropertyPresent(&session, &HSTRING::from(property)).unwrap_or(false)
     }
 
-    /// Windows 11 can leave it out.
+    /// Windows 11 can leave it out, for a program that asked for that before and unless "Screenshot borders" is off in the
+    /// privacy settings. It does not say so later: it takes the order and draws the border all the same.
     fn can_hide_border() -> bool {
-        Self::has("IsBorderRequired")
-    }
-
-    /// Windows only leaves it out for a program that asked for that before. It does not ask the person.
-    fn ask_for_no_border() {
-        static ASKED: Once = Once::new();
-        ASKED.call_once(|| {
+        static ANSWER: OnceLock<bool> = OnceLock::new();
+        *ANSWER.get_or_init(|| {
+            if !Self::has("IsBorderRequired") {
+                return false;
+            }
             let (tell, answer) = mpsc::channel();
             // Elsewhere, so that a Windows that never answers holds nothing up.
             std::thread::spawn(move || {
                 let answer = GraphicsCaptureAccess::RequestAccessAsync(GraphicsCaptureAccessKind::Borderless).and_then(|asked| asked.join());
-                let _ = tell.send(answer.is_ok());
+                let _ = tell.send(answer.is_ok_and(|answer| answer == AppCapabilityAccessStatus::Allowed));
             });
-            let _ = answer.recv_timeout(Duration::from_secs(2));
-        });
+            answer.recv_timeout(Duration::from_secs(2)).unwrap_or(false)
+        })
     }
 
     fn new(device: &ID3D11Device, of: Of, hdr: bool) -> Result<Self> {
@@ -653,8 +653,6 @@ impl Service {
             service.session.SetIsCursorCaptureEnabled(false)?;
         }
         if Self::can_hide_border() {
-            Self::ask_for_no_border();
-            // If this is not allowed, Windows marks the monitor while it is being read.
             let _ = service.session.SetIsBorderRequired(false);
         }
         service.session.StartCapture()?;

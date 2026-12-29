@@ -315,6 +315,12 @@ fn stack(monitor: &Monitor, position: Position) {
     }
 }
 
+/// When OddSnap ends. While the process is ending it would be too late to clean up.
+pub fn end() {
+    OPEN.with_borrow(|all| all.iter().filter_map(|open| open.temporary.as_ref()).for_each(|file| file.end()));
+    close_where(|_| true);
+}
+
 fn close_where(which: impl Fn(&Open) -> bool) {
     let closed: Vec<Open> = OPEN.with_borrow_mut(|all| {
         let (closed, open) = std::mem::take(all).into_iter().partition(|o| which(o));

@@ -360,8 +360,8 @@ def _(t):
 
 @check("the colors of GNOME", "Linux colors are those of GNOME apps", settings=O.QUIET)
 def _(t):
-    # Those of libadwaita, for dark and for light: what lies on a window, and menus.
-    for is_dark, surface, menu in ((True, (48, 48, 52), (54, 54, 58)), (False, (250, 250, 251), (255, 255, 255))):
+    # For dark and for light. As in the C# app the menu of the bar has the color of the bar, and only menus of windows are lighter.
+    for is_dark, surface, menu in ((True, (48, 48, 52), (48, 48, 52)), (False, (250, 250, 251), (250, 250, 251))):
         t.desktop.set_dark(is_dark)
         t.page.to_front()
         _, place = L.menu_open(t)

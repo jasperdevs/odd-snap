@@ -416,12 +416,12 @@ def _(t):
         same("its pixels", (opened(file) == noise).all(), True)
         same("files", len(t.files()), 1)
         # A picture that is opened, changed and saved in its place. One color along the edge, so it is found on the screen.
-        begin(t, more={"MaxScreenshotMegabytes": 1})
+        # Only one of its own is replaced, so it is in the history.
         noise[..., 3] = 255
         noise[:10] = noise[-10:] = noise[:, :10] = noise[:, -10:] = (90, 90, 90, 255)
-        file = CAPTURES / "large.png"
-        file.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(noise[..., :3].astype(numpy.uint8)).save(file)
+        own = more_uploads.shot("large.png", folder=CAPTURES, size=(800, 600), data=png_of(noise))
+        begin(t, own, more={"MaxScreenshotMegabytes": 1})
+        file = Path(own.path)
         before = sum_of(file)
         e = editor.opened_file(t, file)
         keys("a")

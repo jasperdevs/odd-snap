@@ -70,6 +70,20 @@ impl TemporaryFile {
     }
 }
 
+impl TemporaryFile {
+    /// When OddSnap ends: no other thread could still delete it after that.
+    pub fn end(&self) {
+        let _ = self.path_when_done();
+    }
+
+    fn path_when_done(&self) -> Option<PathBuf> {
+        if let Some(State::Writing { is_small, .. }) = &mut *self.state.borrow_mut() {
+            *is_small = true;
+        }
+        self.path().ok()
+    }
+}
+
 impl Drop for TemporaryFile {
     fn drop(&mut self) {
         match self.state.take() {
@@ -121,6 +135,14 @@ mod tests {
         let path = file.path().unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), picture(50, 40).png().unwrap());
         assert_eq!(file.path().unwrap(), path);
+        drop(file);
+        assert!(!path.exists());
+
+        // It is not even written yet when everything ends.
+        let file = TemporaryFile::prepare(&picture(3000, 2500));
+        file.end();
+        let path = file.path().unwrap();
+        assert!(path.exists());
         drop(file);
         assert!(!path.exists());
 

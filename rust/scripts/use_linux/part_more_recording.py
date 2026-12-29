@@ -901,6 +901,7 @@ def _(t):
     before = set(GIF_FOLDERS())
     with Clock(t):
         record(t, CLOCK)
+        began = time.time()
         folder = wait("a folder for it", lambda: [one for one in GIF_FOLDERS() if one not in before])[0]
         size = lambda: sum(file.stat().st_size for file in folder.iterdir())
         # FFmpeg writes a larger piece at a time, and this small picture makes little.
@@ -909,6 +910,8 @@ def _(t):
         wait("it grows", lambda: size() > early, 40)
         line = " ".join(of_ffmpeg(t).values())
         true(f"nothing is lost in it: {line[-300:]}", "-qp 0" in line and "rgb" in line)
+        # There have to be enough pictures to count.
+        time.sleep(max(0, began + 7 - time.time()))
         stop(t)
         file = saved(t)
     true("a GIF", file.suffix == ".gif" and len(pictures(file)) > 60)

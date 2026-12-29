@@ -83,11 +83,19 @@ def _(t):
 
 for _name, _of in (("Rectangle select", "rect"), ("Freeform select", "free"), ("Center select", "center")):
     @check(f"tray menu: {_name}")
-    def _(t, name=_name):
+    def _(t, name=_name, _of=_of):
         t.app.tray(name)
         wait("the capture screen", t.app.overlay)
         time.sleep(0.3)
-        drag(600, 300, 700, 380)
+        if _of == "free":
+            # A line that goes around nothing chooses nothing.
+            drag(600, 300, 700, 300, release=False)
+            for (x, y), (right, bottom) in (((700, 300), (700, 380)), ((700, 380), (600, 380)), ((600, 380), (600, 304))):
+                for n in range(1, 9):
+                    move(x + (right - x) * n / 8, y + (bottom - y) * n / 8)
+            mouse_up()
+        else:
+            drag(600, 300, 700, 380)
         t.app.no_overlay()
         picture = t.picture()
         true(f"a picture of {picture.size}", picture.width > 90)

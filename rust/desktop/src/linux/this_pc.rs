@@ -59,6 +59,11 @@ pub fn has_game() -> bool {
     skips_compositor || name.contains("steam_app") || name.contains("gamescope") || name.contains(".exe")
 }
 
+pub fn end_now() -> ! {
+    // SAFETY: it only ends this process.
+    unsafe { libc::_exit(0) }
+}
+
 pub fn is_in_front() -> bool {
     let is_own = |x: &X| window_list::active().and_then(|window| x.number(window, "_NET_WM_PID")) == Some(std::process::id());
     !surface::focused().is_null() || x::any().is_some_and(is_own) || gtk4::Window::list_toplevels().iter().any(is_active)

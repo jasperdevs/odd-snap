@@ -245,6 +245,7 @@ def _(t):
     before = set(GIF_FOLDERS())
     with Clock(t):
         record(t, CLOCK)
+        began = time.time()
         folder = wait("a folder for it", lambda: [one for one in GIF_FOLDERS() if one not in before])[0]
         # What Windows says about a file that is still written can be old. Its end is not.
         def size():
@@ -259,6 +260,8 @@ def _(t):
         wait(f"it gets larger than {first}", lambda: size() > first, 60)
         line = orders(t)
         true(f"nothing is lost in it: {line[-300:]}", "-qp 0" in line and "rgb" in line)
+        # There have to be enough pictures to count.
+        time.sleep(max(0, began + 7 - time.time()))
         stop(t)
         file = saved(t)
     true("a GIF", file.suffix == ".gif" and len(pictures(file)) > 60)

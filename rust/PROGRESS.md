@@ -178,3 +178,4 @@ All MIT or Apache, some with BSD-3, ISC or Unicode-3.0 parts below them.
 - Uploads: ureq, native-tls, suppaftp, russh, russh-sftp, tokio, url, percent-encoding, base64, hmac, getrandom
 
 Build with `--profile trial` to try something out. Speed is only measured with `--release`.
+- Round at 859fa5de: Windows 1162 of 1181 checks right, Linux 1102 of 1119, no Mac (GitHub had none free). Found with it: the yellow border was still there where "Screenshot borders" is off in Windows, so the screen is copied there now; OddSnap could hang while ending, so it ends by itself once all is written; a page of text could be read as a barcode, so a barcode has to be more than one line of pixels. An edit of part_more_left.py had failed without being noticed, and is in now.

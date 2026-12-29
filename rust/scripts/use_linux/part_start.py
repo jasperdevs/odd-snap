@@ -73,7 +73,15 @@ for _name in ("Rectangle select", "Freeform select", "Center select"):
     def _(t, name=_name):
         t.app.tray(name)
         wait("the capture screen", t.app.overlay)
-        drag(600, 300, 700, 380)
+        if name == "Freeform select":
+            # A line that goes around nothing chooses nothing.
+            drag(600, 300, 700, 300, release=False)
+            for (x, y), (right, bottom) in (((700, 300), (700, 380)), ((700, 380), (600, 380)), ((600, 380), (600, 304))):
+                for n in range(1, 9):
+                    move(x + (right - x) * n / 8, y + (bottom - y) * n / 8)
+            mouse_up()
+        else:
+            drag(600, 300, 700, 380)
         t.app.no_overlay()
         size = t.picture().size
         wanted = {"Rectangle select": (100, 80), "Center select": (200, 160)}.get(name)

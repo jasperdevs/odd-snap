@@ -23,6 +23,12 @@ pub fn time(moment: std::time::SystemTime) -> String {
     system::time(moment)
 }
 
+/// Ends this program without asking any part of it or of the system to clean up, so nothing can hold that up. All that
+/// has to stay must be written by now.
+pub fn end_now() -> ! {
+    system::end_now()
+}
+
 /// Whether a game has the screen to itself.
 pub fn has_game() -> bool {
     system::has_game()

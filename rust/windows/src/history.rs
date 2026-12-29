@@ -4,6 +4,7 @@ use crate::{drawings, files};
 use oddsnap_core::log::Log;
 use oddsnap_desktop::caught;
 use oddsnap_history::{History, Host, Places, Retention};
+use std::cell::RefCell;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -22,7 +23,7 @@ const LOOK_AGAIN: Duration = Duration::from_secs(600);
 
 pub struct Worker {
     jobs: Sender<Next>,
-    thread: Option<JoinHandle<()>>,
+    thread: RefCell<Option<JoinHandle<()>>>,
 }
 
 impl Worker {
@@ -31,23 +32,27 @@ impl Worker {
     pub fn new(places: Places, log: Arc<Log>, changed: impl Fn() + Send + 'static) -> Self {
         let (jobs, waiting) = channel();
         let thread = std::thread::spawn(move || work(&waiting, || places.clone(), &log, &changed));
-        Self { jobs, thread: Some(thread) }
+        Self { jobs, thread: RefCell::new(Some(thread)) }
     }
 
     /// The jobs can come from every thread.
     pub fn jobs(&self) -> Jobs {
         Jobs(self.jobs.clone())
     }
-}
 
-impl Drop for Worker {
     /// Waits until everything is written that was asked for by now. A window that is still there can have a [`Jobs`],
     /// so the end does not wait for those to be gone.
-    fn drop(&mut self) {
+    pub fn end(&self) {
         let _ = self.jobs.send(Next::End);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+impl Drop for Worker {
+    fn drop(&mut self) {
+        self.end();
     }
 }
 
