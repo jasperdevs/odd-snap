@@ -96,6 +96,8 @@ data="$XDG_CONFIG_HOME/OddSnap Rust test"
 mkdir -p "$data"
 echo '{"HasCompletedSetup":true,"WriteDiagnosticLogs":true,"AdjustRecordingArea":false,"RecordingCountdownSeconds":0}' > "$data/settings.json"
 failed=0
+# What the portal really says.
+dbus-monitor --session "interface='org.freedesktop.portal.Request'" "interface='org.freedesktop.portal.ScreenCast'" "interface='org.freedesktop.portal.Session'" "type='error'" > "$pictures/portal.txt" 2>&1 &
 "$program" > "$pictures/output.txt" 2>&1 &
 app=$!
 look 1-started 6
@@ -124,6 +126,7 @@ echo "PipeWire has:"; pw-cli ls Node 2>&1 | grep 'node.name\|media.class' | head
 gst-inspect-1.0 --exists pipewiresrc || echo "GStreamer has no part for PipeWire"
 grep -h -A3 'perf\.\|WARN\|ERROR' "$data"/logs/*.log
 cat "$pictures/output.txt"
+echo "The portal said:"; grep -A45 'member=Response' "$pictures/portal.txt" | tail -120
 for kind in png mp4; do find "$HOME" "$data" -name "*.$kind" -newer "$XDG_DATA_HOME/applications/com.jasperdevs.oddsnap.desktop" -size +0 2> /dev/null | grep -v "/work/" | grep . || { echo "FAIL no $kind was saved"; failed=1; }; done
 kill $app 2> /dev/null
 sleep 1

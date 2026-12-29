@@ -114,12 +114,14 @@ def push(names, roles=("button", "push button", "toggle button")):
             if found != name or role not in roles:
                 continue
             try:
+                if not one.get_state_set().contains(Atspi.StateType.SENSITIVE):
+                    continue
                 if one.get_action_iface() and one.get_n_actions() and one.do_action(0):
                     print(f"pushed {name}")
                     return True
                 # The buttons of GNOME's own shell can only be clicked. What it says about their place is right.
                 place = one.get_extents(Atspi.CoordType.SCREEN)
-                if not KDE and place.width > 0:
+                if not KDE and place.width > 0 and place.x + place.y > 0:
                     pointer = Pointer()
                     pointer.move(place.x + place.width / 2, place.y + place.height / 2)
                     pointer.button(True)
@@ -140,9 +142,12 @@ def answer(seconds):
             for one, name, role, _ in list(everything()):
                 is_monitor = any(part in name for part in ("Meta-0", "Virtual", "Entire Screen", "Full Workspace", "MetaVendor", "Built-in"))
                 if is_monitor and role in ("list item", "toggle button", "check box", "button", "push button", "radio button"):
-                    if one.get_action_iface() and one.get_n_actions():
+                    states = one.get_state_set()
+                    is_chosen = any(states.contains(state) for state in (Atspi.StateType.CHECKED, Atspi.StateType.PRESSED, Atspi.StateType.SELECTED))
+                    if not is_chosen and one.get_action_iface() and one.get_n_actions():
                         one.do_action(0)
                         print(f"chose {name} ({role})")
+                        break
         time.sleep(1)
 
 
