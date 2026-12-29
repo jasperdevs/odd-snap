@@ -82,7 +82,9 @@ impl Stitcher {
         }
         let prints = Prints::new(&frame);
         let view = Pair { before: &self.last, after: &frame, old: &self.last_prints, new: &prints };
-        let Some(found) = view.shift(self.last_shift) else { return Added::NoMatch };
+        // Without the bottom of the last one, which can have been drawn too late, when it is not clear with it.
+        let found = view.shift(self.last_shift, 0).or_else(|| view.shift(self.last_shift, frame.height / 4));
+        let Some(found) = found else { return Added::NoMatch };
         if found.shift == 0 {
             return Added::NoChange;
         }
@@ -95,6 +97,7 @@ impl Stitcher {
             self.page.extend_from_slice(rows(&self.last, 0, bottom));
             self.bottom = bottom;
         }
+        self.repair(view.late_from(self.bottom, &found), &frame, found.shift);
         // The page continues right after what was added last, wherever the fixed part at the bottom ends now.
         let start = found.header.max(self.bottom - found.shift);
         let count = (bottom - start).min(self.most_height - self.height());
@@ -108,6 +111,14 @@ impl Stitcher {
         self.last_shift = found.shift;
         self.count += 1;
         if self.height() >= self.most_height { Added::Full } else { Added::Yes }
+    }
+
+    /// Puts what `frame` shows over the last rows of the page, from the row `top` of the picture before it.
+    fn repair(&mut self, top: Option<i32>, frame: &Image, shift: i32) {
+        let Some(top) = top else { return };
+        let end = self.page.len();
+        let better = rows(frame, top - shift, self.bottom - shift);
+        self.page[end - better.len()..].copy_from_slice(better);
     }
 
     /// The whole page.
@@ -144,8 +155,8 @@ struct Pair<'a> {
 type Steady = [bool; BUCKETS];
 
 impl Pair<'_> {
-    /// None when it can't be told.
-    fn shift(&self, expected: i32) -> Option<Shift> {
+    /// None when it can't be told. So many rows above what stays at the bottom are left out.
+    fn shift(&self, expected: i32, left_out: i32) -> Option<Shift> {
         let height = self.before.height;
         if self.difference(&self.sample(0, height), 0, height, None, false).is_some_and(|d| d <= MOST_DIFFERING) {
             return Some(Shift { shift: 0, header: 0, footer: 0 }); // at most a caret or a video changed
@@ -155,7 +166,7 @@ impl Pair<'_> {
         let most = height / 3;
         let header = (0..most).take_while(|y| self.same(*y)).count() as i32;
         let footer = (0..most).take_while(|y| self.same(height - 1 - y)).count() as i32;
-        let (top, bottom) = (header, height - footer);
+        let (top, bottom) = (header, height - footer - left_out);
         let content = bottom - top;
         let largest = content - (content / 5).max(8);
         let rows = self.sample(top, bottom);
@@ -209,6 +220,38 @@ impl Pair<'_> {
         let others = tried.iter().filter(|other| (other.0 - best.0).abs() > 2).map(|other| other.1);
         let clear = others.reduce(f64::min).unwrap_or(1.0) - best.1 >= SMALLEST_LEAD.max(best.1 * 2.0);
         (best.1 <= MOST_DIFFERING && clear).then_some(Shift { shift: best.0, header, footer })
+    }
+
+    /// Some programs move their page first and draw what is new at the bottom a moment later. A picture from in between
+    /// still has old rows there, and the next one shows what they should be. Gives the first of them, in the picture
+    /// before. A row where only a part is different, like a button that stays in place, is left as it is.
+    fn late_from(&self, bottom: i32, found: &Shift) -> Option<i32> {
+        let highest = (bottom - self.before.height / 4).max(found.header + found.shift);
+        let (mut first, mut late, mut fine) = (None, 0, 0);
+        for row in (highest..bottom).rev() {
+            let (mut all, mut other) = (0, 0);
+            for b in 0..BUCKETS {
+                let differs = !self.agrees(row, row - found.shift, b);
+                all += usize::from(differs || self.old.tells(row, b) || self.new.tells(row - found.shift, b));
+                other += usize::from(differs);
+            }
+            if all == 0 {
+                continue;
+            }
+            if other * 4 >= all * 3 {
+                late += 1;
+                // One or two can be a caret or a line that lights up.
+                if late > 2 && late > fine {
+                    first = Some(row);
+                }
+            } else {
+                fine += 1;
+            }
+            if fine > late + 2 {
+                break;
+            }
+        }
+        first
     }
 
     /// Up to [`SAMPLE_ROWS`] rows of the new picture: every row with detail first, since a picture's edge may be a single
@@ -352,6 +395,14 @@ impl Prints {
 
     /// Text, lines or pictures, not just a plain color, in the columns that are steady. A row that differs a lot from the
     /// one above counts too: the top or bottom edge of a picture tells where it is as well as text does.
+    /// Whether this column of the row shows something.
+    fn tells(&self, y: i32, bucket: usize) -> bool {
+        let y = y as usize;
+        let own = self.rows[y][bucket];
+        let above = self.rows[y.saturating_sub(1)][bucket];
+        own.detail > self.bucket as u32 / 2 || own.light.abs_diff(above.light) > self.bucket as u32 * 2
+    }
+
     fn has_detail(&self, y: i32, steady: Option<&Steady>) -> bool {
         let y = y as usize;
         let (mut across, mut down, mut width) = (0, 0, 0);
@@ -502,6 +553,44 @@ mod tests {
         }
         let (result, _) = browser.stitch(&positions);
         browser.assert_is_the_page(&result, positions[60]);
+    }
+
+    #[test]
+    fn rows_that_are_drawn_late_are_repaired_by_the_next_picture() {
+        for (step, late) in [(14, 20), (30, 26), (50, 60)] {
+            let mut browser = Browser::new();
+            let mut stitcher = Stitcher::new(browser.frame(0, false));
+            for n in 1..=60 {
+                let mut frame = browser.frame(n * step, false);
+                if n % 4 == 2 {
+                    // The program moved its page twice since the last picture, and the bottom is still that of in between.
+                    copy(&browser.page, Rect::new(0, n * step - step / 2 + CONTENT - late, WIDTH, late), &mut frame, 0, VIEW - FOOTER - late);
+                }
+                stitcher.add(frame);
+            }
+            let result = stitcher.finish();
+            assert_eq!(result.height, HEADER + 60 * step + CONTENT + FOOTER);
+            // A smooth picture that is a few rows off looks the same, and stays.
+            let is_seen = |(a, b): (&u32, &u32)| [0, 8, 16].iter().any(|to| channel(*a, *to).abs_diff(channel(*b, *to)) > 16);
+            let line = |image: &Image, y: i32| rows(image, y, y + 1)[..VIDEO.x as usize].to_vec();
+            let wrong = |y: &i32| line(&result, HEADER + y).iter().zip(&line(&browser.page, *y)).any(is_seen);
+            // Without the repair whole lines of letters are there twice. The end of a picture can keep a few rows.
+            let left = (0..60 * step + CONTENT).filter(wrong).count();
+            assert!(left <= 6, "{step}: {left}");
+        }
+    }
+
+    #[test]
+    fn a_button_that_stays_at_the_bottom_changes_nothing() {
+        let mut browser = Browser::new();
+        // In the columns of the video, which are not compared.
+        let mut stitcher = Stitcher::new(browser.frame(0, false));
+        for n in 1..=60 {
+            let mut frame = browser.frame(n * 14, false);
+            paint(&mut frame, Rect::new(VIDEO.x + 40, VIEW - FOOTER - 60, 60, 44), 0xFF00_80FF);
+            stitcher.add(frame);
+        }
+        browser.assert_is_the_page(&stitcher.finish(), 60 * 14);
     }
 
     #[test]

@@ -15,6 +15,7 @@ for _name in set(sys.modules) - THERE:
     if _name.startswith("part_"):
         del sys.modules[_name]
 
+import difflib  # noqa: E402
 import hashlib  # noqa: E402
 import shutil  # noqa: E402
 import zipfile  # noqa: E402
@@ -101,7 +102,8 @@ def _(t):
     if t.app.find("Color"):
         # A click or a key can have closed it.
         now = e.choices()
-        same("the color after typing", now["ToolColorArgb"] & 0xFFFFFF, now["ToolColorArgb"] & 0xFFFFFF if abs((now["ToolColorArgb"] & 0xFFFF00) >> 8) <= 3 else 0x0000FF)
+        red_, green_, blue_ = (now["ToolColorArgb"] >> 16 & 255, now["ToolColorArgb"] >> 8 & 255, now["ToolColorArgb"] & 255)
+        true(f"still blue after typing: {red_}, {green_}, {blue_}", red_ <= 4 and green_ <= 4 and blue_ == 255)
     codes = [says(t, one).replace(" ", "").upper().replace("O", "0") for one in (red, blue)]
     same("the codes", codes, ["#FF0000", codes[1] if re.fullmatch("#0[0-3]0[0-3]FF", codes[1]) else "#0000FF"])
 
@@ -331,7 +333,9 @@ def _(t):
     tips = {name: tip(e, *e.button(name).middle) for name in ("Copy", "Undo", "Background")}
     e.close()
     found = {name: says(t, picture).lower().replace(" ", "") for name, picture in tips.items()}
-    true(f"what they say: {found}", "copy" in found["Copy"] and "ctrl+c" in found["Copy"] and "undo" in found["Undo"] and "ctrl+z" in found["Undo"])
+    # It reads such small letters only about right.
+    share = {name: difflib.SequenceMatcher(None, found[name], wanted).ratio() for name, wanted in (("Copy", "copy(ctrl+c)"), ("Undo", "undo(ctrl+z)"))}
+    true(f"what they say: {found}, {share}", all("(c" in found[name] and one >= 0.6 for name, one in share.items()))
     true("one without a shortcut has only its name", "ctrl" not in found["Background"])
 
 

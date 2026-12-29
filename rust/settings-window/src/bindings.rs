@@ -683,6 +683,19 @@ impl AutoSuggestBox {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -1541,17 +1554,6 @@ windows_core::imp::required_hierarchy!(
     DependencyObject
 );
 impl Button {
-    pub fn IsPressed(&self) -> windows_core::Result<bool> {
-        let this = &windows_core::Interface::cast::<IButtonBase>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).IsPressed)(
-                windows_core::Interface::as_raw(this),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
     pub fn Click<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<RoutedEventHandler>,
@@ -1981,6 +1983,19 @@ impl Button {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -2342,17 +2357,6 @@ windows_core::imp::required_hierarchy!(
     DependencyObject
 );
 impl ButtonBase {
-    pub fn IsPressed(&self) -> windows_core::Result<bool> {
-        let this = self;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).IsPressed)(
-                windows_core::Interface::as_raw(this),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
     pub fn Click<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<RoutedEventHandler>,
@@ -2769,6 +2773,19 @@ impl ButtonBase {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -3489,6 +3506,19 @@ impl Canvas {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -4376,6 +4406,19 @@ impl ComboBox {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -5171,6 +5214,19 @@ impl ContentControl {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -5960,6 +6016,19 @@ impl ContentDialog {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -6822,6 +6891,19 @@ impl Control {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -8366,6 +8448,19 @@ impl FrameworkElement {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -21320,6 +21415,19 @@ impl Image {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -22378,6 +22486,19 @@ impl ItemsControl {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -23418,6 +23539,19 @@ impl ListViewBase {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -24388,6 +24522,19 @@ impl MenuFlyoutItem {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -25130,6 +25277,19 @@ impl MenuFlyoutItemBase {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -25890,6 +26050,19 @@ impl MenuFlyoutSubItem {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -26554,6 +26727,19 @@ impl Panel {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -27339,6 +27525,19 @@ impl PasswordBox {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -28369,6 +28568,19 @@ impl Popup {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -29164,6 +29376,19 @@ impl ProgressBar {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -29984,6 +30209,19 @@ impl RangeBase {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -31308,6 +31546,19 @@ impl ScrollViewer {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -32330,6 +32581,19 @@ impl Selector {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -33393,6 +33657,19 @@ impl SplitView {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -34225,6 +34502,19 @@ impl TextBlock {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -35095,6 +35385,19 @@ impl TextBox {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -35949,17 +36252,6 @@ windows_core::imp::required_hierarchy!(
     DependencyObject
 );
 impl ToggleButton {
-    pub fn IsPressed(&self) -> windows_core::Result<bool> {
-        let this = &windows_core::Interface::cast::<IButtonBase>(self)?;
-        unsafe {
-            let mut result__ = core::mem::zeroed();
-            (windows_core::Interface::vtable(this).IsPressed)(
-                windows_core::Interface::as_raw(this),
-                &mut result__,
-            )
-            .map(|| result__)
-        }
-    }
     pub fn Click<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<RoutedEventHandler>,
@@ -36404,6 +36696,19 @@ impl ToggleButton {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -37190,6 +37495,19 @@ impl ToggleMenuFlyoutItem {
             .ok()
         }
     }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<KeyEventHandler>,
@@ -37973,6 +38291,19 @@ impl ToggleSwitch {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -38874,6 +39205,19 @@ impl UIElement {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn PointerCaptures(
+        &self,
+    ) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PointerCaptures)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>

@@ -717,6 +717,10 @@ impl Surface {
             WM_ERASEBKGND => return Some(1),
             WM_SIZE if w == SIZE_MINIMIZED as usize => {}
             WM_SIZE => {
+                // One that was minimized and is active again can be left without the keyboard.
+                if GetActiveWindow() == window && GetFocus().is_null() {
+                    SetFocus(window);
+                }
                 self.tell(Input::Resized(i32::from(l as u16).max(1), i32::from((l >> 16) as u16).max(1)));
             }
             WM_GETMINMAXINFO => self.limits(&mut *(l as *mut MINMAXINFO)),

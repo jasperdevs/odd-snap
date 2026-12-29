@@ -217,7 +217,7 @@ def line_below(t):
     parts = t.app.parts(SMALLER)
     # The words on a button are a text too.
     on_buttons = {part.name for part in parts if part.kind == "button"}
-    return next((part.name for part in reversed(parts) if part.kind == "text" and part.name not in on_buttons), "")
+    return next((part.name for part in reversed(parts) if part.kind == "text" and part.name and part.name not in on_buttons), "")
 
 
 def percents(t, seconds=240):

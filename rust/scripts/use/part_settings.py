@@ -244,6 +244,13 @@ class Pane:
     def go(self, page):
         item = next((part for part in self.menu() or self.menu(True) if part.name == page), None)
         true(f"the page {page} in {[part.name for part in self.menu()]}", item)
+        if item.bottom > self.area[3] - 4:
+            # In a low window it is below the edge.
+            move(item.middle[0], self.area[3] - 60)
+            wheel(-10)
+            time.sleep(0.6)
+            item = next(part for part in self.menu(True) if part.name == page)
+            true(f"{page} can be reached: {item.area} in {self.area}", item.bottom <= self.area[3])
         item.click()
         time.sleep(0.5)
         wait(f"the page {page}", lambda: self.heading(True) == page)

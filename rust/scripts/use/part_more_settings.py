@@ -170,7 +170,11 @@ def _(t):
             (folder / name).touch()
         take(t)
         last = folder / names[-1]
-        wait("the last number is used", lambda: last.exists() and last.stat().st_size, 15)
+        new = lambda: [(file.name, file.stat().st_size) for file in folder.iterdir() if file.name not in names[:-1] or file.stat().st_size]
+        try:
+            wait("the last number is used", lambda: last.exists() and last.stat().st_size, 40)
+        except Fail as why:
+            raise Fail(f"{why}; new are {new()[:5]}") from None
         before = set(names)
         take(t)
         new = wait("one more file", lambda: next((file for file in folder.glob("many*.png") if file.name not in before and file.stat().st_size), None), 15)

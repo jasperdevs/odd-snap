@@ -208,18 +208,18 @@ def explorers():
 
 
 # How long the first window of Explorer took, once there was one.
-_warm = None
+_warm = {}
 
 
-def warm_explorer(t):
-    """Chooses a file in another folder until that works, once. The first windows of Explorer on a new machine forget what to
+def warm_explorer(t, folder=None):
+    """Chooses a file in this folder until that works, once. The first windows of Explorer on a new machine forget what to
     choose, whoever asks."""
-    global _warm
-    if _warm is not None:
+    folder, began = folder or CAPTURES, time.time()
+    if folder in _warm:
         return
-    folder, began = WORK / "another folder", time.time()
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "a file.txt").write_text("a", encoding="utf-8")
+    file = folder / "a file.txt"
     find = lambda: next((window for path, _, window in shell_folders() if path.lower() == str(folder).lower()), None)
     try:
         for n in range(1, 6):
@@ -231,11 +231,12 @@ def warm_explorer(t):
             wait("it is closed", lambda: not find(), 15, every=0.4)
             if has_chosen:
                 break
-        _warm = f"{'' if has_chosen else 'not '}warm after {time.time() - began:.0f} seconds and {n} tries"
+        _warm[folder] = f"{'' if has_chosen else 'not '}warm after {time.time() - began:.0f} seconds and {n} tries"
     except Exception as why:
         # What comes next says whether that matters.
-        _warm = f"not warm: {why}"
-    print("      Explorer is", _warm)
+        _warm[folder] = f"not warm: {why}"
+    file.unlink(missing_ok=True)
+    print("      Explorer is", _warm[folder])
     t.page.to_front()
 
 
@@ -261,7 +262,7 @@ def shown_in_folder(t, file):
         while time.time() < end and not told():
             time.sleep(0.4)
         t.snap("explorer-of-the-check")
-        raise Fail(f"{why}; Explorer was {_warm or 'never opened before'}; it said {first}; asked from the check, it is {'' if told() else 'not '}chosen after {time.time() - began - 30:.0f} seconds: {facts()}") from None
+        raise Fail(f"{why}; Explorer was {_warm.get(file.parent, 'never opened before')}; it said {first}; asked from the check, it is {'' if told() else 'not '}chosen after {time.time() - began - 30:.0f} seconds: {facts()}") from None
 
 
 # Files and pictures
@@ -1958,7 +1959,7 @@ def recent_menu(t, at, button="left"):
 @seen("the menu of a row", "Menu (right-click or ...): Edit, Pin on top, Copy, Copy file path, Show in folder, Open in default app, Open in AI, Delete",
       "Pin on top and Open in AI are not there for recordings", "Recordings are copied as a file")
 def _(t):
-    warm_explorer(t)
+    warm_explorer(t, MADE)
     files = many(1)
     video = made_video("clip.mp4", 1)
     shown = recent(t, [(files[0], 0), (video, 3)])

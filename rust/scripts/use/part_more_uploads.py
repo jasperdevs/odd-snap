@@ -873,7 +873,9 @@ def _(t):
             same("the picture", (picture.format, picture.size), ("PNG", (1, 1)))
         world.close_browser()
         to_front = t.app.window(SETTINGS)
-        win32gui.ShowWindow(to_front.handle, win32con.SW_MINIMIZE), win32gui.ShowWindow(to_front.handle, win32con.SW_RESTORE)
+        # Windows lets a program do that right after a key.
+        user32.keybd_event(0x87, 0, 0, 0), user32.keybd_event(0x87, 0, 2, 0)
+        user32.SetForegroundWindow(to_front.handle)
         time.sleep(0.6)
         world.asked.clear()
         into_view(t, "Synced with Images uploads").click()
@@ -1094,7 +1096,8 @@ def _(t):
         same("files", [file.exists() for file in files], [False, False, True])
         wait("the page knows it", lambda: "Download a model to create stickers." in t.app.text(SETTINGS))
         wait("the button is the first one again", lambda: into_view(t, "Download sticker model", "button").letters == "Download model")
-        same("other servers", world.elsewhere, [])
+        # The settings look for a new version when they open.
+        same("other servers", set(world.elsewhere) - {"github.com"}, set())
 
 
 @check("removing all sticker models", "Advanced: Remove all models, shown only when there are any, asks first", "Advanced: Open engine project", settings=QUIET)

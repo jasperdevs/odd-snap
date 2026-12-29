@@ -48,6 +48,24 @@ STANDS = WORK / "stands"
 QUIET_START = {"DisableAnimations": True, "ShowNewsAfterUpdate": False, "AutoCheckForUpdates": False}
 
 
+class Focus(ctypes.Structure):
+    _fields_ = [("size", ctypes.c_uint), ("flags", ctypes.c_uint), *((name, ctypes.c_void_p) for name in ("active", "focus", "capture", "menu", "moving", "caret")), ("place", ctypes.c_long * 4)]
+
+
+def focus_of(window):
+    # Its active window and the one with the keyboard.
+    facts = Focus(size=ctypes.sizeof(Focus))
+    user32.GetGUIThreadInfo(win32process.GetWindowThreadProcessId(window)[0], ctypes.byref(facts))
+    return window, facts.active, facts.focus
+
+
+def wait_or_not(find, seconds=6):
+    try:
+        return wait("it", find, seconds)
+    except Fail:
+        return None
+
+
 def bare(text):
     return re.sub(r"\s", "", text)
 
@@ -437,7 +455,7 @@ def _(t):
             time.sleep(0.5)
             if copy.windows(title):
                 break
-        copy.window(title)
+        true(f"it asks: in front is {win32gui.GetWindowText(front())!r}, the keyboard is at {focus_of(editor.handle)}", wait_or_not(lambda: copy.windows(title)))
         setup.press(tools, "Discard", title)
         copy.no_window("Edit picture")
         # The recording is in a corner, away from the button.
@@ -631,7 +649,9 @@ def _(t):
             true(f"steps {n + 1} and {n + 2} are not the same", differs(pictures[n], pictures[n + 1]) > 0.002)
         for window in t.app.windows(setup.HOW) + t.app.windows(SETTINGS):
             win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
-        text = editor.says(t, pictures[0])
+        # Three times as large, or it cannot read them.
+        large = pictures[0].convert("RGB").resize((pictures[0].width * 3, pictures[0].height * 3), Image.Resampling.LANCZOS)
+        text = reading.read(t, large, (60, 60))
         true(f"the own shortcut: {text}", all(key in text for key in ("Ctrl", "Alt", "K")))
 
 
@@ -961,13 +981,12 @@ def _(t):
         folder = STANDS / "temp/WinGet" / f"{FFMPEG}.9.0.2"
         folder.mkdir(parents=True)
         load = folder / "DO1.tmp"
-        with open(load, "wb") as file:
-            subprocess.run(["fsutil", "sparse", "setflag", str(load)], capture_output=True, check=True)
-            file.truncate(40_000_000)
+        load.touch()
+        subprocess.run(["fsutil", "sparse", "setflag", str(load)], capture_output=True, check=True)
+        with open(load, "r+b") as file:
             file.write(os.urandom(12_000_000))
-            file.flush()
-            os.fsync(file.fileno())
-            page_says(t, "Downloading... 30%")
+        subprocess.run(["fsutil", "file", "seteof", str(load), "40000000"], capture_output=True, check=True)
+        page_says(t, "Downloading... 30%")
         load.unlink()
         (folder / "installer.zip").write_bytes(bytes(2_000_000))
         page_says(t, "Installing...")
@@ -1052,8 +1071,8 @@ def _(t):
     with World(t), Programs(t) as programs:
         # Folders of a made-up user, so nothing of this computer is there.
         local, files, choco = STANDS / "local", STANDS / "files", STANDS / "choco"
-        old = {name: os.environ.get(name) for name in ("LOCALAPPDATA", "ProgramFiles", "ChocolateyInstall")}
-        os.environ.update({"LOCALAPPDATA": str(local), "ProgramFiles": str(files), "ChocolateyInstall": str(choco)})
+        old = {name: os.environ.get(name) for name in ("LOCALAPPDATA", "ProgramFiles", "ProgramW6432", "ChocolateyInstall")}
+        os.environ.update({"LOCALAPPDATA": str(local), "ProgramFiles": str(files), "ProgramW6432": str(files), "ChocolateyInstall": str(choco)})
         try:
             t.app.start(QUIET_START)
             Pane(t, "About")

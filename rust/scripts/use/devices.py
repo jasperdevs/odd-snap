@@ -609,7 +609,12 @@ def make_usual(id):
     """As a click on "Set as default" in the settings of Windows."""
     rules = made("870af99c-171d-4f9e-af0d-e63df40c2bc9", "f8679f50-850a-41cf-9c72-430f290290c8")
     for role in range(3):
-        same("choosing the usual device", call(rules, 13, (ctypes.c_wchar_p, NUMBER), id, role), 0)
+        # Windows does not know a device for a moment after another one was plugged in.
+        answer = lambda: call(rules, 13, (ctypes.c_wchar_p, NUMBER), id, role)
+        try:
+            wait("it is the usual device", lambda: answer() == 0, 15, 0.5)
+        except Fail:
+            raise Fail(f"Windows does not take {id} for {role}: {answer():X}; there are {both_lists()}") from None
     call(rules, 2, ())
 
 
@@ -989,18 +994,20 @@ def camera_place(size, corner, share):
     return tuple(round(n) for n in (left, top, left + wide, top + high))
 
 
-def with_camera(t, area=SEEN, seconds=6.0):
+def with_camera(t, area=SEEN, seconds=6.0, is_on=True):
     """The file and its last picture. The made-up camera sometimes gives nothing for many seconds, to any program."""
-    for more in (0, 10):
+    for more in (0, 10, 14):
         shutil.rmtree(CAPTURES, ignore_errors=True)
         t.app.calm()
         record(t, area)
         time.sleep(seconds + more)
         stop(t)
         file = saved(t)
-        if "webcam-ready" in t.new_log():
+        picture = last_of(file)
+        if not is_on or camera_in(picture):
             break
-    return file, last_of(file)
+        print("      the made-up camera gave no picture, so once more")
+    return file, picture
 
 
 def last_of(file):
@@ -1386,6 +1393,7 @@ def _(t):
             for card in cards_there:
                 pnp("/disable-device", card)
             lost = time.time()
+            wait("Windows lets go of the sound card without starting again", lambda: not sound_devices(OUTPUTS), 8, 0.4)
         same("what is said", t.app.message("Recording", 12), LOST["desktop"])
         time.sleep(3)
         true("it still records", bar(t.app))
@@ -1465,7 +1473,7 @@ def _(t):
     t.app.start(without)
     t.page.to_front()
     with Windows(GRAY):
-        _, picture = with_camera(t, seconds=4)
+        _, picture = with_camera(t, seconds=4, is_on=False)
         same("a camera without choosing one", camera_in(picture), None)
         t.app.start(without | {"RecordWebcam": True})
         t.page.to_front()
@@ -1517,6 +1525,10 @@ def _(t):
             t.app.calm()
     found = pictures(file)
     has = [camera_in(picture[240:]) is not None for picture in found]
+    if has[0]:
+        # It can be so fast that there is nothing to wait for.
+        true("the first pictures are with it, and all others", all(has))
+        return
     true(f"the first picture is without it: {has[:20]}", not has[0])
     true("the last one is with it", has[-1])
     start = has.index(True)
@@ -1734,6 +1746,7 @@ def _(t):
         time.sleep(0.3)
         bar_is_on(t, d.second)
         # Its buttons work there.
+        t.app.press("More tools")
         t.app.press("Center select")
         x, y = d.middle
         drag(x, y, x + 100, y + 60)
@@ -1801,7 +1814,7 @@ def preview_is_at(window, one, scale=1.0, below=0):
     same(f"the right and lower edge of the preview on {one.name}", (right, bottom), (one.work[2] - edge, one.work[3] - edge - below))
 
 
-@check("previews on both monitors", "A preview shows after a capture, on the screen where the mouse is", settings=CLEAN | NOTHING)
+@check("previews on both monitors", "A preview shows after a capture, on the screen where the mouse is", settings=CLEAN | NOTHING | {"ToastDurationSeconds": 60})
 def _(t):
     with desk(t) as d:
         first_one = shoot(t, d.place(100, 200))
@@ -1844,16 +1857,18 @@ def _(t):
                     now = place_now(window)
                 except Exception:
                     break
-                seen.append(ctypes.windll.gdi32.GetPixel(device, x, y) & 255)
+                seen.append(ctypes.windll.gdi32.GetPixel(device, x, y))
                 places.append((now[0] - home[0], now[1] - home[1]))
             time.sleep(0.2)
-            behind = ctypes.windll.gdi32.GetPixel(device, x, y) & 255
+            # The color of the page that is the least like white.
+            shift = min((0, 8, 16), key=lambda n: ctypes.windll.gdi32.GetPixel(device, x, y) >> n & 255)
+            behind = ctypes.windll.gdi32.GetPixel(device, x, y) >> shift & 255
         finally:
             user32.ReleaseDC(None, device)
         moved = [place for place in places if place != (0, 0)]
         true("it moved", moved)
         true(f"to the right, at most 40 px: {max(moved)}", all(0 <= x <= 40 and y == 0 for x, y in moved) and max(moved)[0] > 10)
-        strength = [(one - behind) / (255 - behind) for one in seen]
+        strength = [((one >> shift & 255) - behind) / (255 - behind) for one in seen]
         true(f"it was white and faded: {behind}, {sorted({round(one, 2) for one in strength})}", 255 - behind > 60 and max(strength) > 0.95 and any(0.1 < one < 0.9 for one in strength))
 
 
@@ -2076,7 +2091,7 @@ def _(t):
         # One that is smaller now.
         with desk(t) as d:
             wide = d.second.area[2] - d.second.area[0]
-            area = d.place(wide - 300, 300)
+            area = d.place(wide - 330, 300)
             is_exact("at its right edge", taken(t, area, d.all, 5), area)
             size = next(one for one in SMALL if one in modes_of(d.second.name) and area[0] - w < one[0] < area[2] - w)
             set_other(sizes=(size,))

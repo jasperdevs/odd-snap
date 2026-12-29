@@ -442,15 +442,26 @@ impl Window {
         let at = now.Position()?;
         let is_held = now.Properties()?.IsLeftButtonPressed()?;
         let Some(mut moving) = self.moving.get().filter(|moving| is_held && moving.button == button) else {
-            // The mouse was pressed somewhere else, and only comes by.
-            if is_held && !element.cast::<ButtonBase>()?.IsPressed()? {
+            // The mouse was pressed somewhere else, and only comes by. The button that was pressed keeps the pointer.
+            if is_held && !element.PointerCaptures().and_then(|held| held.Size()).is_ok_and(|count| count > 0) {
                 return Ok(());
             }
-            // From where it was pressed. From where it was before that, a quick click would be a short drag.
-            self.moving.set(is_held.then_some(Moving { button, from: at, to: at, step: Step::Waits }));
+            self.moving.set(Some(Moving { button, from: at, to: at, step: if is_held { Step::Waits } else { Step::Over } }));
             return Ok(());
         };
-        let (x, y) = (at.X - moving.from.X, at.Y - moving.from.Y);
+        let (mut x, mut y) = (at.X - moving.from.X, at.Y - moving.from.Y);
+        if moving.step == Step::Over {
+            if !element.PointerCaptures().and_then(|held| held.Size()).is_ok_and(|count| count > 0) {
+                return Ok(());
+            }
+            moving.step = Step::Waits;
+            // The last bit of the way to the button is not a drag, or a quick click would be one. More than that is: a fast
+            // hand can be outside of the button already.
+            if x.abs() < 6.0 && y.abs() < 6.0 {
+                (moving.from, x, y) = (at, 0.0, 0.0);
+            }
+            self.moving.set(Some(moving));
+        }
         if moving.step == Step::Cancelled || moving.step == Step::Waits && x.abs() < 2.0 && y.abs() < 2.0 {
             return Ok(());
         }
@@ -498,6 +509,8 @@ impl Window {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Step {
+    /// Nothing is held yet.
+    Over,
     Waits,
     Moves,
     Cancelled,
