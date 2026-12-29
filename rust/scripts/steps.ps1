@@ -46,28 +46,34 @@ Start-Sleep 2
 $env:PATH += ";$env:ODDSNAP_FFMPEG"
 # The capture screen stays out of pictures, but here it has to be in them. This runs inside of 0.11.4.
 $hook = Join-Path $work 'hook.dll'
-Add-Type -OutputType Library -OutputAssembly $hook -TypeDefinition @'
+@'
+using System;
 using System.Runtime.InteropServices;
 using System.Threading;
 internal class StartupHook {
-    delegate bool Each(nint window, nint extra);
-    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, nint extra);
-    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint window, out uint process);
-    [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(nint window, out uint how);
-    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(nint window, uint how);
+    delegate bool Each(IntPtr window, IntPtr extra);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr extra);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr window, out uint how);
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr window, uint how);
     [DllImport("kernel32.dll")] static extern uint GetCurrentProcessId();
-    static bool Show(nint window, nint extra) {
-        GetWindowThreadProcessId(window, out var process);
-        if (process == GetCurrentProcessId() && GetWindowDisplayAffinity(window, out var how) && how != 0) SetWindowDisplayAffinity(window, 0);
+    static readonly Each show = Show;
+    static bool Show(IntPtr window, IntPtr extra) {
+        uint process, how;
+        GetWindowThreadProcessId(window, out process);
+        if (process == GetCurrentProcessId() && GetWindowDisplayAffinity(window, out how) && how != 0) SetWindowDisplayAffinity(window, 0);
         return true;
     }
+    static void Work() { while (true) { EnumWindows(show, IntPtr.Zero); Thread.Sleep(100); } }
     public static void Initialize() {
-        Each show = Show;
-        new Thread(() => { while (true) { EnumWindows(show, 0); Thread.Sleep(100); } }) { IsBackground = true }.Start();
+        Thread thread = new Thread(Work);
+        thread.IsBackground = true;
+        thread.Start();
     }
 }
-'@
-$env:DOTNET_STARTUP_HOOKS = $hook
+'@ | Set-Content "$work\hook.cs"
+# The compiler of Windows, because what this PowerShell makes needs a newer .NET than 0.11.4 runs on.
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:library "/out:$hook" "$work\hook.cs" | Write-Host
 $env:ODDSNAP_IN_PICTURES = '1'
 $folder = Join-Path $env:APPDATA 'OddSnap'
 $light = if ($Dark) { 0 } else { 1 }
@@ -153,8 +159,15 @@ foreach ($version in 'old', 'new') {
     @{ HasCompletedSetup = $true; MuteSounds = $true; WriteDiagnosticLogs = $true; DisableAnimations = $true; InterfaceLanguage = 'en'; ShowNewsAfterUpdate = $false
         ScrollCaptureHotkeyModifiers = 5; ScrollCaptureHotkeyKey = 0x4C; AdjustRecordingArea = $true } | ConvertTo-Json | Set-Content "$folder\settings.json"
     Move-To 500 700
+    $env:DOTNET_STARTUP_HOOKS = $hook
     $app = Start-Process $program -PassThru
     Start-Sleep 6
+    if ($version -eq 'old' -and $app.HasExited) {
+        Write-Host '::warning::0.11.4 does not start with the hook. Its capture screen stays out of the pictures.'
+        $env:DOTNET_STARTUP_HOOKS = $null
+        $app = Start-Process $program -PassThru
+        Start-Sleep 6
+    }
 
     Step 'the capture screen' {
         Start-Process $program -ArgumentList capture -Wait
@@ -162,15 +175,16 @@ foreach ($version in 'old', 'new') {
         Save-Look '01-capture' 1.5
         Write-Parts '01-capture'
         $more = Find-Part 'More', 'More tools', 'More options'
-        if ($more) { Click-At @more; Save-Look '02-more'; Write-Parts '02-more'; Press 0x1B }
+        if ($more) { Click-At @more; Save-Look '02-more'; Write-Parts '02-more'; Click-At @more; Start-Sleep 1 }
         $color = Find-Part 'Color', 'Colors'
-        if ($color) { Click-At @color; Save-Look '03-color'; Press 0x1B }
+        if ($color) { Click-At @color; Save-Look '03-color'; Click-At @color; Start-Sleep 1 }
         $arrow = Find-Part 'Arrow'
         if ($arrow) { Move-To @arrow; Save-Look '04-tip' 1.5; Click-At @arrow; Save-Look '05-arrow'; Drag 250 500 600 600; Save-Look '06-drawn' }
         Click-At 500 560 -Right
         Save-Look '07-right-click'
     }
     Step 'a capture' {
+        $began = Get-Date
         Start-Process $program -ArgumentList capture -Wait
         Start-Sleep 1
         Drag 200 250 640 560 -Hold
@@ -178,11 +192,13 @@ foreach ($version in 'old', 'new') {
         [Steps.Native]::mouse_event(4, 0, 0, 0, 0)
         Save-Look '09-preview' 2
         Write-Parts '09-preview'
-        $preview = Find-Part 'Edit', 'Edit capture', 'Open in editor'
-        if ($preview) {
-            Move-To @preview
-            Save-Look '10-over-preview'
-            Click-At @preview
+        Move-To 1700 900
+        Save-Look '10-over-preview'
+        # The newest picture, wherever it was saved.
+        $saved = Get-ChildItem $HOME -Filter *.png -Recurse -ErrorAction Ignore | Where-Object LastWriteTime -gt $began | Sort-Object LastWriteTime | Select-Object -Last 1
+        if (-not $saved) { throw 'no picture was saved' }
+        if ($saved) {
+            Start-Process $program -ArgumentList 'edit', "`"$($saved.FullName)`"" -Wait
             Save-Look '11-editor' 2.5
             Write-Parts '11-editor'
             $arrow = Find-Part 'Rectangle', 'Arrow'

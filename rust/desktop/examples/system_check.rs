@@ -650,6 +650,7 @@ fn everything(checks: &mut Checks, area: Rect, red: Handle, heard: &Heard) {
         require((at.x - to.x).abs() <= 2 && (at.y - to.y).abs() <= 2, format!("{at:?} instead of {to:?}"))?;
         match screen::pointer_picture() {
             None if cfg!(windows) => Err(not_here("Windows shows no pointer on a computer without a mouse")),
+            None if std::env::var_os("WAYLAND_DISPLAY").is_some() => Err(not_here("the desktop itself puts the pointer into its pictures")),
             picture => require(picture.is_some_and(|(picture, _)| picture.width > 4), "it has no picture"),
         }
     });

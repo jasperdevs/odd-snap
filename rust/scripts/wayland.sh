@@ -28,6 +28,8 @@ else
     export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 QT_QPA_PLATFORM=wayland
     # Otherwise only programs from the list of apps may take pictures. The test version is in no list.
     export KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1
+    # Without a graphics card it draws in a way that gives no pictures. This one is made up.
+    sudo modprobe vgem && sleep 1 && sudo chmod a+rw /dev/dri/* && ls /dev/dri
     kwin_wayland --virtual --width 1600 --height 1000 --xwayland --socket wayland-0 > "$pictures/desktop.txt" 2>&1 &
 fi
 for _ in $(seq 60); do
@@ -78,6 +80,8 @@ failed=0
 "$program" > "$pictures/output.txt" 2>&1 &
 app=$!
 look 1-started 6
+# GNOME asks once whether the shortcuts are fine.
+timeout 30 "$here/desktop.py" push Add
 "$program" settings; look 2-settings 5
 "$program" capture; look 3-question 4
 timeout 20 "$here/desktop.py" names > "$pictures/3-question.txt" 2>&1

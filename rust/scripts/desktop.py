@@ -108,13 +108,24 @@ def everything():
 def push(names, roles=("button", "push button", "toggle button")):
     for name in names:
         for one, found, role, _ in everything():
-            if found == name and role in roles:
-                states = one.get_state_set()
-                if not states.contains(Atspi.StateType.SENSITIVE):
-                    continue
+            if found != name or role not in roles:
+                continue
+            try:
                 if one.get_action_iface() and one.get_n_actions() and one.do_action(0):
                     print(f"pushed {name}")
                     return True
+                # The buttons of GNOME's own shell can only be clicked. What it says about their place is right.
+                place = one.get_extents(Atspi.CoordType.SCREEN)
+                if not KDE and place.width > 0:
+                    pointer = Pointer()
+                    pointer.move(place.x + place.width / 2, place.y + place.height / 2)
+                    pointer.button(True)
+                    pointer.button(False)
+                    print(f"clicked {name} at {place.x} {place.y}, {place.width} x {place.height}")
+                    return True
+                print(f"{name} cannot be pushed")
+            except GLib.Error as error:
+                print(f"{name}: {error}")
     return False
 
 

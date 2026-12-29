@@ -19,16 +19,25 @@ fn main() -> windows::core::Result<()> {
         automation.SetTransactionTimeout(3000)?;
         let mine = automation.CreatePropertyCondition(UIA_ProcessIdPropertyId, &VARIANT::from(process))?;
         let windows = automation.GetRootElement()?.FindAll(TreeScope_Children, &mine)?;
-        let everything = automation.CreateTrueCondition()?;
+        // Step by step, as Narrator goes. Asking for all at once leaves out what is in a window of the new kind.
+        let walker = automation.ControlViewWalker()?;
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(15);
         for w in 0..windows.Length()? {
             let window = windows.GetElement(w)?;
             println!("window\t{}", window.CurrentName().unwrap_or_default());
-            let Ok(parts) = window.FindAll(TreeScope_Subtree, &everything) else {
-                println!("it does not answer");
-                continue;
-            };
-            for p in 0..parts.Length()? {
-                let part = parts.GetElement(p)?;
+            let mut ahead = vec![window];
+            while let Some(part) = ahead.pop() {
+                if std::time::Instant::now() > end {
+                    println!("it takes too long");
+                    return Ok(());
+                }
+                let mut below = Vec::new();
+                let mut next = walker.GetFirstChildElement(&part);
+                while let Ok(child) = next {
+                    next = walker.GetNextSiblingElement(&child);
+                    below.push(child);
+                }
+                ahead.extend(below.into_iter().rev());
                 let place = part.CurrentBoundingRectangle().unwrap_or_default();
                 let kind = part.CurrentLocalizedControlType().unwrap_or_default();
                 println!("{} {} {} {}\t{kind}\t{}", place.left, place.top, place.right, place.bottom, part.CurrentName().unwrap_or_default());

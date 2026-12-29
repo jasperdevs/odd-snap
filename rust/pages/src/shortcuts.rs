@@ -89,6 +89,16 @@ impl Values {
         (0, usual.filter(|_| self.tool_is_on(tool)).map_or(0, |(_, key)| *key))
     }
 
+    /// Its shortcut in every program. Drawing tools also have keys that only count while capturing: the ruler's 0 must not be
+    /// taken from the whole system.
+    pub fn shortcut_everywhere(&self, command: &str) -> (u32, u32) {
+        let (modifiers, key) = match command {
+            "ruler" => (self.int("RulerHotkeyModifiers") as u32, self.int("RulerHotkeyKey") as u32),
+            _ => self.shortcut(command),
+        };
+        if needs_modifier(modifiers, key) { (0, 0) } else { (modifiers, key) }
+    }
+
     /// 0 and 0 takes the shortcut away.
     pub fn set_shortcut(&mut self, tool: &str, modifiers: u32, key: u32) {
         if let Some([modifiers_key, key_key]) = keys_of(tool) {
@@ -125,6 +135,15 @@ impl Values {
 mod tests {
     use super::*;
     use crate::values::tests::from;
+
+    #[test]
+    fn no_plain_key_is_taken_from_other_programs() {
+        assert_eq!(from("{}").shortcut_everywhere("ruler"), (0, 0));
+        assert_eq!(from("{}").shortcut_everywhere("rect"), (5, 'S' as u32));
+        assert_eq!(from(r#"{"RulerHotkeyModifiers":5,"RulerHotkeyKey":77}"#).shortcut_everywhere("ruler"), (5, 77));
+        assert_eq!(from(r#"{"PickerHotkeyModifiers":0,"PickerHotkeyKey":65}"#).shortcut_everywhere("picker"), (0, 0));
+        assert_eq!(from(r#"{"PickerHotkeyModifiers":0,"PickerHotkeyKey":112}"#).shortcut_everywhere("picker"), (0, 112));
+    }
 
     #[test]
     fn usual_shortcuts() {

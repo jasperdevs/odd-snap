@@ -341,14 +341,14 @@ fn take_shortcuts(app: &App) -> bool {
     let mut failed = Vec::new();
     shortcuts::release(COMMANDS.len() as i32);
     for (i, command) in COMMANDS.iter().enumerate() {
-        let (modifiers, key) = app.values.borrow().shortcut(command);
+        let (modifiers, key) = app.values.borrow().shortcut_everywhere(command);
         if key == 0 {
             continue;
         }
         let of_tool = ALL.iter().chain(&oddsnap_pages::OTHER_SHORTCUTS).find(|tool| tool.id == *command).map(|tool| tool.label);
         let name = app.text(of_tool.unwrap_or(if *command == AI_REDIRECT { "AI redirects" } else { "Capture" }));
         if !shortcuts::take(i as i32 + 1, command, modifiers, key, &name) {
-            failed.push(format!("{name} ({})", app.shortcut(command).unwrap_or_default()));
+            failed.push(format!("{name} ({})", key_names::shortcut(modifiers, key, key_names::HERE).unwrap_or_default()));
         }
     }
     if !shortcuts::update() {
@@ -415,7 +415,7 @@ impl App {
         }
         events::stop_timer(SAVE_SETTINGS);
         self.values_from.set(changed(&self.settings_file));
-        let shortcuts = |values: &Values| COMMANDS.map(|command| values.shortcut(command));
+        let shortcuts = |values: &Values| COMMANDS.map(|command| values.shortcut_everywhere(command));
         if shortcuts(new) != shortcuts(&self.values.borrow()) {
             // Not at once, because the window still uses the settings.
             run_here(|app| {

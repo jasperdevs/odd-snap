@@ -464,6 +464,9 @@ impl Window {
         children.Clear()?;
         children.Append(&whole.cast::<UIElement>()?)?;
         self.whole.replace(Some(whole.clone()));
+        // Lists tell what they are filled with while that happens. Compared with what was there before, it would look like a
+        // choice of the user, and this would start again without an end.
+        self.shown.replace(view.clone());
         // Not the texts and switches: the controls are made with nothing in them, and `show_part` fills all of them.
         for (name, part) in parts(&view) {
             self.wire(&whole, &name, part)?;
@@ -474,8 +477,6 @@ impl Window {
             show_button(&whole, None, button)?;
         }
         set_text(&find(&whole, "note")?, &view.note)?;
-        // The controls tell on their own what they were filled with, and by then this is what they are compared with.
-        self.shown.replace(view);
         self.show_picture()
     }
 
