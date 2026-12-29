@@ -121,6 +121,45 @@ def _(t):
     same("a field after a restart", pane.see("Custom upload URL", EDIT).value, "CustomUploadUrl é/1")
 
 
+@mine("looking at a page changes nothing that is hidden on it", "Only the chosen service's fields are shown", "Words to hide is hidden while Hide private info is off")
+def _(t):
+    # Every field of every service has something, and only one service is chosen.
+    kept = {f"ImageUploadSettings.{key}": 2222 if key == "SftpPort" else f"{key} é/1" for _, _, fields in SERVICES for _, key, _, _ in fields}
+    kept |= {"PrivateInfoKeywords": "my words", "GoogleTranslateApiKey": "g-key", "StickerUploadSettings.RemoveBgApiKey": "r-key", "StickerUploadSettings.PhotoroomApiKey": "p-key"}
+    settings = {"ImageUploadDestination": 19, "HidePrivateInfo": False, "TranslationModel": 0}
+    for key, value in kept.items():
+        group, _, name = key.rpartition(".")
+        (settings.setdefault(group, {}) if group else settings)[name] = value
+
+    def compare(when):
+        time.sleep(1)
+        lost = []
+        for key, value in kept.items():
+            found = saved(t, key)
+            if isinstance(found, str) and found.startswith("dpapi:v1:"):
+                found = plain(found)
+            if found != value:
+                lost.append(f"{key} is {found!r}")
+        true(f"{when} these changed: {lost}", not lost)
+
+    begin(t, settings)
+    touch(t)
+    compare("after another setting was changed")
+    pane = Pane(t, "Uploads")
+    for page in ("Capture", "OCR", "Stickers", "Uploads"):
+        pane.go(page)
+    compare("after looking at the pages")
+    pane.close()
+    compare("after the window was closed on Uploads")
+    # What is typed in one field is kept, and nothing else.
+    pane = Pane(t, "Uploads")
+    pane.see("Custom upload URL", EDIT).click()
+    keys("ctrl+a")
+    write("https://here")
+    kept["ImageUploadSettings.CustomUploadUrl"] = "https://here"
+    compare("after something was typed in one field")
+
+
 @mine("a port that is no number", "A port that is not a number is ignored")
 def _(t):
     begin(t, {"ImageUploadDestination": 16})
@@ -129,6 +168,8 @@ def _(t):
         pane.see("SFTP port", EDIT).click()
         keys("ctrl+a", "delete")
         write(text)
+        # A number counts when the keyboard leaves its box: half of one is another number.
+        keys("tab")
         time.sleep(0.7)
         same(f"the port after {text!r}", 22 if (found := saved(t, "ImageUploadSettings.SftpPort")) is None else found, wanted)
 
@@ -732,14 +773,19 @@ def translated(code, text):
     return _texts[code].get(text) or text
 
 
+def scale_of(t):
+    size = saved(t, "UiScale")
+    return min(max(size, 0.8), 1.4) if isinstance(size, (int, float)) else 1
+
+
 def pages_in(t):
     """The names in the menu, and the side it is on."""
     window = the_window(t)
     left, _, right, _ = client(window.handle)
-    parts = t.app.parts()
-    items = [part for part in parts if part.kind == "list item" and part.is_shown and 150 < part.right - part.left < 230]
-    from_left = [part for part in items if part.left < left + 30]
-    from_right = [part for part in items if part.right > right - 30]
+    parts, by = t.app.parts(), scale_of(t)
+    items = [part for part in parts if part.kind == "list item" and part.is_shown and 150 * by < part.right - part.left < 230 * by]
+    from_left = [part for part in items if part.left < left + 30 * by]
+    from_right = [part for part in items if part.right > right - 30 * by]
     side, found = ("left", from_left) if len(from_left) >= len(from_right) else ("right", from_right)
     return [part.name for part in sorted(found, key=lambda part: part.top)], side, parts
 
@@ -779,6 +825,9 @@ def _(t):
     pane.see("How it works", BUTTON).click()
     small = wait("the window of how it works", lambda: next((window for window in t.app.windows() if window.kind == "OddSnapSmall"), None))
     same("its title", small.title, "How it works")
+    # It stays above the settings, so not where the list of languages is, on either side.
+    area, free = win32gui.GetWindowRect(small.handle), free_area()
+    user32.SetWindowPos(small.handle, 0, free[2] - (area[2] - area[0]), free[3] - (area[3] - area[1]), 0, 0, 0x15)
     pane = Pane(t, "General")
     pane.shows(pane.see("Interface language", BUTTON), "Auto (system language)")
     parts, now = pane.all, "en"
@@ -791,6 +840,7 @@ def _(t):
     t.app.launch()
     t.app.run("settings")
     user32.ShowWindow(the_window(t).handle, 3)
+    to_front(the_window(t).handle)
     time.sleep(1)
     parts = is_in_language(t, now)
     pick_language(t, parts, now, "English")
@@ -808,10 +858,14 @@ def _(t):
 def _(t):
     begin(t)
     pane = Pane(t, "General")
-    pane.see("Interface language", BUTTON).click()
-    time.sleep(0.5)
+    button = pane.see("Interface language", BUTTON)
+    pane.read()
     wanted = ["Auto (system language)", "English", *(f"{english} - {own}" for _, english, own in LANGUAGES[1:])]
-    is_it = lambda part: part.kind == "list item" and part.is_shown and part.left > pane.area[0] + 240
+    # The lists on the page tell their own choice as an item too.
+    others = {(part.name, part.area) for part in pane.all if part.kind == "list item"}
+    is_it = lambda part: part.kind == "list item" and part.is_shown and part.left > pane.area[0] + 240 and (part.name, part.area) not in others
+    button.click()
+    time.sleep(0.5)
     found = []
     for _ in range(25):
         items = [part for part in t.app.parts() if is_it(part)]
@@ -874,6 +928,7 @@ def _(t):
             begin(t, {"InterfaceLanguage": "he"})
         t.app.run("settings")
         window = the_window(t)
+        to_front(window.handle)
         parts = is_in_language(t, code)
         left, top, right, bottom = client(window.handle)
         title = next(part for part in parts if TEXT(part) and part.name == translated(code, "General") and part.is_shown and part.right < right - 220 and part.top < top + 110)
@@ -906,17 +961,23 @@ def crowded(t, window):
 
 for _code, _scale in (("de", 1.0), ("ar", 1.0), ("de", 1.4)):
     @mine(f"nothing overlaps in a small window: {_code} at {_scale:.0%}", settings={"InterfaceLanguage": _code, "UiScale": _scale})
-    def _(t, code=_code):
+    def _(t, code=_code, scale=_scale):
         t.app.run("settings")
         window = the_window(t)
+        to_front(window.handle)
         is_in_language(t, code)
         for page in ("Capture", "Previews", "Uploads", "General"):
+            # Big enough again for the whole menu.
+            user32.SetWindowPos(window.handle, 0, 0, 0, round(800 * scale), round(634 * scale), 0x16)
+            time.sleep(0.6)
             names, _, parts = pages_in(t)
             if not names:
                 next(part for part in parts if part.name == translated(code, "Open menu") and part.is_shown).click()
                 time.sleep(0.6)
                 parts = t.app.parts()
-            next(part for part in parts if part.name == translated(code, page) and part.kind == "list item" and part.is_shown).click()
+            item = next((part for part in parts if part.name == translated(code, page) and part.kind == "list item" and part.is_shown), None)
+            true(f"{translated(code, page)} is in the menu: {names}", item)
+            item.click()
             time.sleep(0.6)
             user32.SetWindowPos(window.handle, 0, 0, 0, 500, 440, 0x16)
             time.sleep(0.6)
@@ -1066,9 +1127,11 @@ def _(t):
     pane.see("How it works", BUTTON).click()
     small = wait("the window of how it works", lambda: next((window for window in t.app.windows() if window.kind == "OddSnapSmall"), None))
     time.sleep(0.5)
-    first, first_small = size_of(client(pane.handle)), size_of(client(small.handle))
+    # The edge and the title of Windows belong to the size of the settings. The other window is as big as what is in it.
+    first, first_small = size_of(win32gui.GetWindowRect(pane.handle)), size_of(client(small.handle))
     pane = Pane(t, "General", large=False)
     shown = "100%"
+    how_big = lambda handle: size_of(win32gui.GetWindowRect(handle) if handle == pane.handle else client(handle))
     for place, percent in ((6, 140), (0, 80), (1, 90), (3, 110), (4, 120), (5, 130), (2, 100), (6, 140)):
         scale = percent / 100
         box = pane.see("UI scale", LIST)
@@ -1080,7 +1143,11 @@ def _(t):
         shown = f"{percent}%"
         for handle, begins, name in ((pane.handle, first, "the settings"), (small.handle, first_small, "the other window")):
             wanted = [n * scale for n in begins]
-            wait(f"{name} at {shown} is {wanted}, from {begins}", lambda: all(abs(n - w) <= 12 for n, w in zip(size_of(client(handle)), wanted)), 4)
+            end = time.time() + 4
+            while not all(abs(n - w) <= 12 for n, w in zip(how_big(handle), wanted)):
+                if time.time() > end:
+                    raise Fail(f"{name} at {shown} is {how_big(handle)}, not {wanted}, from {begins}")
+                time.sleep(0.1)
     # The menu goes away at another width now.
     for width, wanted in ((1090, 10), (1040, 0)):
         user32.SetWindowPos(pane.handle, 0, 0, 0, width, 800, 0x16)

@@ -10,6 +10,7 @@ use std::ptr::{null, null_mut};
 use windows::core::{Error, HRESULT};
 use windows_sys::Win32::Foundation::{GetLastError, GlobalFree, ERROR_CANCELLED, HGLOBAL, HWND};
 use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::Graphics::Printing::{ClosePrinter, DocumentPropertiesW, OpenPrinterW};
 use windows_sys::Win32::Storage::Xps::{AbortDoc, EndDoc, EndPage, StartDocW, StartPage, DOCINFOW};
 use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows_sys::Win32::UI::Controls::Dialogs::*;
@@ -71,6 +72,7 @@ fn ask(owner: HWND, is_wide: bool) -> Result<Option<Printer>, String> {
         ask.Flags = PD_RETURNDEFAULT;
         if PrintDlgExW(&mut ask) >= 0 {
             lay(ask.hDevMode, is_wide);
+            understood(ask.hDevMode, ask.hDevNames);
         }
         ask.Flags = PD_NOPAGENUMS | PD_NOSELECTION | PD_NOCURRENTPAGE | PD_USEDEVMODECOPIESANDCOLLATE;
         let result = PrintDlgExW(&mut ask);
@@ -97,6 +99,34 @@ unsafe fn lay(mode: HGLOBAL, is_wide: bool) {
     }
 }
 
+/// Drivers keep the paper in their own part of the settings too, and only this makes both the same.
+unsafe fn understood(mode: HGLOBAL, names: HGLOBAL) {
+    let from = GlobalLock(names).cast::<u16>();
+    if from.is_null() {
+        return;
+    }
+    let names_copy = std::slice::from_raw_parts(from, GlobalSize(names) / 2).to_vec();
+    GlobalUnlock(names);
+    let Some(name) = name_in(&names_copy) else { return };
+    let mut printer = std::mem::zeroed();
+    if OpenPrinterW(name.as_ptr(), &mut printer, null()) == 0 {
+        return;
+    }
+    let settings = GlobalLock(mode).cast::<DEVMODEW>();
+    if !settings.is_null() {
+        let size = DocumentPropertiesW(null_mut(), printer, name.as_ptr(), null_mut(), null(), 0);
+        if usize::try_from(size).is_ok_and(|size| size > 0 && size <= GlobalSize(mode)) {
+            // Into a copy, so that a driver that refuses leaves the old ones as they were.
+            let mut new = vec![0u32; GlobalSize(mode).div_ceil(4)];
+            if DocumentPropertiesW(null_mut(), printer, name.as_ptr(), new.as_mut_ptr().cast(), settings, DM_IN_BUFFER | DM_OUT_BUFFER) >= 0 {
+                std::ptr::copy_nonoverlapping(new.as_ptr().cast::<u8>(), settings.cast::<u8>(), size as usize);
+            }
+        }
+        GlobalUnlock(mode);
+    }
+    ClosePrinter(printer);
+}
+
 /// Copies what Windows made, and frees that.
 unsafe fn taken(memory: HGLOBAL) -> Vec<u32> {
     let mut copy = Vec::new();
@@ -115,7 +145,10 @@ unsafe fn taken(memory: HGLOBAL) -> Vec<u32> {
 
 /// From a DEVNAMES: places of the driver, the printer and its port, counted in letters, then those names.
 fn printer_name(names: &[u32]) -> Option<Vec<u16>> {
-    let letters: Vec<u16> = names.iter().flat_map(|n| [*n as u16, (n >> 16) as u16]).collect();
+    name_in(&names.iter().flat_map(|n| [*n as u16, (n >> 16) as u16]).collect::<Vec<_>>())
+}
+
+fn name_in(letters: &[u16]) -> Option<Vec<u16>> {
     let name = letters.get(usize::from(*letters.get(1)?)..)?;
     let length = name.iter().position(|c| *c == 0).filter(|length| *length > 0)?;
     Some(name[..=length].to_vec())

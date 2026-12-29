@@ -149,16 +149,16 @@ def _(t):
 @check("the icon while recording", "Left click while recording always stops the recording", "While recording, Record becomes \"Stop recording\"",
        "While recording there is also Pause or Resume", settings={"RecordingFormat": 0, "AdjustRecordingArea": False, "RecordingCountdownSeconds": 0, "TrayLeftClickAction": 5})
 def _(t):
-    x, y, right, bottom = t.app.tray_place()
-    before = screen((x, y, right, bottom))
+    before = screen(t.app.tray_place())
     t.app.tray("Record")
     wait("the capture screen", t.app.overlay)
     drag(300, 300, 600, 500)
     t.app.part("Stop", seconds=10)
     time.sleep(1)
-    after = screen((x, y, right, bottom))
-    red = ((pixels(after) - (239, 68, 68)).__abs__().max(axis=-1) < 30).sum()
-    true(f"a red dot on the icon ({red} pixels)", red > 5)
+    after = screen(t.app.tray_place())
+    # The taskbar is dark while recording, and so is the dot. Nothing else on the icon has a color.
+    red = [int((seen[..., 0] - seen[..., 1:].max(axis=-1) > 60).sum()) for seen in (pixels(before), pixels(after))]
+    true(f"a red dot on the icon, and none before: {red} pixels", red[0] == 0 and red[1] > 5)
     names = [row.name for row in t.app.open_tray()]
     true(f"Stop recording and Pause in {names}", any(n.startswith("Stop recording") for n in names) and any(n.startswith("Pause") for n in names))
     t.app.choose("Pause")
@@ -430,11 +430,17 @@ def _(t):
     t.app.run("open", str(file))
     window = t.app.window("Edit picture")
     time.sleep(0.5)
+    # Windows keeps the page in front, because it was used last and this program is not.
+    user32.keybd_event(0x87, 0, 0, 0)
+    user32.keybd_event(0x87, 0, 2, 0)
+    user32.SetForegroundWindow(window.handle)
+    wait("the editor is in front", lambda: front() == window.handle)
     t.app.press("Rectangle", window="Edit picture")
     x, y = window.middle
     drag(x - 80, y - 60, x + 80, y + 40)
     time.sleep(0.4)
     t.snap("drawn")
+    true("something was drawn", not t.app.part("Undo", window="Edit picture").has("disabled"))
     t.app.tray("Quit")
     wait("the question", lambda: "Discard changes?" in t.app.text())
     keys("esc")

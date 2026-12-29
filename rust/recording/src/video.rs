@@ -430,7 +430,7 @@ impl Shared {
         *self.start.lock().unwrap() = Some(start);
         let mut frame = -1;
         while !self.stop.load(Ordering::Relaxed) && self.pause.active(start) < longest {
-            self.pause.wait_until(start, Duration::from_secs_f64((frame + 1) as f64 / f64::from(fps)), &self.stop);
+            self.pause.wait_until(start, Duration::from_secs_f64((frame + 1) as f64 / f64::from(fps)), &self.stop, &mut || frames.keep_up());
             let Some(mut pixels) = self.buffers.take(&self.stop) else { break };
             pixels.resize(size.pixels(), 0);
             frame = frame_number(self.pause.active(start), frame, fps);
@@ -461,7 +461,7 @@ impl Shared {
         *self.start.lock().unwrap() = Some(start);
         let (mut frame, mut sent) = (-1, None);
         while !self.stop.load(Ordering::Relaxed) && self.pause.active(start) < longest {
-            self.pause.wait_until(start, Duration::from_secs_f64((frame + 1) as f64 / f64::from(fps)), &self.stop);
+            self.pause.wait_until(start, Duration::from_secs_f64((frame + 1) as f64 / f64::from(fps)), &self.stop, &mut || frames.keep_up());
             if !frames.has_room() {
                 self.hand_over(frames, Wait::UntilStop, &send);
                 if !frames.has_room() {

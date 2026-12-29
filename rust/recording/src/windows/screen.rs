@@ -48,6 +48,8 @@ pub struct Screen {
     pub(super) converting: Option<Converting>,
     #[cfg(test)]
     pub(super) made_up: Option<tests::MadeUp>,
+    /// Something changed while no picture was taken.
+    pub(super) is_unseen: bool,
     _pixels: super::RealPixels,
     _awake: Awake,
 }
@@ -78,6 +80,12 @@ impl FrameSource for Screen {
         self.copy(covered, pixels)
     }
 
+    fn keep_up(&mut self) {
+        self.update();
+        // Whoever only wants what changed did not see it.
+        self.is_unseen |= self.monitors.iter().any(|monitor| monitor.has_changed);
+    }
+
     fn converted(&mut self) -> Option<&mut dyn ConvertedFrames> {
         if self.converting.is_none() {
             self.prepare_to_convert();
@@ -93,6 +101,7 @@ impl Screen {
             compatible,
             white,
             report,
+            is_unseen: false,
             card: None,
             monitors: Vec::new(),
             refreshed: None,

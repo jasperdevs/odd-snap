@@ -10,9 +10,9 @@ import win32file
 from base import *
 
 FREE = (300, 300, 620, 480)
-SETUP, SETTINGS, NEWS, HOW = "OddSnap", "OddSnap Settings", "What's new in OddSnap", "How it works"
+SETUP, SETTINGS, NEWS, HOW = "OddSnap", "Settings", "What's new in OddSnap", "How it works"
 NEW = {"HasCompletedSetup": False}
-RECORDS = {"RecordingFormat": 0, "AdjustRecordingArea": False, "RecordingCountdownSeconds": 0}
+RECORDS = {"RecordingFormat": 1, "AdjustRecordingArea": False, "RecordingCountdownSeconds": 0}
 PICTURES = Path.home() / "Pictures"
 VERSION = "0.11.5"
 APP_DATA = Path(os.environ["APPDATA"])
@@ -107,9 +107,13 @@ def choose_keys(t, name, *presses):
     time.sleep(0.5)
 
 
+# What is not in the file yet is as at first.
+FIRST_KEYS = {"": (5, ord("S")), "Ocr": (5, ord("T")), "Picker": (5, ord("C")), "Gif": (5, ord("R"))}
+
+
 def shortcut(t, tool):
-    settings = t.app.settings()
-    return settings.get(f"{tool}HotkeyModifiers", 0), settings.get(f"{tool}HotkeyKey", 0)
+    settings, (modifiers, key) = t.app.settings(), FIRST_KEYS.get(tool, (0, 0))
+    return settings.get(f"{tool}HotkeyModifiers", modifiers), settings.get(f"{tool}HotkeyKey", key)
 
 
 def no_capture(t, what="the capture screen", seconds=1.2):
@@ -248,13 +252,28 @@ def _(t):
 
 @check("the setup can be dragged", "It can be dragged by any empty place", settings=NEW, fresh=True)
 def _(t):
-    old = set_up_window(t).area
-    x, y = old[0] + 12, (old[1] + old[3]) // 2
-    drag(x, y, x - 150, y + 40, steps=20)
-    time.sleep(0.4)
-    new = set_ups(t, 1)[0].area
-    true(f"from {old} to {new}", abs(new[0] - old[0] + 150) <= 6 and abs(new[1] - old[1] - 40) <= 6)
-    same("its size", (new[2] - new[0], new[3] - new[1]), (old[2] - old[0], old[3] - old[1]))
+    set_up_window(t)
+    wrong = []
+    # Between the dots and the buttons, and beside what is on the page.
+    for where, place in (("the row of the buttons", lambda area: (area[0] + 150, area[3] - 45)), ("the page", lambda area: (area[0] + 14, (area[1] + area[3]) // 2))):
+        old = set_ups(t, 1)[0].area
+        x, y = place(old)
+        on_it = [part for part in t.app.parts(SETUP) if part.is_shown and part.kind not in ("window", "pane") and part.left <= x < part.right and part.top <= y < part.bottom]
+        same(f"what is there in {where}", on_it, [])
+        move(x, y)
+        time.sleep(0.3)
+        mouse_down()
+        time.sleep(0.3)
+        for n in range(1, 31):
+            move(x - 5 * n, y + n)
+        time.sleep(0.2)
+        mouse_up()
+        time.sleep(0.4)
+        new = set_ups(t, 1)[0].area
+        if abs(new[0] - old[0] + 150) > 6 or abs(new[1] - old[1] - 30) > 6:
+            wrong.append(f"by {where}: from {old} to {new}")
+        same("its size", (new[2] - new[0], new[3] - new[1]), (old[2] - old[0], old[3] - old[1]))
+    true(f"it follows the mouse {wrong}", not wrong)
 
 
 @check("every page of the setup, there and back", settings=NEW, fresh=True)
@@ -295,14 +314,15 @@ def _(t):
 
 @check("leaving the setup early keeps what was chosen", "Skipping or closing also saves the page and counts as finished", settings=NEW, fresh=True)
 def _(t):
-    for n, how in enumerate(("Skip setup", "the cross", "Esc")):
+    for n, how in enumerate(("Skip setup", "the cross", "Alt+F4")):
         if n:
             t.app.start(NEW, is_new=True)
         window = set_up_window(t)
         go_to(t, 3)
         turn(t, "Show crosshair guides")
-        if how == "Esc":
-            keys("esc")
+        if how == "Alt+F4":
+            same("what has the keyboard", front(), window.handle)
+            keys("alt+f4")
         elif how == "the cross":
             win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
         else:
@@ -367,11 +387,19 @@ def _(t):
     set_up_window(t)
     box = t.app.part("Screenshot", window=SETUP, kind="button")
     around = (box.left - 4, box.top - 4, box.right + 4, box.bottom + 4)
-    move(box.right + 60, box.bottom + 200)
+    # Beside the box, in the window: it only sees the pointer leave when the pointer is still over the window.
+    title = next(part for part in t.app.parts(SETUP) if part.is_shown and part.kind == "text" and part.name == "Welcome to OddSnap")
+
+    def rest():
+        for y in (title.middle[1] + 2, title.middle[1]):
+            move(title.left + 4, y)
+            time.sleep(0.3)
+
+    rest()
     before = screen(around)
     box.click()
     time.sleep(0.4)
-    move(box.right + 60, box.bottom + 200)
+    rest()
     true("the box waits for keys", differs(before, screen(around)) > 0.01)
     keys("esc")
     time.sleep(0.4)
@@ -379,7 +407,8 @@ def _(t):
     # Only the frame that shows where the keyboard is may be new.
     inside = (box.left + 6, box.top + 6, box.right - 6, box.bottom - 6)
     frozen = before.crop((10, 10, before.width - 10, before.height - 10))
-    true("the box is as it was", differs(frozen, screen(inside)) < 0.02)
+    changed = differs(frozen, screen(inside))
+    true(f"the box is as it was ({changed:.3f} is different)", changed < 0.02)
     same("the shortcut", shortcut(t, ""), (5, ord("S")))
 
     # Every box, with keys that no other tool has.
@@ -481,23 +510,38 @@ def _(t):
 def _(t):
     # Servers have the animations of Windows off.
     user32.SystemParametersInfoW(0x1043, 0, ctypes.c_void_p(1), 0)
-    t.app.start(NEW, is_new=True)
+    # The keys are only there at the start of the first step while it moves, and not in its still picture.
+    t.app.start(NEW | {"DisableAnimations": False}, is_new=True)
     set_up_window(t)
     go_to(t, 2)
-    still = demo_area(t)
-    click_step(t, 0)
-    before = screen(still)
+    area = demo_area(t)
+
+    def first_step():
+        """What was seen of its first moments."""
+        first = steps(t)[0]
+        first.click()
+        began, seen = time.time(), []
+        while time.time() < began + 1.4:
+            seen.append((time.time() - began, screen(area)))
+            time.sleep(0.03)
+        return seen
+
+    def unlike(some, others):
+        """While the keys are there. The same moment is never met exactly, so each picture is held against the one most like it."""
+        some = [picture for at, picture in some if 0.55 < at < 1.15]
+        true("pictures with the keys", some)
+        return float(numpy.median([min(differs(one, other) for _, other in others) for one in some]))
+
+    before = first_step()
+    usual = unlike(first_step(), before)
     press(t, "Back")
     says(t, "Welcome to OddSnap")
     choose_keys(t, "Screenshot", "ctrl+alt+shift+q")
     press(t, "Next")
     says(t, "Draw first, then capture")
-    click_step(t, 0)
-    after = screen(still)
-    true("the first step shows other keys", differs(before, after) > 0.001)
-    t.app.start(NEW | {"DisableAnimations": False}, is_new=True)
-    set_up_window(t)
-    go_to(t, 2)
+    other = unlike(first_step(), before)
+    t.snap("the first step with other keys")
+    true(f"the first step shows other keys ({other:.4f} different, {usual:.4f} with the same keys)", other > usual * 1.5 + 0.001)
     true("it moves", is_moving(demo_area(t), 1.5))
 
 
@@ -654,11 +698,13 @@ def _(t):
         turn(t, "Show crosshair guides")
         wait("a message about it", t.app.messages, 8)
     same("not saved", t.app.settings().get("ShowCrosshairGuides", False), False)
+    switch = next(part for part in t.app.parts(SETUP) if part.name == "Show crosshair guides" and (part.has("on") or part.has("off")))
+    same("the switch is on, though that was not saved", switch.has("on"), False)
     # The switch says what is true, so one more click turns it on.
     turn(t, "Show crosshair guides")
     press(t, "Next")
     says(t, "You're all set!")
-    same("saved in the end", t.app.settings()["ShowCrosshairGuides"], True)
+    same("saved in the end", t.app.settings().get("ShowCrosshairGuides"), True)
 
 
 @check("the end of the setup that cannot be saved", settings=NEW, fresh=True, errors=True)
@@ -825,11 +871,18 @@ def _(t):
 
 @check("the rows of the menu of the icon", "Each shows its icon and its shortcut", "The menu is made again each time, so language, shortcuts and recording are right", settings=RECORDS)
 def _(t):
+    def written(row):
+        """How much is written at the end of a row, where its shortcut is. Its name does not tell the shortcut."""
+        found = pixels(screen((row.right - 60, row.top + 4, row.right - 4, row.bottom - 4)))
+        return int((abs(found - found[0, 0]).max(axis=-1) > 60).sum())
+
     rows = {row.name.split("\t")[0]: row for row in t.app.open_tray()}
-    for name, shows in (("Rectangle select", "Alt+Shift+S"), ("OCR", "Alt+Shift+T"), ("Color picker", "Alt+Shift+C"), ("Record", "Alt+Shift+R")):
-        true(f"{shows} in {rows[name].name!r}", shows in rows[name].name)
     move(5, 500)
     time.sleep(0.3)
+    ends = {name: written(row) for name, row in rows.items()}
+    with_keys = ("Rectangle select", "OCR", "Color picker", "Record")
+    true(f"a shortcut at the end of {with_keys}: {ends}", all(ends[name] >= 40 for name in with_keys))
+    true(f"none at the end of the others: {ends}", all(ends[name] < 12 for name in ends if name not in with_keys))
     for name, row in rows.items():
         # The icon is before the text. There is more than one color where something is drawn.
         square = pixels(screen((row.left + 4, row.top + 3, row.left + 30, row.bottom - 3)))
@@ -841,9 +894,13 @@ def _(t):
     add_settings(t, InterfaceLanguage="de", ScanHotkeyModifiers=7, ScanHotkeyKey=ord("9"))
     # It reads the file again before it opens this.
     t.app.run("toolbar"), t.app.run("toolbar")
-    names = [row.name for row in t.app.open_tray()]
+    rows = t.app.open_tray()
+    names = [row.name for row in rows]
+    move(5, 500)
+    time.sleep(0.3)
     true(f"German in {names}", any("Einstellungen" in name for name in names) and not any(name.startswith("Settings") for name in names))
-    true(f"the new shortcut in {names}", any("9" in name.partition("\t")[2] for name in names))
+    ends = {row.name: written(row) for row in rows}
+    true(f"five rows have a shortcut now: {ends}", sum(end >= 40 for end in ends.values()) == 5)
     keys("esc")
     before = len(names)
     t.app.capture("record")
@@ -946,12 +1003,20 @@ def _(t):
         notes.to_front()
         write("Seven green houses")
         time.sleep(0.4)
+        same("what is written there", notes.text().strip(), "Seven green houses")
         left, top, right, _ = win32gui.GetWindowRect(notes.window)
         for word in ("text", "ocr"):
             copy()
             t.app.capture(word)
-            drag(left + 10, top + 34, right - 40, top + 90)
-            wait(f"the text after {word}", lambda: "seven green houses" in (copied_text() or "").lower(), 12)
+            time.sleep(0.4)
+            drag(left + 10, top + 34, right - 40, top + 90, steps=20)
+            t.app.no_overlay()
+            t.snap(f"after {word}")
+            end = time.time() + 15
+            while "seven green houses" not in (copied_text() or "").lower():
+                if time.time() > end:
+                    raise Fail(f"after {word}: {copied_text()!r} is copied, and it says {t.app.text()!r}")
+                time.sleep(0.2)
             t.app.calm()
     finally:
         notes.close()
@@ -1111,7 +1176,11 @@ def _(t):
     with Internet(t, "refuse") as net:
         t.app.start({"ShowNewsAfterUpdate": False, "LastNewsSeen": "v0.1.0"})
         wait("this version counts as seen", lambda: t.app.settings()["LastNewsSeen"] == f"v{VERSION}")
-        t.app.start({"ShowNewsAfterUpdate": True})
+        # The same file goes on, with what was seen in it.
+        t.app.stop()
+        net.asked.clear()
+        add_settings(t, ShowNewsAfterUpdate=True)
+        t.app.launch()
         time.sleep(3)
         same("what it asks after turning it on", net.asked, [])
 
@@ -1305,8 +1374,8 @@ def list_as_app(folder):
 def _(t):
     with Copy(t, "alone é", "alone") as copy:
         forget_entries()
-        # As an older version left it.
-        list_as_app(copy.root)
+        # As an older version left it. Not with this folder: then it would be an installed one.
+        list_as_app(WORK / "no longer there")
         forget_usual()
         write_settings(QUIET, copy.data / "settings.json")
         copy.launch()
@@ -1384,7 +1453,11 @@ def _(t):
 def _(t):
     handle = kernel32.OpenProcess(0x800, False, t.app.process.pid)
     ctypes.windll.ntdll.NtSuspendProcess(handle)
+    first = None
     try:
+        # Windows itself takes one call for a program that hangs, so the first one ends at once. The next finds nobody.
+        first = subprocess.Popen([t.app.program])
+        first.wait(10)
         began = time.time()
         second = subprocess.Popen([t.app.program, "fullscreen"])
         seen = []

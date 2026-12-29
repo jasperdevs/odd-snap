@@ -14,7 +14,7 @@ use oddsnap_languages::Texts;
 use oddsnap_pages::{name_example, pages, search, words, App, Choice, Control, Here, Hit, Kind, Page, Row, Saving, Setting, Value, Values, NOTHING_FOUND};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -65,6 +65,8 @@ pub struct Window {
     scale: Cell<Scale>,
     /// We change controls, not the user.
     filling: Cell<bool>,
+    /// What is on the page that is open. What is hidden has nothing in it, and that is not a value.
+    filled_ones: RefCell<HashSet<At>>,
     pub hearing: RefCell<Option<keys::Hearing>>,
     /// The button of a preview that the next click gives a place.
     pub picked: Cell<Option<Button>>,
@@ -133,6 +135,7 @@ pub fn open(start: Start) -> Result<()> {
         language: Cell::new(""),
         scale: Cell::new(scale),
         filling: Cell::new(false),
+        filled_ones: RefCell::default(),
         hearing: RefCell::new(None),
         picked: Cell::new(None),
         dragged_at: Cell::new(None),
@@ -713,7 +716,10 @@ impl Window {
                 }
             });
         }
-        let texts: Vec<_> = controls(&pages()[p]).filter(|(.., control)| is_text(control)).map(|(at, _, control)| (at, control)).collect();
+        let texts: Vec<_> = controls(&pages()[p])
+            .filter(|(at, _, control)| is_text(control) && self.filled_ones.borrow().contains(at))
+            .map(|(at, _, control)| (at, control))
+            .collect();
         if !texts.is_empty() {
             self.keep(p, &texts);
         }
@@ -772,12 +778,13 @@ impl Window {
 
     fn fill_page(&self, p: usize, page: &Built) {
         let (here, texts) = (self.start.app.here(), self.texts());
+        self.filled_ones.borrow_mut().clear();
         for (g, (group, built)) in pages()[p].groups.iter().zip(&page.groups).enumerate() {
             let mut any = false;
             for (r, (row, made)) in group.rows.iter().zip(&built.rows).enumerate() {
                 let shown = row.shown.holds(&self.values(), &here);
                 made.whole.set_visible(shown);
-                if !shown {
+                if !shown || !group.shown.holds(&self.values(), &here) {
                     continue;
                 }
                 any = true;
@@ -792,13 +799,14 @@ impl Window {
                 for (c, (control, one)) in row.controls.iter().zip(&made.controls).enumerate() {
                     if let Some(one) = one {
                         self.fill_control(p, (g, r, c), control, one, &here, &texts);
+                        self.filled_ones.borrow_mut().insert((g, r, c));
                     }
                 }
                 if let (Some(list), Some(place)) = (list_of(row), &made.list) {
                     self.fill_list((p, g, r), place, list);
                 }
             }
-            built.whole.set_visible(any && group.shown.holds(&self.values(), &here));
+            built.whole.set_visible(any);
         }
         for (first, fold) in &page.folds {
             let title = pages()[p].groups[*first].fold;

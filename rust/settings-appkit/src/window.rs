@@ -598,7 +598,8 @@ impl Window {
     /// Not the numbers while someone still writes: half of one is another number.
     fn keep_written(&self, with_numbers: bool) {
         self.typing.take();
-        self.keep(self.page.get(), |view| view.piece.is_text() && (with_numbers || !matches!(view.piece, Piece::Number { .. })));
+        // What is hidden has nothing in it, and that is not a value.
+        self.keep(self.page.get(), |view| view.is_filled.get() && view.piece.is_text() && (with_numbers || !matches!(view.piece, Piece::Number { .. })));
     }
 
     /// Fills, shows and hides everything on the page that is open. It is quick enough to do after every change.
@@ -619,6 +620,7 @@ impl Window {
     fn fill_page(&self, built: &Built, texts: &Texts) {
         let here = self.start.app.here();
         let holds = |rule: &oddsnap_pages::Rule| rule.holds(&self.values(), &here);
+        built.controls().for_each(|view| view.is_filled.set(false));
         for group in &built.groups {
             group.is_shown.set(holds(&group.group.shown));
             for row in group.rows.iter().filter(|_| group.is_shown.get()) {
@@ -634,6 +636,7 @@ impl Window {
                     view.is_shown.set(is_shown);
                     view.piece.set_shown(is_shown);
                     self.fill_control(view, holds(&view.control.enabled), texts);
+                    view.is_filled.set(true);
                 }
                 if let Some(list) = &row.list {
                     list.fill(self);

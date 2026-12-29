@@ -274,9 +274,11 @@ def _(t):
     user32.ShowWindow(t.page.window, 7)
     try:
         time.sleep(0.5)
-        others = [window for window in windows_of() if window.kind not in ("Progman", "WorkerW", "Shell_TrayWnd") and window.area[0] <= 700 < window.area[2] and window.area[1] <= 500 < window.area[3] and win32gui.GetAncestor(win32gui.WindowFromPoint((700, 500)), 2) == window.handle]
-        same("windows on the desktop there", others, [])
-        same("the desktop", clicked(t, 700, 500).size, monitor())
+        # GitHub's machine has a window of its own open, so this looks for a place with only the desktop. Icons are on the left.
+        is_desktop = lambda x, y: win32gui.GetClassName(win32gui.GetAncestor(win32gui.WindowFromPoint((x, y)), 2)) in ("Progman", "WorkerW")
+        free = [(x, y) for x in range(w - 100, 200, -100) for y in range(150, h - 150, 100) if is_desktop(x, y)]
+        true(f"a place with only the desktop, with {[window for window in windows_of() if window.title]}", free)
+        same(f"the desktop at {free[0]}", clicked(t, *free[0]).size, monitor())
     finally:
         user32.ShowWindow(t.page.window, 3)
         time.sleep(0.5)

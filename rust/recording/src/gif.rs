@@ -206,7 +206,7 @@ impl Shared {
         let start = self.pause.start();
         let mut slot = 1;
         loop {
-            self.pause.wait(&self.stop);
+            self.pause.wait(&self.stop, &mut || frames.keep_up());
             // Who stops at once still gets the one picture, also when the computer had no time for it until now.
             let stops = self.stop.load(Ordering::Relaxed);
             if stops && self.first.lock().unwrap().is_some() || self.pause.active(self.created) >= longest {

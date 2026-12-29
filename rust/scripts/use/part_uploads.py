@@ -18,6 +18,7 @@ from urllib.parse import unquote, urlsplit
 import win32file
 
 from base import *
+from base import _open_clipboard
 
 # Its helpers, without its checks.
 _before = len(CHECKS)
@@ -166,15 +167,14 @@ def web(answer=(200, "")):
     return _web
 
 
+def web_now():
+    return _web
+
+
 def ready(t, to, *shots, top=None, before=None, **fields):
     """Starts OddSnap with this service chosen and these fields filled in. `top`: other settings."""
-    def fill():
-        DATA.mkdir(parents=True, exist_ok=True)
-        all_settings = {"ImageUploadDestination": to, "ImageUploadSettings": fields} | (top or {})
-        (DATA / "settings.json").write_text(json.dumps(all_settings), encoding="utf-8")
-        if before:
-            before()
-    begin(t, *shots, before=fill)
+    begin(t, *shots, before=before, more={"ImageUploadDestination": to, "ImageUploadSettings": fields} | (top or {}))
+    same("the service that is chosen", t.app.settings().get("ImageUploadDestination"), to)
 
 
 def to_custom(t, server, *shots, **more):
@@ -208,7 +208,22 @@ def error_of(t, file, seconds=12):
 
 
 def link_of(t, file, seconds=12):
-    return wait("history knows the link", lambda: (row := row_of(t, file)) and row["upload_url"], seconds)
+    began = time.time()
+    link = lambda: (row := row_of(t, file)) and (row["upload_url"] or row["upload_error"])
+    try:
+        found = wait("history knows the link", link, seconds)
+    except Fail as why:
+        # Who is slow? The own program of Windows trusts the same certificates.
+        server = web() if web_now() is None else web_now()
+        asked = [(one.method, one.path) for one in server.asked]
+        tried = subprocess.run(["C:/Windows/System32/curl.exe", "-sv", "-m", "20", server.url("/curl")], capture_output=True, text=True, errors="replace")
+        late = None
+        while not late and time.time() - began < 60:
+            time.sleep(0.5)
+            late = link()
+        raise Fail(f"{why}; asked: {asked}; after {time.time() - began:.0f} seconds: {late}; {t.new_log()[-600:]}; curl: {tried.returncode} {tried.stderr[-700:]}") from None
+    true(f"it went well: {found}", str(found).startswith("https:"))
+    return found
 
 
 def says(t, title, *texts, seconds=12):
@@ -217,6 +232,14 @@ def says(t, title, *texts, seconds=12):
         wait(f"{title}: {texts}", lambda: any(one == title and all(text in body for text in texts) for one, body in t.app.messages()), seconds)
     except Fail:
         raise Fail(f"no message {title!r} with {texts}, but {t.app.messages()}") from None
+
+
+def copies(link, seconds=6):
+    """The link is copied, a moment after history knows it."""
+    try:
+        wait("the link is copied", lambda: copied_text() == link, seconds)
+    except Fail as why:
+        raise Fail(f"{why}: {link}, but {copied_text()!r}") from None
 
 
 class Slow:
@@ -264,7 +287,7 @@ def _(t):
 def _(t):
     server = web()
     to_custom(t, server)
-    for text, wanted in ((f" {server.url('/plain')}\n", "/plain"), (json.dumps({"files": [{"at": server.url("/first")}, {"at": server.url("/second")}]}), "/first"),
+    for text, wanted in ((f" {server.url('/plain')}\n", "/plain"), (json.dumps({"name": "a", "files": [{"at": server.url("/first")}]}), "/first"),
                          (f"Your file is at {server.url('/words')} now.", "/words")):
         server.answer = (200, text)
         same(f"the link in {text!r}", link_of(t, take(t)), server.url(wanted))
@@ -433,14 +456,26 @@ def _(t):
 
 
 def record(t, ending):
-    count = len(t.files(ending)) + 1
+    count = len(list(CAPTURES.rglob(f"*.{ending}"))) + 1
     t.app.run("record")
     wait("the capture screen", t.app.overlay)
     drag(300, 300, 460, 400)
     t.app.part("Stop", seconds=10)
     time.sleep(1.2)
     t.app.press("Stop")
-    return t.file(ending, count=count, seconds=25)
+
+    def whole():
+        # While it is written it has another name, and that can go at any moment.
+        try:
+            files = [file for file in CAPTURES.rglob(f"*.{ending}") if "_finished" not in file.name]
+            files.sort(key=lambda file: file.stat().st_mtime_ns)
+            size = files[-1].stat().st_size if len(files) >= count else 0
+            time.sleep(0.3)
+            return files[-1] if size and files[-1].stat().st_size == size else None
+        except FileNotFoundError:
+            return None
+
+    return wait(f"the recording *.{ending}", whole, 25)
 
 
 RECORDS = {"AdjustRecordingArea": False, "RecordingCountdownSeconds": 0, "RecordDesktopAudio": False}
@@ -468,7 +503,7 @@ def _(t):
         file = record(t, ending)
         same("the link", link_of(t, file, 20), server.url("/i/moving"))
         same("what was sent", server.asked[-1].form()["file"], (file.name, file.read_bytes()))
-        same("the clipboard", copied_text(), server.url("/i/moving"))
+        copies(server.url("/i/moving"))
 
 
 @check("a host that is not set up", "A host that is not set up gives \"Upload setup needed\" with a button to the settings", settings=AUTO)
@@ -490,7 +525,7 @@ def _(t):
     to_custom(t, server)
     file = take(t)
     wait("the server has it", lambda: server.asked)
-    win32clipboard.OpenClipboard()
+    _open_clipboard()
     try:
         slow.go()
         says(t, "Copy failed", "could not copy the link", seconds=25)
@@ -571,7 +606,7 @@ def _(t):
         same("requests", [(one.method, one.path) for one in server.asked], [("PUT", f"/dav/my%20files/{file.name}")])
         same("the file", server.asked[0].body == file.read_bytes(), True)
         same("who it is", base64.b64decode(server.asked[0].headers["Authorization"].removeprefix("Basic ")).decode("utf-8"), "me:p\u00e4ss:word")
-        same("the clipboard", copied_text(), f"{base}/{file.name}")
+        copies(f"{base}/{file.name}")
 
 
 @check("a large file asks first", "A server that can't handle that question gets the file the normal way", settings=QUIET)
@@ -828,7 +863,17 @@ def _(t):
         open_page(t, VIDEOS)
         do(t, card(t, "huge.mp4", "video"), "Upload now")
         same("why", error_of(t, at), f"File too large (5120MB). {name} limit is 5120MB.")
-        at.unlink()
+        # Someone can still be looking at it for its small picture.
+        t.app.stop()
+
+        def is_gone():
+            try:
+                at.unlink(missing_ok=True)
+                return True
+            except PermissionError:
+                return False
+
+        wait("the large file is deleted", is_gone, 15)
     same("requests", (server.asked, server.questions), ([], []))
 
 
@@ -863,7 +908,7 @@ def _(t):
     same("requests", len(server.asked), 1)
     slow.go()
     says(t, "Uploaded", "Link copied")
-    same("the clipboard", copied_text(), server.url("/i/again.png"))
+    copies(server.url("/i/again.png"))
     wait("the new link", lambda: row_of(t, old.path)["upload_url"] == server.url("/i/again.png"))
     row = row_of(t, old.path)
     same("host, error and name", (row["upload_provider"], row["upload_error"], row["file_name"]), ("Custom", None, "old.png"))
@@ -886,6 +931,7 @@ def _(t):
     open_page(t)
     do(t, card(t, "one.png"), "Re-upload")
     says(t, "Upload failed", "The disk is full")
+    wait("history knows it", lambda: row_of(t, one.path)["upload_error"])
     row = row_of(t, one.path)
     same("history", (row["upload_error"], row["upload_url"], row["upload_provider"]), ("The disk is full", "https://localhost/old", "Custom"))
     wait("the card says it", lambda: "Upload error: The disk is full" in t.app.text(SETTINGS))
@@ -1011,8 +1057,10 @@ def into_view(t, name, kind=None):
         if clicks:
             wheel(clicks)
             time.sleep(0.25)
-        part = t.app.find(name, window=SETTINGS, kind=kind)
-        if part and part.is_shown and part.top > window.area[1] + 60 and part.bottom < window.area[3] - 12:
+        # The title of a row can have the same name as what can be used in it, and comes first.
+        found = [part for part in t.app.parts(SETTINGS) if part.is_shown and part.name == name and kind in (None, part.kind)]
+        part = next((part for part in found if part.kind != "text"), None)
+        if part and part.top > window.area[1] + 60 and part.bottom < window.area[3] - 12:
             return part
     raise Fail(f"{name} does not come into view")
 
@@ -1262,8 +1310,7 @@ def _(t):
     try:
         fill_in(t, "Custom upload URL", "https://localhost/after")
         wait("the old address is back", lambda: t.app.part("Custom upload URL", window=SETTINGS).value == "https://localhost/before", 8)
-        text = "\n".join(part.name for part in t.app.parts())
-        true("it says so", re.search(r"not saved|setting failed|could not", text))
+        wait("it says so", lambda: "change was not saved. Previous setting restored." in t.app.text(), 8)
     finally:
         held.close()
         os.chmod(file, 0o666)
@@ -1288,15 +1335,19 @@ def _(t):
     into_view(t, "Synced with Images uploads").click()
     wait("it is saved", lambda: nested("AiChatUploadDestinationSynced") is True)
     true("the service can't be chosen", into_view(t, "Lens upload service").has("disabled"))
-    into_view(t, "AI tool", "combo box").click()
+    box = into_view(t, "AI tool", "combo box")
+    # Lists that are closed tell their own choice as an item too.
+    before = {(part.name, part.area) for part in t.app.parts() if part.kind == "list item"}
+    box.click()
     wait("the list", lambda: t.app.find("ChatGPT", kind="list item"))
-    names = [part.name for part in t.app.parts() if part.kind == "list item" and part.name in ("None", "ChatGPT", "Claude", "Gemini", "Google Lens")]
+    time.sleep(0.4)
+    names = [part.name for part in t.app.parts() if part.kind == "list item" and (part.name, part.area) not in before]
     same("the tools", names, ["None", "ChatGPT", "Claude", "Gemini", "Google Lens"])
     t.app.press("Claude", kind="list item")
     wait("it is saved", lambda: nested("AiChatProvider") == 1)
     wait("only Google Lens needs a service", lambda: not there("Synced with Images uploads") and not there("Lens upload service"))
     true("there is a test", there("Test AI redirect"))
-    into_view(t, "AI tool", "combo box").click()
-    t.app.press("None", kind="list item")
+    into_view(t, "AI tool", "combo box")
+    choose(t, "AI tool", "None")
     wait("it is saved", lambda: nested("AiChatProvider") == -1)
     wait("no test any more", lambda: not there("Test AI redirect"))

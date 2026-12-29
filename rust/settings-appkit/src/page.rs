@@ -55,6 +55,8 @@ pub struct ControlView {
     pub piece: Piece,
     is_below: bool,
     pub is_shown: Cell<bool>,
+    /// Has the value of its setting in it.
+    pub is_filled: Cell<bool>,
 }
 
 pub struct RowView {
@@ -224,7 +226,7 @@ impl Maker<'_> {
             for view in piece.views() {
                 room.addSubview(view);
             }
-            controls.push(ControlView { at, control, piece, is_below: is_below(row, control), is_shown: Cell::new(true) });
+            controls.push(ControlView { at, control, piece, is_below: is_below(row, control), is_shown: Cell::new(true), is_filled: Cell::new(false) });
         }
         RowView { row, room, icon, title, title_text, description, controls, list, sign, line: separator(look), is_shown: Cell::new(true) }
     }

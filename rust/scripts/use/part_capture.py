@@ -436,8 +436,10 @@ def _(t):
 def _(t):
     for n in range(4):
         t.app.run("fullscreen", wait_for=False)
-    wait("4 files", lambda: len(t.files()) >= 4, 12)
+    # A picture that is still being written has another ending, and that file is gone a moment later.
+    wait("4 files", lambda: len(t.files("png")) >= 4, 12)
     time.sleep(1)
+    same("files, and nothing half written", (len(t.files("png")), len(t.files())), (4, 4))
     for file in t.files():
         with Image.open(file) as picture:
             picture.load()
@@ -498,7 +500,8 @@ def _(t):
         x = 300 + n * 20
         drag(x, 300, x + 120, 380, steps=4)
         t.app.no_overlay()
-    wait("20 files", lambda: len(t.files()) == 20, 15)
+    wait("20 files", lambda: len(t.files("png")) == 20, 15)
+    time.sleep(0.5)
     found = set()
     for file in t.files():
         with Image.open(file) as picture:

@@ -10,6 +10,10 @@ pub trait FrameSource {
     /// Fills `pixels` with the newest picture. It has the right length already, and holds an older one or nothing.
     fn take(&mut self, pixels: &mut [u32]) -> Result<()>;
 
+    /// Asked again and again while no picture is taken for a while. Some systems keep the first ones that nobody took and
+    /// drop all later ones, so the next picture would be from long ago, and stay when nothing moves any more.
+    fn keep_up(&mut self) {}
+
     /// The same pictures as `nv12` describes them, for a source that has a fast way to make those. The first time is
     /// before the first picture, so what takes long is done by then.
     fn converted(&mut self) -> Option<&mut dyn ConvertedFrames> {
@@ -21,6 +25,9 @@ pub trait FrameSource {
 pub trait ConvertedFrames {
     /// Otherwise one has to be read before the next is taken.
     fn has_room(&mut self) -> bool;
+
+    /// As for `FrameSource`.
+    fn keep_up(&mut self) {}
 
     /// `always`: also when it is the same as the one before. `marks` are drawn on it, and `preview` gets it right away.
     /// False when nothing changed.
@@ -67,6 +74,10 @@ impl<F: FnMut() -> Option<Box<dyn Marks>>> FrameSource for Drawn<F> {
         Ok(())
     }
 
+    fn keep_up(&mut self) {
+        self.frames.keep_up();
+    }
+
     fn converted(&mut self) -> Option<&mut dyn ConvertedFrames> {
         self.frames.converted()?;
         Some(self)
@@ -76,6 +87,10 @@ impl<F: FnMut() -> Option<Box<dyn Marks>>> FrameSource for Drawn<F> {
 impl<F: FnMut() -> Option<Box<dyn Marks>>> ConvertedFrames for Drawn<F> {
     fn has_room(&mut self) -> bool {
         self.frames.converted().is_none_or(|frames| frames.has_room())
+    }
+
+    fn keep_up(&mut self) {
+        self.frames.keep_up();
     }
 
     fn take(&mut self, frame: i64, always: bool, _: Option<Box<dyn Marks>>, preview: Preview) -> Result<bool> {

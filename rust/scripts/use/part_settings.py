@@ -112,8 +112,92 @@ def size_of(area):
     return area[2] - area[0], area[3] - area[1]
 
 
-def free_area():
-    return win32gui.SystemParametersInfo(win32con.SPI_GETWORKAREA)
+free_area = work_area
+
+
+def to_front(handle):
+    """The settings are asked for by a second program that was never in front, so Windows can leave them behind the page."""
+    for _ in range(5):
+        if front() == handle:
+            return
+        # As Page.to_front does it.
+        user32.keybd_event(0x87, 0, 0, 0)
+        user32.keybd_event(0x87, 0, 2, 0)
+        user32.SetForegroundWindow(handle)
+        time.sleep(0.3)
+    raise Fail(f"{win32gui.GetWindowText(handle)!r} does not come to the front, {win32gui.GetWindowText(front())!r} is there")
+
+
+def hover(x, y):
+    """Comes from beside it and stays there."""
+    for by in (12, 6, 2, 0):
+        move(x + by, y)
+        time.sleep(0.05)
+    time.sleep(0.5)
+
+
+def pull(x, y, right, bottom, meanwhile=None):
+    """As a person drags: Windows starts it a moment after the first move, and asks the place below once the pointer is there."""
+    move(x, y)
+    time.sleep(0.3)
+    mouse_down()
+    time.sleep(0.15)
+    for n in range(1, 31):
+        move(x + (right - x) * n / 30, y + (bottom - y) * n / 30)
+    for by in (1, 0, 1, 0):
+        move(right + by, bottom)
+        time.sleep(0.15)
+    if meanwhile:
+        meanwhile()
+    mouse_up()
+    time.sleep(0.3)
+
+
+class Reader:
+    """Asks Windows what a screen reader says after the name of a control. `parts()` does not have it."""
+    HELP = 30013
+
+    def __init__(self):
+        import pythoncom
+        pythoncom.CoInitialize()
+        self.windows = ctypes.c_void_p()
+        made = ctypes.windll.ole32.CoCreateInstance(self.id("e22ad333-b25f-460c-83d0-0581107395c9"), None, 1, self.id("30cbe57d-d9d0-452a-ab13-7ac5ac4825ee"), ctypes.byref(self.windows))
+        same("asking Windows as a screen reader", made, 0)
+
+    @staticmethod
+    def id(text):
+        import uuid
+        return ctypes.create_string_buffer(uuid.UUID(text).bytes_le, 16)
+
+    @staticmethod
+    def call(thing, place, kinds, *values):
+        """The function at this place of the table of a COM object."""
+        table = ctypes.cast(thing, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
+        return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *kinds)(table[place])(thing, *values)
+
+    def help_at(self, x, y):
+        part = ctypes.c_void_p()
+        if self.call(self.windows, 7, (wintypes.POINT, ctypes.c_void_p), wintypes.POINT(int(x), int(y)), ctypes.byref(part)) or not part:
+            return ""
+        # A VARIANT: its kind, and the text from the eighth byte on.
+        value = ctypes.create_string_buffer(24)
+        try:
+            failed = self.call(part, 10, (ctypes.c_int, ctypes.c_void_p), self.HELP, value)
+            text = ctypes.c_void_p.from_buffer(value, 8).value
+            return ctypes.wstring_at(text) if not failed and value.raw[0] == 8 and text else ""
+        finally:
+            ctypes.windll.oleaut32.VariantClear(value)
+            self.call(part, 2, ())
+
+
+_reader = None
+
+
+def help_of(part):
+    global _reader
+    _reader = _reader or Reader()
+    # At its edge, where nothing else lies over it.
+    return _reader.help_at(part.left + 4, part.middle[1])
 
 
 class Pane:
@@ -125,6 +209,7 @@ class Pane:
         self.window = the_window(t)
         if large:
             user32.ShowWindow(self.window.handle, 3)
+        to_front(self.window.handle)
         wait("the pages are there", lambda: len(self.menu(True)) >= 10, 15)
         if page:
             self.go(page)
@@ -139,6 +224,12 @@ class Pane:
     def area(self):
         return client(self.handle)
 
+    @property
+    def scale(self):
+        """How big everything is, as the settings say."""
+        size = saved(self.t, "UiScale")
+        return min(max(size, 0.8), 1.4) if isinstance(size, (int, float)) else 1
+
     def read(self):
         self.all = self.t.app.parts()
         return self.all
@@ -147,8 +238,8 @@ class Pane:
         """The pages in the menu, from the top."""
         if again:
             self.read()
-        left = self.area[0]
-        return [part for part in self.all if part.kind == "list item" and part.is_shown and part.right - part.left > 150 and part.left < left + 30 and part.right < left + 240]
+        left, by = self.area[0], self.scale
+        return [part for part in self.all if part.kind == "list item" and part.is_shown and part.right - part.left > 150 * by and part.left < left + 30 * by and part.right < left + 240 * by]
 
     def go(self, page):
         item = next((part for part in self.menu() or self.menu(True) if part.name == page), None)
@@ -163,12 +254,13 @@ class Pane:
             self.read()
         left, top, right, bottom = self.area
         names = [part.name for part in self.menu()] or ["General", "Previews", "Tools", "Capture", "Recording", "OCR", "Stickers", "History", "Uploads", "About"]
-        side = 230 if self.menu() else 0
-        found = [part for part in self.all if TEXT(part) and part.name in names and part.left >= left + side and part.top < top + 110 and part.bottom - part.top > 26]
+        by = self.scale
+        side = 230 * by if self.menu() else 0
+        found = [part for part in self.all if TEXT(part) and part.name in names and part.left >= left + side and part.top < top + 110 * by and part.bottom - part.top > 26 * by]
         return found[0].name if found else None
 
     def tab(self, name):
-        part = next(part for part in self.read() if part.name == name and part.is_shown and part.left > self.area[0] + 230 and part.top < self.area[1] + 220)
+        part = next(part for part in self.read() if part.name == name and part.is_shown and part.left > self.area[0] + 230 * self.scale and part.top < self.area[1] + 220 * self.scale)
         part.click()
         time.sleep(0.5)
 
@@ -177,7 +269,7 @@ class Pane:
     def rest(self):
         """The pointer goes where it touches nothing."""
         left, top, right, bottom = self.area
-        move(left + 230, (top + bottom) // 2)
+        move(left + 230 * self.scale, (top + bottom) // 2)
 
     def visible(self, name, test=ANY):
         left, top, right, bottom = self.area
@@ -232,7 +324,8 @@ class Pane:
         """What is written in a control."""
         names = [other.name for other in self.all if other is not part and other.is_shown and is_in(other, part.area) and other.name != part.name]
         names = [name for name in [part.value, *names] if name and not 0xE000 <= ord(name[0]) <= 0xF8FF]
-        return names
+        # The keys of a shortcut are not told as a text of their own.
+        return names or [name for name in [help_of(part)] if name]
 
     # Changing
 
@@ -243,7 +336,8 @@ class Pane:
         is_saved(self.t, key, on)
 
     def shows(self, box, label):
-        true(f"{box.name} shows {label!r}, not {self.inner(box)}", label in self.inner(box))
+        inner = self.inner(box)
+        true(f"{box.name} shows {label!r}, not {inner}", label in inner)
 
     def choose(self, name, key, choices, shown=None, is_long=False):
         """Takes every one of these, with its value. `choices`: label, value, place in the list."""
@@ -274,10 +368,13 @@ class Pane:
         time.sleep(0.6)
         self.read()
         self.box = box
+        same("what is in the search box", next((part.value for part in self.all if part.kind == "edit" and part.is_shown and part.area == box.area), None) or "", text)
         return self.results()
 
     def results(self):
-        return [part for part in self.all if part.kind == "list item" and part.is_shown and ", " in part.name and part.left < self.box.left + 40 and part.top > self.box.top]
+        """Also those further down in the list, which have no place on the screen. When the list is closed there are none."""
+        found = [part for part in self.all if part.kind == "list item" and part.is_shown and ", " in part.name and part.left < self.box.left + 40 and part.top > self.box.top]
+        return found and [part for part in self.all if part in found or part.kind == "list item" and not part.is_shown and ", " in part.name and " \u203a " in part.name]
 
     def titles(self, text):
         return [part.name.rsplit(", ", 1)[0] for part in self.search(text)]
@@ -288,7 +385,8 @@ class Pane:
 
 
 def with_keyboard(t):
-    return next((part for part in t.app.parts() if part.has("keyboard")), None)
+    # What holds the controls says it too, and has no name.
+    return next((part for part in t.app.parts() if part.has("keyboard") and part.name), None)
 
 
 def choose_file(t, path):
@@ -349,7 +447,7 @@ def _(t):
     is_there = lambda: len(pane.menu(True)) == 10
     open_menu()
     wait("the menu", is_there)
-    same("what has the keyboard", [part.name for part in pane.all if part.has("keyboard")], ["General"])
+    same("what has the keyboard", [part.name for part in pane.all if part.has("keyboard") and part.name], ["General"])
     keys("esc")
     wait("Esc closes it", lambda: not pane.menu(True))
     open_menu()
@@ -363,7 +461,7 @@ def _(t):
     same("the page", pane.heading(), "Recording")
     open_menu()
     wait("the menu", is_there)
-    same("what has the keyboard on another page", [part.name for part in pane.all if part.has("keyboard")], ["Recording"])
+    same("what has the keyboard on another page", [part.name for part in pane.all if part.has("keyboard") and part.name], ["Recording"])
     keys("esc")
     wait("the menu is closed", lambda: not pane.menu(True))
     next(part for part in pane.read() if part.name == "Search settings" and BUTTON(part) and part.is_shown).click()
@@ -501,7 +599,7 @@ def _(t):
 
 @mine("the border of what was found", "The found setting gets an accent border for 1.2 seconds")
 def _(t):
-    pane = Pane(t, "Capture", large=False)
+    pane = Pane(t, "Capture")
     pane.search("crosshair")
     keys("enter", pause=0)
     began = time.time()
@@ -512,8 +610,8 @@ def _(t):
     print("     ", [round(at, 2) for at, _ in shots])
     part = pane.see("Show crosshair guides", SWITCH)
     left, top, right, bottom = pane.area
-    # The card of the row, with a little around it.
-    card = (230, part.top - top - 30, right - left - 4, part.bottom - top + 30)
+    # The card of the row, with a little around it. Not its end: the tip of the switch comes and goes there.
+    card = (230, part.top - top - 30, part.left - left - 300, part.bottom - top + 30)
     pictures = [shot.crop(card) for _, shot in shots]
     dots = lambda one, other: int((abs(pixels(one) - pixels(other)).max(axis=-1) > 24).sum())
     true(f"the border stays for a second ({dots(pictures[0], pictures[1])})", dots(pictures[0], pictures[1]) < 100)
@@ -766,8 +864,9 @@ def _(t):
     pane = Pane(t, "Capture")
     part = pane.see("Fast capture", SWITCH)
     part.click(times=2)
-    stays(t, "FastCapture", False)
-    same("the switch", pane.see("Fast capture", SWITCH).has("on"), False)
+    time.sleep(1)
+    shown = pane.see("Fast capture", SWITCH).has("on")
+    same("after two clicks, in the file and on the page", (saved(t, "FastCapture") or False, shown), (False, False))
     part.click(times=3)
     is_saved(t, "FastCapture", True)
 
@@ -998,8 +1097,16 @@ def _(t):
     is_saved(t, "SoundVolume", 85)
     keys("home", "left")
     is_saved(t, "SoundVolume", 0)
-    drag(left + 9, (top + bottom) // 2, (left + right) // 2, (top + bottom) // 2)
-    wait("half", lambda: 40 <= saved(t, "SoundVolume") <= 60)
+    seen = []
+
+    def meanwhile():
+        seen.append((saved(t, "SoundVolume"), slider().number))
+        t.snap("the slider is held")
+
+    pull(left + 9, (top + bottom) // 2, (left + right) // 2, (top + bottom) // 2, meanwhile)
+    time.sleep(0.8)
+    now = saved(t, "SoundVolume")
+    true(f"half: {now} in the file, and while it was held (file, page) {seen}", 40 <= now <= 60)
     same("a step of 5", saved(t, "SoundVolume") % 5, 0)
     same("what it shows", slider().number, saved(t, "SoundVolume"))
     keys("end")
@@ -1132,13 +1239,15 @@ def _(t):
     others = {saved(t, f"ToastButtons.{name}Slot") for name in ("Pin", "Save", "Share", "Float")} | {1}
     true(f"Close went to a free place, {close}", saved(t, "ToastButtons.ShowClose") and close not in others)
     # With the mouse held down.
-    drag(*layout.button("Share").middle, *spot_at(corner, 9), steps=20)
+    share = layout.button("Share").middle
+    corner = layout.corner()
+    pull(*share, *spot_at(corner, 9), lambda: t.snap("Share is held over a free place"))
     layout.is_saved(ShareSlot=9, ShowShare=True)
-    drag(*layout.button("Share").middle, *layout.button("Save").middle, steps=20)
+    pull(*layout.button("Share").middle, *layout.button("Save").middle)
     layout.is_saved(ShareSlot=6, SaveSlot=9)
     share = layout.button("Share").middle
     shelf = next(part for part in layout.pane.all if part.name.endswith(", not on the preview") and part.is_shown)
-    drag(*share, *shelf.middle, steps=20)
+    pull(*share, *shelf.middle)
     layout.is_saved(ShowShare=False)
     t.app.restart()
     layout = Layout(t)
@@ -1185,7 +1294,7 @@ def _(t):
     true("Close waits below now", "Close" in layout.unused())
 
 
-@mine("an open preview changes with its buttons", "Open previews change while you edit")
+@mine("an open preview changes with its buttons", "Open previews change while you edit", settings={"AutoPinPreviews": True})
 def _(t):
     t.app.capture()
     drag(300, 300, 700, 560)
@@ -1198,7 +1307,9 @@ def _(t):
     time.sleep(0.3)
     layout.pane.see("Drop to take it off", BUTTON).click()
     layout.is_saved(ShowShare=False)
-    wait("Share is gone from the open one", lambda: find("Toast preview image") and not find("Share"))
+    true("the preview is still there", find("Toast preview image"))
+    wait("Share is gone from the open one", lambda: not find("Share"))
+    true("the preview is there after it", find("Toast preview image"))
 
 
 # The tools
@@ -1252,7 +1363,11 @@ class Rows:
             self.pane.see(f"More options: {tool}").click()
         else:
             self.row(tool).click("right")
-        items = wait("the menu of the row", lambda: [part for part in self.t.app.parts() if part.kind == "menu item" and part.is_shown])
+        find = lambda: [part for part in self.t.app.parts() if part.kind == "menu item" and part.is_shown and part.name != "System"]
+        wait("the menu of the row", find)
+        # It slides to its place, and takes no click on the way.
+        time.sleep(0.4)
+        items = find()
         return {part.name.split("\t")[0]: part for part in items}
 
     def keys_of(self, tool):
@@ -1326,9 +1441,14 @@ def _(t):
     # Nothing gets in front of Select, and it does not go away.
     rows.menu("Rectangle select")["Move up"].click()
     time.sleep(0.6)
+    # A row that is gray leaves the menu open.
+    keys("esc")
+    time.sleep(0.3)
     same("the first tool", rows.lists()[0][0], "Select")
     rows.menu("Select")["Move to More menu"].click()
     time.sleep(0.6)
+    keys("esc")
+    time.sleep(0.3)
     same("the first tool after moving it away", rows.lists()[0][0], "Select")
     t.app.capture()
     parts = [part for part in t.app.parts("OddSnap") if part.is_shown]
@@ -1346,10 +1466,10 @@ def _(t):
         return screen((part.left - 57, part.top - 2, part.left - 37, part.bottom + 2))
 
     steps = lambda picture: int(pixels(picture).max() - pixels(picture).min())
-    move(*sticker.middle)
-    time.sleep(0.4)
-    true("no handle on another row", steps(handle_of(text)) < 12)
-    true("a handle on this one", steps(handle_of(sticker)) > 25)
+    hover(*sticker.middle)
+    found = steps(handle_of(text)), steps(handle_of(sticker))
+    true(f"no handle on another row ({found[0]})", found[0] < 12)
+    true(f"a handle on this one ({found[1]}), the pointer is at {win32gui.GetCursorPos()} and that is {win32gui.GetClassName(win32gui.WindowFromPoint(sticker.middle))}", found[1] > 25)
     x = text.left + 6
     drag(x, text.middle[1], x, sticker.middle[1], release=False, steps=20)
     keys("esc")
@@ -1484,11 +1604,19 @@ def _(t):
 def _(t):
     begin(t)
     rows = Keys(t)
-    for key, code in (("print", 0x2C), ("scroll", 0x91), ("pause", 0x13)):
-        rows.press(FULL, key)
+    # Print Screen is the last: Windows has a program of its own for it, which can come in front.
+    for key, code in (("scroll", 0x91), ("pause", 0x13), ("print", 0x2C)):
+        rows.pane.see(SHORTCUT + FULL).click()
+        time.sleep(0.4)
+        waits = rows.keys_of(FULL)
+        true(f"the box waits for {key}: {waits}", "Press keys..." in waits)
+        keys(key)
+        time.sleep(0.3)
         is_saved(t, "FullscreenHotkeyKey", code)
         same("with nothing else", saved(t, "FullscreenHotkeyModifiers"), 0)
-    for button, code in (("Cancel", 0x13), ("Use hotkey", 0x77), ("Use hotkey", 0x87)):
+    time.sleep(1.5)
+    to_front(rows.pane.handle)
+    for button, code in (("Cancel", 0x2C), ("Use hotkey", 0x77), ("Use hotkey", 0x87)):
         rows.press(FULL, "f8" if code != 0x87 else "f24")
         wait("the question", lambda: any(part.name == "Use a function key by itself?" for part in t.app.parts()))
         t.app.press(button)

@@ -247,7 +247,7 @@ impl Writer<'_> {
             Kind::Switch => format!(
                 "<TextBlock x:Name=\"{name}word\" Style=\"{{StaticResource Text}}\" VerticalAlignment=\"Center\" \
                  AutomationProperties.AccessibilityView=\"Raw\" Text=\"{}\"/>\
-                 <ToggleSwitch {common} OnContent=\"\" OffContent=\"\" Margin=\"0,0,-10,0\"/>",
+                 <ToggleSwitch {common} OnContent=\"\" OffContent=\"\" IsDoubleTapEnabled=\"False\" Margin=\"0,0,-10,0\"/>",
                 self.text(words::OFF)
             ),
             Kind::Choice { filter: true, .. } => filter::write(&name, &common, &self.texts.translate(NO_LANGUAGES)),

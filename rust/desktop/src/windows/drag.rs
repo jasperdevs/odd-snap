@@ -128,7 +128,8 @@ impl Source {
     }
 
     unsafe extern "system" fn goes_on(_: *mut c_void, escape: BOOL, keys: MODIFIERKEYS_FLAGS) -> HRESULT {
-        if escape.as_bool() {
+        // The preview does not have the keyboard, and then Windows does not say that Escape is pressed.
+        if escape.as_bool() || crate::input::is_key_down(0x1B) {
             DRAGDROP_S_CANCEL
         } else if (keys & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)).0 == 0 {
             DRAGDROP_S_DROP

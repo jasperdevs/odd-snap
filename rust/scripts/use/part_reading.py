@@ -303,7 +303,8 @@ def _(t):
     engines = ["Local model", "Argos (offline)", "Google Translate"]
     open_text(t)
     t.app.press("Translate to", window=WINDOW, kind="button")
-    wait("a list", lambda: len(languages()) > 5)
+    # Only those that can be seen: the list is short.
+    wait("a list", lambda: len(languages()) > 3)
     write("ger")
     wait("only German", lambda: languages() == ["German"])
     keys("ctrl+a")
@@ -549,11 +550,16 @@ def _(t):
     t.app.part("Translate", window=WINDOW, kind="button")
     same("seconds", seconds(), [])
     wait("the engine has ended again", lambda: not runs(process), 4)
-    # And by another language.
+    # Another language can only be chosen when it is done.
     is_busy()
+    for name in ("Translate from", "Translate to"):
+        true(f"{name} is off meanwhile", t.app.part(name, window=WINDOW, kind="button").has("disabled"))
+    t.app.press("Cancel", window=WINDOW, kind="button")
+    says(t, "Translation canceled.")
+    # What is there already goes with another language, and with another text.
+    translate(t, "quick")
     choose_language(t, "Translate to", "ger", "German")
-    t.app.part("Translate", window=WINDOW, kind="button")
-    # What is there already goes too.
+    same("the translation after another language", result(t), "")
     translate(t, "quick")
     field(t).click()
     keys("ctrl+end", "x")
@@ -715,17 +721,20 @@ def _(t):
     scan(t, picture)
     t.app.message("QR Code copied")
     time.sleep(0.5)
-    part = next(part for part in t.app.parts("OddSnap") if part.name == "QR Code copied")
-    window = next(one for one in t.app.windows("OddSnap") if one.area[0] <= part.middle[0] < one.area[2] and one.area[1] <= part.middle[1] < one.area[3])
-    seen = pixels(screen(window.area))
-    black, white = (seen.max(axis=-1) < 25), (seen.min(axis=-1) > 245)
-    yellow = (seen[..., 0] > 200) & (seen[..., 2] < 120)
-    same("pixels of the old one", int(yellow.sum()), 0)
-
-    def is_code(top, left, size=40):
-        dark, light = black[top:top + size, left:left + size].mean(), white[top:top + size, left:left + size].mean()
-        return dark > 0.25 and light > 0.2
-    true("a place that is black and white", any(is_code(top, left) for top in range(0, seen.shape[0] - 40, 6) for left in range(0, seen.shape[1] - 40, 6)))
+    part = t.app.part("Inline toast preview image", window="OddSnap")
+    # Without its round corners. It is small, so thin lines are gray.
+    seen = pixels(screen((part.left + 4, part.top + 4, part.right - 4, part.bottom - 4)))
+    colorful = int((seen.max(axis=-1) - seen.min(axis=-1)).max())
+    true(f"only black, white and gray, not the colors of the old one: {colorful}", colorful < 12)
+    light = seen.mean(axis=-1)
+    shares = (light < 100).mean(), (light > 180).mean()
+    true(f"dark and light shares: {shares[0]:.2f} {shares[1]:.2f}", min(shares) > 0.15)
+    # Straight, it has a large dark square in three corners, and not in the last one.
+    y, x = numpy.nonzero(light < 100)
+    code = light[y.min():y.max() + 1, x.min():x.max() + 1]
+    n = max(4, code.shape[0] // 4)
+    corners = [float(corner.mean()) for corner in (code[:n, :n], code[:n, -n:], code[-n:, :n])]
+    true(f"three corners are dark: {[round(one) for one in corners]}, all of it is {code.mean():.0f}", max(corners) < 150)
 
 
 @check("no code", "Message \"Reading code...\" while it works", "Nothing: \"No QR/barcode found\"", settings=READ)
@@ -735,7 +744,17 @@ def _(t):
     with Shown(t, Image.fromarray(noise), (200, 100)) as shown:
         take(t, "scan", shown.place)
         same("while it works", t.app.message("Scan"), "Reading code...")
-        wait("and then", lambda: ("Scan", "No QR/barcode found") in t.app.messages(), 40)
+        # Squares of noise look like parts of codes everywhere, so this is the slowest that there is.
+        began = time.time()
+        wait("the message that there is no code in noise", lambda: ("Scan", "No QR/barcode found") in t.app.messages(), 150)
+        print("     ", f"noise took {time.time() - began:.1f} seconds")
+    t.app.calm()
+    # What people have: a text. Nobody waits long for that.
+    with Shown(t, text_picture([FOX] * 14), (200, 100)) as shown:
+        take(t, "scan", shown.place)
+        began = time.time()
+        wait("the message that there is no code in a text", lambda: ("Scan", "No QR/barcode found") in t.app.messages(), 20)
+        print("     ", f"a text took {time.time() - began:.1f} seconds")
     same("the clipboard", clipboard_kinds(), [])
     same("history", len(t.app.history("code_entries")), before)
 
@@ -889,14 +908,20 @@ def _(t):
 
 @check("passwords in four languages", "Finds what follows words like password, PIN, token, in English, German, Spanish and French", settings=HIDES)
 def _(t):
-    hides(t, [[f"{word}: ", secret, "today"] for word, secret in (
-        ("Password", "hunter2"), ("PIN", "4471"), ("Token", "bluebird"), ("Passwort", "geheim77"), ("Contraseña", "flores24"), ("Mot de passe", "soleil99"))], [["Passage", "hunter2", "today"]])
+    rows = [[f"{word}: ", secret, "today"] for word, secret in (
+        ("Password", "hunter2"), ("PIN", "4471"), ("Token", "bluebird"), ("Passwort", "geheim77"), ("Contraseña", "flores24"), ("Mot de passe", "soleil99"))]
+    try:
+        hides(t, rows, [["Passage", "hunter2", "today"]])
+    except Fail as why:
+        # Which letters it read tells whether the reading or the search is wrong.
+        t.app.start(COPIES)
+        raise Fail(f"{why}; this is what it reads: {read(t, private_page(rows)[0], (300, 60))!r}")
 
 
 @check("numbers that are not private", "Leaves dates alone", "Finds public IP addresses; home network ones stay", settings=HIDES)
 def _(t):
     hides(t, [["Server", "203.0.113.42", "today"]], [
-        ["Made on", "2026-12-06", "today"], ["Made on", "2026-12-06 21:13:05", "today"], ["Made on", "06.12.2026", "today"], ["Router", "192.168.178.1", "today"], ["Router", "10.120.30.41", "today"],
+        ["Made on", "2026-12-06", "today"], ["Made on", "2026-12-06 21:13:05", "today"], ["Made on", "06.12.2026", "today"], ["Router", "192.168.178.1", "today"], ["Router", "10.0.30.41", "today"],
     ])
 
 

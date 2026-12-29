@@ -145,9 +145,19 @@ pub fn available(folder: &Path, name: &str, ending: &str) -> PathBuf {
     available_beside(folder, name, ending, &|_| false)
 }
 
+/// No system has names of more than 255 letters or bytes, and there has to be room for a number and the ending.
+fn not_too_long(name: &str) -> &str {
+    let mut end = name.len().min(200);
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    name[..end].trim_end()
+}
+
 /// `is_taken`: something else is about to get this name.
 pub fn available_beside(folder: &Path, name: &str, ending: &str, is_taken: &dyn Fn(&Path) -> bool) -> PathBuf {
     let is_free = |path: &Path| !path.exists() && !is_taken(path);
+    let name = not_too_long(name);
     let first = folder.join(format!("{name}.{ending}"));
     if is_free(&first) {
         return first;
@@ -177,6 +187,12 @@ pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_is_never_too_long_for_a_file() {
+        let path = available(&std::env::temp_dir(), &"ä".repeat(300), "png");
+        assert!(path.file_name().unwrap().len() <= 204 && path.extension().unwrap() == "png");
+    }
 
     const TIME: Time = Time { year: 2026, month: 4, day: 5, hour: 14, minute: 30, second: 52, millisecond: 627 };
 

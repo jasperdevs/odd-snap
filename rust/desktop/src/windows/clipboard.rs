@@ -55,14 +55,23 @@ fn file_list(path: &Path) -> Vec<u8> {
     header.chain(path.as_os_str().encode_wide().chain([0, 0]).flat_map(u16::to_le_bytes)).collect()
 }
 
+/// Another app can have it open, mostly for a moment. A copy that is lost is worse than waiting three seconds.
+fn opens() -> bool {
+    (0..38).any(|i| {
+        std::thread::sleep(Duration::from_millis(match i {
+            0 => 0,
+            1..10 => 15,
+            _ => 100,
+        }));
+        // SAFETY: whoever asks closes it.
+        unsafe { OpenClipboard(events::window()) != 0 }
+    })
+}
+
 fn fill(put_all: impl FnOnce() -> bool) -> bool {
     // SAFETY: the clipboard is closed again on every way out.
     unsafe {
-        // Another app can have it open for a moment.
-        if !(0..10).any(|i| {
-            std::thread::sleep(Duration::from_millis(if i == 0 { 0 } else { 15 }));
-            OpenClipboard(events::window()) != 0
-        }) {
+        if !opens() {
             return false;
         }
         EmptyClipboard();
@@ -99,13 +108,7 @@ struct Open;
 
 impl Open {
     fn new() -> Option<Self> {
-        // Another app can have it open for a moment.
-        let is_open = (0..10).any(|i| {
-            std::thread::sleep(Duration::from_millis(if i == 0 { 0 } else { 15 }));
-            // SAFETY: closed in drop.
-            unsafe { OpenClipboard(events::window()) != 0 }
-        });
-        is_open.then_some(Self)
+        opens().then_some(Self)
     }
 
     fn bytes(&self, format: u32) -> Option<Vec<u8>> {

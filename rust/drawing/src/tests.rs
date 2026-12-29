@@ -257,6 +257,21 @@ fn a_large_picture_gets_large_drawings() {
     assert_eq!((image.pixels[100 * 300 + 100], image.pixels[20 * 300 + 20]), (0xFFFF_0000, 0xFFFF_FFFF));
 }
 
+#[test]
+fn a_spotlight_leaves_the_background_as_it_is() {
+    let white = |width: i32, height: i32| Image { pixels: vec![0xFFFF_FFFF; (width * height) as usize], width, height };
+    let mut document = Document::new(white(140, 120), vec![Arc::new(Drawing::from(Kind::Spotlight(Rect::new(40, 40, 30, 30))))]);
+    document.backdrop = Some(Backdrop { picture: picture(white(100, 80)), look: json!({}), placement: Rect::new(20, 20, 100, 80), whole: (140, 120) });
+    for scale in [1, 2] {
+        let on = Drawings::open(&document, None, 1, &view(), &mut Boxes);
+        let view = View { picture_scale: scale as f32, ..view() };
+        let image = on.rendered_on(Arc::new(white(140 * scale, 120 * scale)), p(0, 0), &view, &mut Boxes);
+        let at = |x: i32, y: i32| image.pixels[(y * scale * image.width + x * scale) as usize];
+        assert_eq!((at(5, 5), at(55, 55), at(130, 110)), (0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF_FFFF));
+        assert_ne!(at(100, 90), 0xFFFF_FFFF);
+    }
+}
+
 // The mouse
 
 #[test]

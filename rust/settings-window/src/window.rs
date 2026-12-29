@@ -16,7 +16,7 @@ use oddsnap_languages::Texts;
 use oddsnap_pages::{pages, picture_of, search, words, App, Choice, Control as Setting, Here, Hit, Kind, Page, Picture, Row, Saving, Value, Values, NOTHING_FOUND};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::mem::ManuallyDrop;
 use std::ptr::{null, null_mut};
 use std::rc::Rc;
@@ -101,6 +101,8 @@ pub struct Window {
     pub held: Held,
     /// Controls change because of us and not because of the user.
     filling: Cell<bool>,
+    /// What is on the page that is open. What is hidden has nothing in it, and that is not a value.
+    filled: RefCell<HashSet<At>>,
     pub hearing: RefCell<Option<Hearing>>,
     /// The button of a preview that gets another place.
     pub picked: Cell<Option<Button>>,
@@ -457,6 +459,7 @@ impl Window {
             is_still: Cell::new(false),
             held: Held::default(),
             filling: Cell::new(false),
+            filled: RefCell::default(),
             hearing: RefCell::new(None),
             picked: Cell::new(None),
             pointed: Cell::new(None),
@@ -1043,7 +1046,10 @@ impl Window {
             return Ok(());
         }
         let is_text = |control: &Setting| matches!(control.kind, Kind::Text { .. } | Kind::Secret) || with_numbers && matches!(control.kind, Kind::Number { .. });
-        let texts: Vec<_> = controls(&pages()[p]).filter(|(.., control)| is_text(control)).map(|(at, _, control)| (at, control)).collect();
+        let texts: Vec<_> = controls(&pages()[p])
+            .filter(|(at, _, control)| is_text(control) && self.filled.borrow().contains(at))
+            .map(|(at, _, control)| (at, control))
+            .collect();
         self.keep(p, &texts)
     }
 
@@ -1070,6 +1076,7 @@ impl Window {
         let (here, texts) = (self.start.app.here(), self.texts());
         let mut fold_start = 0;
         let mut fold_shown = false;
+        self.filled.borrow_mut().clear();
         for (g, group) in pages()[p].groups.iter().enumerate() {
             let shown = group.shown.holds(&self.values(), &here);
             show(&find::<UIElement>(page, &format!("g{g}"))?, shown)?;
@@ -1112,6 +1119,7 @@ impl Window {
                 for (c, control) in row.controls.iter().enumerate() {
                     if !matches!(control.kind, Kind::List(_) | Kind::Colour) {
                         self.fill_control(p, page, (g, r, c), control, &here, &texts)?;
+                        self.filled.borrow_mut().insert((g, r, c));
                     }
                 }
                 if let Some(list) = page::list_of(row) {

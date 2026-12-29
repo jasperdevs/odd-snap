@@ -106,6 +106,10 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
     let mut path = replace.or_else(|| settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow(), after)));
     if settings.save && settings.ask_name && !is_replaced {
         app.busy.set(true);
+        // The dialog only takes over a name with its folder, and that can be new.
+        if let Some(folder) = path.as_deref().and_then(Path::parent) {
+            let _ = std::fs::create_dir_all(folder);
+        }
         path = files::ask_where_to_save(owner, path.as_deref(), true);
         app.busy.set(false);
         // The capture is not wanted after all.

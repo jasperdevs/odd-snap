@@ -1080,6 +1080,8 @@ impl Drawings {
         let area = Rect::new(0, 0, picture.width, picture.height);
         let mut on = Self::new(picture, 0);
         on.state.list = list;
+        // Not the background around it: a spotlight only makes the picture dark.
+        on.state.area = crate::painter::turn_into(self.picture_area(), &map).intersect(area);
         let mut image = Image { pixels: vec![0; area.w as usize * area.h as usize], width: area.w, height: area.h };
         on.render(&mut image, area, &large, fonts);
         image

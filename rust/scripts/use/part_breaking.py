@@ -1,6 +1,5 @@
 """What nobody should do, and people do anyway: two things at once, windows closed halfway, broken files, and hours of use."""
 import random
-import threading
 import winreg
 
 from base import *
@@ -38,17 +37,30 @@ def _(t):
     still_works(t)
 
 
-@check("a capture while the settings are open", "The settings window hides before a capture")
+@check("a capture while the settings are open", "Settings and other windows are in screenshots by default")
 def _(t):
-    t.app.run("settings")
-    window = t.app.window("Settings", 12)
-    time.sleep(0.5)
-    x, y = window.middle
-    keys("alt+shift+s")
-    wait("the capture screen", t.app.overlay)
-    drag(x - 60, y - 40, x + 60, y + 40)
-    t.app.no_overlay()
-    same("the page, not the settings", place_of(t.picture()), (x - 60, y - 40, x + 60, y + 40))
+    for is_in in (True, False):
+        if not is_in:
+            t.app.calm()
+            t.app.start({"ShowOddSnapUiInScreenshots": False})
+            t.page.to_front()
+        t.app.run("settings")
+        window = t.app.window("Settings", 12)
+        time.sleep(0.8)
+        x, y = window.middle
+        place = (x - 60, y - 40, x + 60, y + 40)
+        before = screen(place)
+        keys("alt+shift+s")
+        wait("the capture screen", t.app.overlay)
+        drag(*place)
+        t.app.no_overlay()
+        found = t.picture(count=1 if is_in else 2)
+        if is_in:
+            true(f"the settings are in it: {differs(before, found):.3f} is different", differs(before, found) < 0.01)
+            true("and not the page", differs(found, Image.fromarray(pattern(place).astype(numpy.uint8))) > 0.9)
+        else:
+            same("the page, not the settings", place_of(found), place)
+        true("the settings are still open", t.app.windows("Settings"))
 
 
 @check("a capture while an editor asks about its changes")
@@ -73,6 +85,14 @@ def _(t):
 
 @check("a capture while something is recorded", settings={"AdjustRecordingArea": False, "RecordingCountdownSeconds": 0, "RecordingFormat": 0})
 def _(t):
+    # As people have it: the darkness beside a recording is in no picture.
+    t.app.stop()
+    t.app.process = subprocess.Popen([t.app.program], env={key: value for key, value in os.environ.items() if key != "ODDSNAP_IN_PICTURES"})
+    # The next check gets the other one again.
+    t.app.wanted = None
+    wait("the icon by the clock", t.app.tray_window, 20)
+    wait("it answers", t.app.answers, 20)
+    time.sleep(0.7)
     keys("alt+shift+r")
     wait("the capture screen", t.app.overlay)
     drag(800, 300, 1100, 500)
@@ -211,16 +231,16 @@ def _(t):
     x, y = t.app.window(EDITOR).middle
     keys("x")
     drag(x - 80, y - 40, x + 80, y + 40)
+    before = file.stat().st_mtime_ns
     keys("ctrl+s")
-
-    def is_black():
-        try:
-            with Image.open(file) as picture:
-                return picture.size == (12000, 9000) and picture.convert("RGB").getpixel((6000, 4500)) == (0, 0, 0)
-        except OSError:
-            return False
-
-    wait("it is saved", is_black, 40, every=1)
+    began = time.time()
+    # It is no capture of OddSnap, so it becomes a new one and the file stays as it is.
+    with Image.open(t.file("png", seconds=40)) as picture:
+        print("     ", f"saved after {time.time() - began:.1f} seconds")
+        same("its size", picture.size, (12000, 9000))
+        colors = [picture.convert("RGB").getpixel(at) for at in ((6000, 4500), (100, 100))]
+    same("black in the middle, and as it was beside it", colors, [(0, 0, 0), (30, 60, 90)])
+    same("the file that was opened is not touched", file.stat().st_mtime_ns, before)
 
 
 @check("a picture of 1 × 1 and one of 1 × 3000")
@@ -232,15 +252,27 @@ def _(t):
     still_works(t)
 
 
-@check("very long names and strange letters", settings={"FileNameTemplate": "ä漢 " + "long " * 60 + ": * ? < > | \" / \\"})
+STRANGE = "ä漢 {}: * ? < > | \" / \\"
+
+
+@check("very long names and strange letters", errors=True, settings={"FileNameTemplate": STRANGE.format("long " * 30)})
 def _(t):
     t.app.capture()
     drag(*FREE)
     file = t.file()
     print("     ", len(str(file)), file.name[:60])
+    true(f"the letters of it: {file.name[:20]}", file.name.startswith("ä漢 long long"))
     same("where", place_of(t.picture()), FREE)
     t.app.run("open", str(file))
     t.app.window(EDITOR)
+    t.app.calm()
+    # Windows takes no name of more than 255 letters. Then the picture must not be lost.
+    t.app.start({"FileNameTemplate": STRANGE.format("long " * 60)})
+    copy()
+    t.app.capture()
+    drag(*FREE)
+    wait("a second file, or a message", lambda: len(t.files()) > 1 or any(title == "Save failed" for title, _ in t.app.messages()), 8)
+    same("it is copied", place_of(wait("a copied picture", copied_picture)), FREE)
 
 
 # Damaged files
@@ -318,14 +350,12 @@ def _(t):
 def _(t):
     t.app.capture()
     win32clipboard.OpenClipboard()
-    let = threading.Timer(1.0, lambda: None)
     try:
         drag(*FREE)
         t.app.no_overlay()
         time.sleep(0.4)
     finally:
         win32clipboard.CloseClipboard()
-        let.cancel()
     same("the file", place_of(t.picture()), FREE)
     same("and the copy", place_of(wait("a copied picture", copied_picture)), FREE)
 
@@ -521,6 +551,15 @@ def _(t):
         t.app.press("Stop")
         time.sleep(3)
     t.app.calm()
-    t.page.to_front()
-    shutil.rmtree(CAPTURES, ignore_errors=True)
-    still_works(t)
+    # The clicks can have made the page small, or closed it.
+    other = None if t.page.window else Page("pattern")
+    page = other or t.page
+    try:
+        user32.ShowWindow(page.window, win32con.SW_SHOWMAXIMIZED)
+        page.to_front()
+        wait("the page is behind everything again", lambda: is_like(screen(FREE), Image.fromarray(pattern(FREE).astype(numpy.uint8)), 0), 5)
+        shutil.rmtree(CAPTURES, ignore_errors=True)
+        still_works(t)
+    finally:
+        if other:
+            other.close()

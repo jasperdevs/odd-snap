@@ -42,6 +42,46 @@ pub struct View {
     pub buttons: Vec<Press>,
 }
 
+impl View {
+    /// The user changed a switch or a list, so that is what it shows now, also when the app does not take it over. Without
+    /// this nobody would see that the old value has to come back.
+    pub fn was_used(&mut self, id: &str, event: &Event) {
+        for part in &mut self.body {
+            show_used(part, id, event);
+        }
+    }
+}
+
+fn show_used(part: &mut Part, id: &str, event: &Event) {
+    let control = match part {
+        Part::Row { id: other, control, .. } if *other == id => control,
+        Part::Line(items) => match items.iter_mut().find(|item| item.id == id) {
+            Some(item) => &mut item.control,
+            None => return,
+        },
+        Part::Middle(all) => return all.iter_mut().for_each(|part| show_used(part, id, event)),
+        _ => return,
+    };
+    match (control, event) {
+        (Control::Switch(on), Event::Switched(now)) => *on = *now,
+        (Control::Choice { chosen, .. } | Control::Languages { chosen, .. }, Event::Chosen(now)) => *chosen = *now,
+        _ => {}
+    }
+}
+
+#[test]
+fn what_was_used_shows_its_new_value() {
+    let row = |id, control| Part::Row { id, icon: None, title: String::new(), help: String::new(), control };
+    let item = |id, control| Item { id, name: String::new(), control, is_enabled: true };
+    let list = |chosen| Control::Choice { items: vec!["a".into(), "b".into()], chosen };
+    let view = |on, chosen| View { body: vec![row("a", Control::Switch(on)), Part::Line(vec![item("b", list(0)), item("c", list(chosen))])], ..View::default() };
+    let mut shown = view(false, 0);
+    shown.was_used("a", &Event::Switched(true));
+    shown.was_used("c", &Event::Chosen(1));
+    shown.was_used("b", &Event::Pressed);
+    assert_eq!(shown, view(true, 1));
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Press {
     pub id: &'static str,

@@ -4,7 +4,7 @@
 use super::on_card::{Converter, SLOTS};
 use super::screen::{Card, Screen};
 use crate::nv12::{convert, even_areas, length, with_edge};
-use crate::source::{ConvertedFrames, Marks, Preview};
+use crate::source::{ConvertedFrames, FrameSource, Marks, Preview};
 use crate::{Error, Event, Result, Size};
 use oddsnap_core::geometry::Rect;
 use std::collections::VecDeque;
@@ -161,12 +161,17 @@ impl ConvertedFrames for Screen {
         self.converting.as_ref().is_none_or(|converting| converting.taken.len() < SLOTS)
     }
 
+    fn keep_up(&mut self) {
+        FrameSource::keep_up(self);
+    }
+
     fn take(&mut self, frame: i64, always: bool, marks: Option<Box<dyn Marks>>, preview: Preview) -> Result<bool> {
         let covered = self.update();
+        let is_unseen = std::mem::take(&mut self.is_unseen);
         let look = marks.as_ref().map(|marks| marks.look());
         let Some(converting) = &self.converting else { return Ok(false) };
         // A click or key looks different every time.
-        let is_same = covered && !self.has_changed() && look != Some(None) && look == converting.last_look;
+        let is_same = covered && !is_unseen && !self.has_changed() && look != Some(None) && look == converting.last_look;
         if !always && converting.lost.is_none() && is_same {
             return Ok(false);
         }

@@ -74,6 +74,16 @@ def red_in(picture, left, top, right, bottom):
     return float((200 - pixels(picture)[top:bottom, left:right, 1]).clip(0).sum()) / 200
 
 
+def dashes(picture, left, top, right, bottom):
+    """Whether a level line of one pixel is here that has a gap after every three pixels. And what every row looks like."""
+    rows = []
+    for row in pixels(picture)[top:bottom, left:right].sum(axis=-1):
+        low, high = int(row.min()), int(row.max())
+        rows.append((low, high, round(float((row < (low + high) / 2).mean()), 2)))
+    # The line is dark on light, or light on dark.
+    return any(high - low > 60 and 0.7 < max(dark, 1 - dark) < 0.8 for low, high, dark in rows), rows
+
+
 def thick(picture, x, top, bottom, wide=20):
     """How thick a level red line is."""
     return red_in(picture, x, top, x + wide, bottom) / wide
@@ -157,7 +167,7 @@ class Editor:
 
             def edges():
                 seen = (abs(pixels(screen((left - 20, top - 20, left + wide + 20, top + high + 60))) - color) <= 3).all(axis=-1)
-                level, upright = seen[high // 2, :], seen[:, wide // 2]
+                level, upright = seen[20 + high // 2, :], seen[:, 20 + wide // 2]
                 if not level.any() or not upright.any():
                     return None
                 xs, ys = numpy.flatnonzero(level), numpy.flatnonzero(upright)
@@ -253,6 +263,16 @@ class Editor:
         button = self.press("Color")
         x, _, w, _ = self.client
         self.popup = min(max(button.middle[0] - 128, x + 8), x + w - 8 - 256), button.bottom + 12
+        return self.popup
+
+    def below_text_button(self, name, wide, high):
+        """Opens what belongs to this button of the bar for text: under the bar, or above it when there is no room. Where it is."""
+        button = self.press(name)
+        x, y, w, h = self.client
+        top = button.bottom + 16
+        if top + high > y + h - 64 - 8:
+            top = max(y + 8, button.top - 16 - high)
+        self.popup = max(x + 8, min(button.left, x + w - wide - 8)), top
         return self.popup
 
     def in_popup(self, x, y, button="left"):
@@ -462,12 +482,35 @@ def _(t):
     e = opened(t)
     keys("r")
     e.draw(60, 60, 140, 120)
-    e.click(-60, 200, "right")
-    time.sleep(0.3)
-    same("no menu", t.app.menu(), [])
-    true("the editor is still there", not e.is_gone())
+    # The menu of the picture opens everywhere, also beside it.
+    rows = e.menu(-60, 200)
+    true(f"the menu of the picture: {rows}", "Copy" in rows and "Delete" not in rows)
+    keys("esc")
+    wait("that menu is gone", lambda: not t.app.menu())
+    # It was let go, so this does not delete it.
     keys("delete")
-    same("it was let go, so it is not deleted", kinds(e.drawings()), ["rectshape"])
+
+    def backs_out(what):
+        e.click(450, 200, "right")
+        time.sleep(0.4)
+        same(f"no menu {what}", t.app.menu(), [])
+        true(f"the editor is still there {what}", not e.is_gone())
+
+    typing(e, "abc", 60, 300)
+    backs_out("while typing")
+    keys("l")
+    true("it ended the text, so L is a tool again", e.is_on("Line"))
+    emojis(e)
+    e.in_popup(24, 64)
+    backs_out("with an emoji at the pointer")
+    e.press("Line")
+    e.colors()
+    backs_out("with the colors open")
+    rows = e.menu(450, 200)
+    true(f"the colors were closed, so now it opens: {rows}", "Copy" in rows)
+    keys("esc")
+    wait("that menu is gone too", lambda: not t.app.menu())
+    same("nothing was deleted or added", [(one["$type"], one.get("Text")) for one in e.drawings()], [("rectshape", None), ("text", "abc")])
 
 
 LENS_KEYS = {"ruler": "u", "line": "l", "arrow": "a", "rectangle": "r", "circle": "o", "highlight": "h", "blur": "b", "black out": "x", "spotlight": "s", "eraser": "e", "cut out": "k"}
@@ -595,8 +638,7 @@ def _(t):
     keys("t")
     e.click(60, 120)
     write("abc")
-    button = e.press("Text color")
-    e.popup = button.left, button.bottom + 16
+    e.below_text_button("Text color", 256, 272)
     e.hue(240)
     e.press("Text color")
     keys("home")
@@ -609,22 +651,30 @@ def _(t):
     same("the line is red", done[1]["Color"], number_of(RED))
     seen = {}
     for name in ("line", "text"):
-        e = opened(t)
+        # Large, so the colors have room below the button and are in front of the gray picture.
+        e = opened(t, flat(1100, 600))
+        x, _, w, _ = e.client
         if name == "text":
             keys("t")
             e.click(60, 120)
             write("abc")
             button = e.button("Text color")
-            place = button.left + 128, button.bottom + 16 + 302
+            left, top = max(x + 8, min(button.left, x + w - 8 - 256)), button.bottom + 16
         else:
             button = e.button("Color")
-            place = button.middle[0], button.bottom + 12 + 302
-        near = place[0] - 60, place[1] - 4, place[0] + 60, place[1] + 4
-        before = screen(near)
+            left, top = min(max(button.middle[0] - 128, x + 8), x + w - 8 - 256), button.bottom + 12
+        # The row with the buttons for lines, and the colors above it. Without these buttons it all ends above that row.
+        near = left + 40, top + 284, left + 160, top + 300
+        above = left + 40, top + 40, left + 160, top + 120
+        move(*e.at(20, 20))
+        time.sleep(0.2)
+        before, colors_before = screen(near), screen(above)
         button.click()
         move(*e.at(20, 20))
         time.sleep(0.4)
         seen[name] = differs(screen(near), before)
+        true(f"the colors for {name} are where they should be", differs(screen(above), colors_before) > 0.9)
+        t.snap(f"colors-of-{name}")
         keys("esc")
         e.close()
     true(f"the widths are there for a line: {seen}", seen["line"] > 0.5)
@@ -1100,10 +1150,9 @@ def _(t):
     keys("esc")
     e.draw(260, 60, 380, 140, release=False)
     time.sleep(0.25)
-    during = pixels(e.seen())
     true("still dark inside while dragging", at(e.seen(), 320, 100)[0] < 110)
-    edge = during[56:65, 275:365, 0].max(axis=0)
-    true(f"the edge is dashed: {edge.min()} to {edge.max()}", edge.max() - edge.min() > 50)
+    is_dashed, rows = dashes(e.seen(), 275, 56, 363, 65)
+    true(f"the edge is dashed: {rows}", is_dashed)
     mouse_up()
     e.drawings()
     close("dark once", at(e.result, 220, 200), (DARK,) * 3, 2)
@@ -1124,8 +1173,8 @@ def _(t):
     time.sleep(0.25)
     part = 180 / 255
     close("see-through while dragging", at(e.seen(), 140, 110), [new * part + 200 * (1 - part) for new in (10, 120, 30)], 4)
-    edge = pixels(e.seen())[57:63, 80:180].sum(axis=-1).max(axis=0)
-    true(f"with a dashed edge: {edge.min()} to {edge.max()}", edge.max() - edge.min() > 60)
+    is_dashed, rows = dashes(e.seen(), 80, 57, 180, 63)
+    true(f"with a dashed edge: {rows}", is_dashed)
     mouse_up()
     same("drawn", kinds(e.drawings()), ["eraserfill"])
     same("inside", at(e.result, 140, 110), (10, 120, 30))
@@ -1181,7 +1230,7 @@ def _(t):
     e = opened(t, before)
     keys("l")
     e.draw(330, 40, 330, 120)
-    e.draw(100, 60, 100, 90)
+    e.draw(90, 60, 90, 90)
     e.draw(300, 330, 500, 330)
     keys("esc", "g")
     e.click(100, 200)
@@ -1190,7 +1239,8 @@ def _(t):
     time.sleep(0.3)
     glass = pixels(e.seen())[225:338, 125:238]
     keys("k")
-    e.draw(78, 40, 118, 44)
+    # Part of what the glass looks at, which is from 80 to 121. The glass itself with its edge starts at 116.
+    e.draw(70, 40, 110, 44)
     done = e.drawings()
     same("the short line is gone", sorted(one["$type"] for one in done), sorted(["line", "line", "magnifier"] if any(one["$type"] == "magnifier" for one in done) else ["line", "line", "image"]))
     gone = 600 - e.result.width
@@ -1198,7 +1248,9 @@ def _(t):
     lines = [one for one in done if one["$type"] == "line"]
     same("the first line moved", lines[0]["From"], [330 - gone, 40])
     same("the last line moved", lines[1]["From"], [300 - gone, 330])
-    true("the glass shows the same", (abs(pixels(e.result)[225:338, 125 - gone:238 - gone] - glass) <= 3).mean() > 0.97)
+    is_same = (abs(pixels(e.result)[225:338, 125 - gone:238 - gone] - glass).max(axis=-1) <= 3)
+    kept_as = [(one["$type"], one.get("Rect") or one.get("Pos")) for one in done if one["$type"] != "line"]
+    true(f"the glass shows the same: {is_same.mean():.3f}, {gone} gone, kept as {kept_as}", is_same.mean() > 0.97)
 
 
 @check("a cut while capturing", "While capturing, the part freed by a cut turns black")
@@ -1246,7 +1298,8 @@ def _(t):
     drag(*e.at(100, 100), *e.at(120, 60))
     e.click(560, 360)
     done = e.drawings()
-    same("placed", [one["Pos"] for one in done], [[120, 60], [560, 360]])
+    # Kept is the corner of the glass: 20 pixels after the pointer, or that and its 123 pixels before it.
+    same("placed", [one["Pos"] for one in done], [[140, 80], [417, 217]])
     mask = changed(e.result, flat(), 25)
     close("the glass of the first", box(mask[:, :320]), (140, 80, 263, 203), 9)
     left, top, right, bottom = box(mask[190:, 380:])
@@ -1578,9 +1631,7 @@ def _(t):
 def _(t):
     e = opened(t, choices={"TextStroke": False, "TextShadow": False})
     typing(e, "HHH")
-    button = e.press("Outline and background options")
-    e.popup = button.left, button.bottom + 16
-    x, y = e.popup
+    x, y = e.below_text_button("Outline and background options", 248, 138)
     # The slider: from one end to the other.
     drag(x + 60, y + 44, x + 12 + 223, y + 44)
     e.click(500, 330)
@@ -1623,8 +1674,7 @@ def _(t):
     e = opened(t, choices=PLAIN_TEXT)
     for n in range(3):
         typing(e, "HHH", 60, 60 + 110 * n)
-        button = e.press("Outline and background options")
-        e.popup = button.left, button.bottom + 16
+        e.below_text_button("Outline and background options", 248, 138)
         e.in_popup(12 + 74 * n + 37, 110)
         keys("enter")
         if t.app.find("Bold"):
@@ -1657,9 +1707,7 @@ def _(t):
 
 
 def fonts(e):
-    button = e.press("Font")
-    e.popup = button.left, button.bottom + 16
-    return e.popup
+    return e.below_text_button("Font", 260, 312)
 
 
 @check("the list of fonts", "Font search finds fonts that hold every typed word", "Clicking the star adds or removes a favourite")
@@ -1799,6 +1847,8 @@ def _(t):
     emojis(e)
     e.in_popup(24, 64)
     e.click(150, 60)
+    # With an emoji at the pointer letters do nothing, and Esc keeps it. A button ends that.
+    e.press("Select")
     keys("k", "esc")
     e.draw(262, 330, 262, 350)
     e.pick(150, 150)
@@ -1948,6 +1998,8 @@ def _(t):
     emojis(e)
     e.in_popup(24, 64)
     e.click(100, 80)
+    # Letters do nothing with an emoji at the pointer.
+    e.press("Select")
     keys("n")
     e.click(300, 80)
     keys("g")
@@ -2069,7 +2121,7 @@ def _(t):
     keys("esc")
     done = e.drawings()
     same("black, and still upright", box((pixels(e.result) == 0).all(axis=-1)), (400, 340, 480, 400))
-    same("the step and the glass", [(one["$type"], one["Rotation"], one["Pos"]) for one in done if "Pos" in one], [("stepnumber", 0, [330, 400]), ("magnifier", 0, [550, 60])])
+    same("the step and the glass", [(one["$type"], one["Rotation"], one["Pos"]) for one in done if "Pos" in one], [("stepnumber", 0, [330, 400]), ("magnifier", 0, [570, 80])])
     same("boxes", [(one["Rotation"], one["Rect"]) for one in done if "Rect" in one], [(0, area) for area in areas])
     stroke = next(one for one in done if one["$type"] == "drawstroke")
     xs, ys = [x for x, _ in stroke["Points"]], [y for _, y in stroke["Points"]]

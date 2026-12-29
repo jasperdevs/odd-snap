@@ -18,11 +18,12 @@ import win32print
 from PIL import BmpImagePlugin
 
 from base import *
+from base import App
 
 FREE = (300, 300, 620, 480)
 WIDE, HIGH = 320, 180
 MADE = WORK / "made"
-SETTINGS, EDITOR, PINNED, RECENT, STICKER = "OddSnap Settings", "Edit picture", "Pinned capture", "Recent captures", "Edit sticker"
+SETTINGS, EDITOR, PINNED, RECENT, STICKER = "Settings", "Edit picture", "Pinned capture", "Recent captures", "Edit sticker"
 # Everything that a check here changes, as it is usually. Settings stay in the file from one check to the next.
 CLEAN = {
     "AfterCapture": 1, "SaveToFile": True, "SaveHistory": True, "AskForFileNameOnSave": False, "CaptureImageFormat": 0, "JpegQuality": 85,
@@ -61,6 +62,10 @@ def seen(name, *covers, settings=None, buttons=None, errors=False, fresh=False):
             before = {window.handle for window in windows_of()}
             try:
                 act(t)
+            except BaseException:
+                # What other programs show is gone in the usual picture.
+                t.snap("when-it-failed")
+                raise
             finally:
                 put_away(t, before)
                 now = t.app.settings()
@@ -108,10 +113,6 @@ def shot(area):
     return ImageGrab.grab(area, include_layered_windows=True, all_screens=True).convert("RGB")
 
 
-def work_area():
-    return win32gui.SystemParametersInfo(win32con.SPI_GETWORKAREA)
-
-
 def cards(t):
     """Previews and messages, the newest first."""
     w, h = monitor()
@@ -155,6 +156,28 @@ def has(t, *names):
     return [name for name in names if name in parts]
 
 
+def get(t, *names, wanted=None):
+    """The same once it has all of them, or `wanted`. Some come only when the file is written."""
+    wanted = list(names if wanted is None else wanted)
+    try:
+        wait("the buttons", lambda: has(t, *names) == wanted)
+    except Fail:
+        pass
+    return has(t, *names)
+
+
+def of_picture(t):
+    """The window of the newest preview, and not of a message."""
+    x, y = t.app.preview(15).middle
+    return wait("the preview", lambda: next((window for window in cards(t) if window.area[0] <= x < window.area[2] and window.area[1] <= y < window.area[3]), None))
+
+
+def says(t, *texts):
+    """For what has no button to close it, which `message` does not find."""
+    for text in texts:
+        t.app.part(text, window="OddSnap", kind="text", seconds=8)
+
+
 def away():
     move(700, 700)
     time.sleep(0.3)
@@ -171,10 +194,42 @@ def shell_folders():
     return found
 
 
-def shown_in_folder(file):
-    """Explorer has it chosen."""
-    is_it = lambda one: one.lower() == str(file).lower()
-    wait(f"Explorer with {file} chosen", lambda: any(any(map(is_it, chosen)) for _, chosen, _ in shell_folders()), 20, every=0.4)
+def seen_in(t, window):
+    """What screen readers find in the program of a window that is not OddSnap's."""
+    process = win32process.GetWindowThreadProcessId(window.handle)[1]
+    try:
+        return App.parts(SimpleNamespace(names=t.app.names, process=SimpleNamespace(pid=process)))
+    except subprocess.TimeoutExpired:
+        return []
+
+
+def explorers():
+    return [window for window in windows_of() if window.kind == "CabinetWClass"]
+
+
+def shown_in_folder(t, file):
+    """Explorer has it chosen. Asked in two ways, because not every window of it tells the first one."""
+    def told():
+        return any(one.lower() == str(file).lower() for _, chosen, _ in shell_folders() for one in chosen)
+
+    def seen():
+        there = [window for window in explorers() if window.title.lower().startswith(file.parent.name.lower())]
+        return any(part.name in (file.name, file.stem) and part.has("chosen") for window in there for part in seen_in(t, window))
+
+    began = time.time()
+    try:
+        wait(f"Explorer with {file} chosen", lambda: told() or seen(), 30, every=0.4)
+    except Fail as why:
+        facts = lambda: f"{[(path, chosen) for path, chosen, _ in shell_folders()]}, windows: {[(window.title, window.area) for window in explorers()]}"
+        first = facts()
+        t.snap("explorer-of-oddsnap")
+        # Is it this PC? The same from here.
+        subprocess.Popen(f'explorer.exe /select,"{file}"')
+        end = time.time() + 30
+        while time.time() < end and not told():
+            time.sleep(0.4)
+        t.snap("explorer-of-the-check")
+        raise Fail(f"{why}; Explorer said {first}; asked from the check, it is {'' if told() else 'not '}chosen after {time.time() - began - 30:.0f} seconds: {facts()}") from None
 
 
 # Files and pictures
@@ -185,9 +240,10 @@ def made(name, picture, **how):
     return MADE / name
 
 
-def noise(width, height, gray=False):
-    dots = numpy.random.default_rng(7).integers(0, 256, (height, width) if gray else (height, width, 3), dtype=numpy.uint8)
-    return Image.fromarray((dots > 127).astype(numpy.uint8) * 255 if gray else dots).convert("RGB")
+def noise(width, height, strong=False):
+    """`strong`: every color is nearly none or nearly all."""
+    dots = numpy.random.default_rng(7).integers(0, 256, (height, width, 3), dtype=numpy.uint8)
+    return Image.fromarray(numpy.where(dots > 127, 255 - dots % 32, dots % 32).astype(numpy.uint8) if strong else dots)
 
 
 def opened(file):
@@ -391,7 +447,7 @@ def _(t):
 
 
 @seen("what is on and off by itself", "Default: show the preview and copy", "It stays 4 seconds by default", "Seven extra buttons are off until added",
-      "Previews can be kept open automatically; off by default", "The preview can close after copying; off by default", "The folder is OddSnap in Pictures",
+      "Previews can be kept open automatically; off by default", "The preview can close after copying; off by default", "A portable copy saves in its own Screenshots folder",
       "Opening the folder after each capture can be turned on; off by default", "Asking for the file name each time can be turned on; off by default",
       "Copy: off by default, bottom inner left", "Open with / Office: off by default, top inner left", "Delete: off by default, top inner right", "Edit: off by default, bottom center",
       "Fade-out can be turned on; it is off by default", "Captures are saved to a file by default; this can be turned off", "It can show after every capture without taking the keyboard; off by default", fresh=True)
@@ -403,7 +459,8 @@ def _(t):
         now.pop(key, None)
     file.write_text(json.dumps(now), encoding="utf-8")
     t.app.wanted = None
-    folder = Path.home() / "Pictures" / "OddSnap"
+    # This copy is not installed, so everything is beside it.
+    folder = DATA.parent / "Screenshots"
     before = set(folder.rglob("*.*")) if folder.exists() else set()
     t.app.launch()
     t.page.to_front()
@@ -423,6 +480,7 @@ def _(t):
         away()
         same("buttons that are on", has(t, "Close preview", "Keep open", "Save preview", "Pin on top"), ["Close preview", "Keep open", "Save preview", "Pin on top"])
         same("buttons that are off", has(t, "Copy image", "Open with or send to Office", "Delete file", "Edit", *EXTRA_NAMES), [])
+        true("nothing went to the pictures", not (Path.home() / "Pictures" / "OddSnap").exists())
     finally:
         for one in set(folder.rglob("*.*")) - before:
             one.unlink(missing_ok=True)
@@ -621,8 +679,9 @@ def _(t):
 def _(t):
     window = shoot(t, (300, 300, 340, 340))
     same("its width", window.size[0], 208)
+    t.app.part("Delete file", window="OddSnap")
     parts = [part for part in t.app.parts("OddSnap") if part.kind == "button" and part.is_shown]
-    true(f"all are there: {[part.name for part in parts]}", len(parts) >= 9)
+    same(f"all are there: {[part.name for part in parts]}", len(parts), 10)
     for n, one in enumerate(parts):
         for other in parts[n + 1:]:
             true(f"{one} and {other} are apart", one.right <= other.left or other.right <= one.left or one.bottom <= other.top or other.bottom <= one.top)
@@ -698,7 +757,7 @@ def _(t):
     again(t)
     shoot(t)
     t.file()
-    same("with one", has(t, "Open in AI", "Save preview"), ["Open in AI", "Save preview"])
+    same("with one", get(t, "Open in AI", "Save preview"), ["Open in AI", "Save preview"])
 
 
 @seen("extra buttons that need a file", "Upload, Show in folder, Make smaller and Copy file path need a saved file", buttons=EXTRAS)
@@ -706,7 +765,7 @@ def _(t):
     needs, others = ("Upload", "Show in folder", "Make smaller", "Copy file path"), ("Copy text", "Print", "Save as PDF")
     shoot(t)
     t.file()
-    same("with a file", has(t, *needs, *others), [*needs, *others])
+    same("with a file", get(t, *needs, *others), [*needs, *others])
     again(t, EXTRAS, SaveToFile=False, SaveHistory=False)
     shoot(t)
     time.sleep(1)
@@ -740,7 +799,7 @@ def _(t):
     again(t, EXTRAS | {"ShowClose": False})
     shoot(t)
     press(t, "Copy file path")
-    t.app.message("Path copied")
+    says(t, "Path copied")
     same("without the button", has(t, "Close notification"), [])
 
 
@@ -967,6 +1026,26 @@ def _(t):
     true("a window of its own", found.handle)
 
 
+def question_of_windows(t, before):
+    """Which program of Windows asks is not the same everywhere, and its window is not always in the list. So it is what is
+    new in front, or in the middle of the screen."""
+    def find():
+        w, h = monitor()
+        handles = [front(), win32gui.GetAncestor(win32gui.WindowFromPoint((w // 2, h // 2)), win32con.GA_ROOT), *(one.handle for one in windows_of())]
+        for handle in handles:
+            if not handle or handle in before or not win32gui.IsWindowVisible(handle) or win32process.GetWindowThreadProcessId(handle)[1] == t.app.process.pid:
+                continue
+            area = win32gui.GetWindowRect(handle)
+            if area[2] - area[0] > 250 and area[3] - area[1] > 250:
+                return Window(handle=handle, title=win32gui.GetWindowText(handle), kind=win32gui.GetClassName(handle), area=area)
+        return None
+
+    try:
+        return wait("the question of Windows", find, 15)
+    except Fail as why:
+        raise Fail(f"{why}; new windows: {[(one.title, one.kind, program_of(one), one.area) for one in windows_of() if one.handle not in before]}, in front: {win32gui.GetClassName(front()) if front() else None}") from None
+
+
 @seen("no app was chosen, or it is gone", "Without a chosen app Windows asks which one to use", "Without a set app, Windows asks which one", "A set app that is gone is ignored", "A chosen app that is gone from disk is ignored",
       settings={"OpenWithApps": {".png": r"C:\use\not there.exe"}}, buttons=MORE)
 def _(t):
@@ -977,11 +1056,17 @@ def _(t):
         t.file()
         before = {one.handle for one in windows_of()}
         ask_open_with(t)
-        # Windows shows this in a program of its own.
-        asks = wait("the question of Windows", lambda: next((one for one in windows_of() if one.handle not in before and program_of(one) == "openwith.exe"), None), 15)
+        asks = question_of_windows(t, before)
         time.sleep(1)
+        t.snap("the-question-of-windows")
+        inside_it = [part.name for part in seen_in(t, asks)]
+        true(f"it asks for an app: {asks}, {program_of(asks)}: {inside_it[:40]}", any(".png" in name or "Just once" in name for name in inside_it))
         keys("esc")
-        wait("it is gone", lambda: not win32gui.IsWindow(asks.handle) or not win32gui.IsWindowVisible(asks.handle), 8)
+        try:
+            wait("it is gone", lambda: not is_there(asks), 8)
+        finally:
+            if is_there(asks):
+                win32gui.PostMessage(asks.handle, win32con.WM_CLOSE, 0, 0)
         same("messages", t.app.messages(), [])
         t.app.calm()
 
@@ -1006,7 +1091,7 @@ def _(t):
     window = shoot(t)
     file = t.file()
     click(*window.middle)
-    shown_in_folder(file)
+    shown_in_folder(t, file)
 
 
 @seen("a click on one without a file", "A click without any file closes the preview", settings={"SaveToFile": False, "SaveHistory": False})
@@ -1029,7 +1114,7 @@ def _(t):
     window = shoot(t)
     new = wait("the new file", lambda: next((one for one in t.files() if one != file), None))
     press(t, "Show in folder")
-    shown_in_folder(new)
+    shown_in_folder(t, new)
 
 
 @seen("dragging a preview out", "Dragging more than 5 px takes the file out into another app, as a copy", "While dragging, the preview shrinks to 96% and gets lighter", "After the drop the preview closes",
@@ -1057,10 +1142,13 @@ def _(t):
         true("its edge went inside", differs(shot(edge), whole) > 0.5)
         now = pixels(shot(inside_))
         true("the page shines through it", abs(now - plain).max(axis=-1).mean() > 3)
-        # Esc: nothing happened.
-        keys("esc")
-        time.sleep(0.4)
+        # Let go over a window that takes nothing: nothing happened.
+        move(700, 600)
+        move(700, 700)
+        wait("it left the window", lambda: not drop.is_over)
+        time.sleep(0.2)
         mouse_up()
+        time.sleep(0.4)
         same("dropped", drop.dropped, 0)
         true("it is still there", is_there(window))
         away()
@@ -1140,15 +1228,18 @@ def _(t):
     t.app.capture()
     drag(*FREE)
     t.app.no_overlay()
-    shown_in_folder(t.file())
+    shown_in_folder(t, t.file())
 
 
 @seen("saving failed", "If saving failed, the preview stays open with an error, so nothing is lost", settings={"SaveDirectory": r"Q:\nowhere", "ToastDurationSeconds": 1.5}, errors=True)
 def _(t):
-    window = shoot(t)
+    shoot(t)
     t.app.message("Save failed")
+    # The message is a new window too.
+    window = of_picture(t)
     time.sleep(4)
     true("the preview is still there", is_there(window))
+    same("it is kept open", has(t, "Let it close"), ["Let it close"])
     press(t, "Save preview")
     MADE.mkdir(parents=True, exist_ok=True)
     file = MADE / "saved after all.png"
@@ -1188,7 +1279,8 @@ def _(t):
     t.app.capture()
     drag(*FREE)
     question = dialog()
-    true(f"the name {name_in(question)!r}", name_in(question).lower() in ("shot.png", "shot"))
+    t.snap("the-question-for-a-name")
+    true(f"the name {name_in(question)!r}; the folder is there: {CAPTURES.exists()}", name_in(question).lower() in ("shot.png", "shot"))
     keys("esc")
     time.sleep(1.2)
     same("after Esc: files, previews, history, clipboard", (t.files(), cards(t), len(t.app.history()), clipboard_kinds()), ([], [], before, []))
@@ -1254,8 +1346,8 @@ def _(t):
 
 @seen("a file that would be too large", "A file above the limit becomes a JPEG, with fewer pixels if needed", settings={"MaxScreenshotMegabytes": 1})
 def _(t):
-    # Black and white dots are the hardest for a JPEG, so fewer pixels are needed too.
-    pin = pinned(t, noise(1700, 900, gray=True), "dots.png")
+    # Strong dots are the hardest for a JPEG, so fewer pixels are needed too. As a PNG they are more than 2 MB.
+    pin = pinned(t, noise(1800, 960, strong=True), "dots.png")
     left, top, right, bottom = pin.area
     away()
     t.app.capture()
@@ -1354,7 +1446,8 @@ def _(t):
 def _(t):
     half = Image.new("RGBA", (200, 120), (200, 40, 40, 255))
     half.paste((0, 0, 200, 0), (100, 0, 200, 120))
-    pinned(t, half, "half.png")
+    # A click on what is see-through goes to the window behind it.
+    pinned(t, half, "half.png", at=(50, 60))
     keys("ctrl+c")
     kinds = wait("the kinds", clipboard_kinds)
     true(f"with a PNG: {kinds}", "PNG" in kinds)
@@ -1406,15 +1499,15 @@ def _(t):
 
 # Pinned captures
 
-def pinned(t, picture, name="pin.png"):
-    """A pin of this. It has the keyboard afterwards, and the mouse is on it."""
+def pinned(t, picture, name="pin.png", at=None):
+    """A pin of this. It has the keyboard afterwards, and the mouse is on it. `at`: where it is clicked."""
     file = made(name, picture)
     away()
     before = {window.handle for window in t.app.windows(PINNED)}
     t.app.run("pin", str(file))
     window = wait("a new pin", lambda: next((window for window in t.app.windows(PINNED) if window.handle not in before), None), 12)
     time.sleep(0.3)
-    click(*window.middle)
+    click(*(window.middle if at is None else (window.area[0] + at[0], window.area[1] + at[1])))
     time.sleep(0.2)
     return next(one for one in t.app.windows(PINNED) if one.handle == window.handle)
 
@@ -1728,7 +1821,10 @@ def _(t):
     window = recent(t, [(file, 0) for file in many(3)]).window
     near("its size", window.size, (400, 640), 16)
     look = win32gui.GetWindowLong(window.handle, win32con.GWL_EXSTYLE)
-    true("on top, with no button in the taskbar", look & win32con.WS_EX_TOPMOST and look & win32con.WS_EX_TOOLWINDOW and not look & win32con.WS_EX_APPWINDOW)
+    true(f"on top: {look:x}", look & win32con.WS_EX_TOPMOST)
+    # A window that belongs to another one has no button either.
+    owner = win32gui.GetWindow(window.handle, win32con.GW_OWNER)
+    true(f"no button in the taskbar: {look:x}, {owner}", (look & win32con.WS_EX_TOOLWINDOW or owner) and not look & win32con.WS_EX_APPWINDOW)
     for asked, wanted in (((100, 100), (340, 320)), ((900, 700), (520, 700))):
         win32gui.SetWindowPos(window.handle, 0, 900, 60, *asked, win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
         near(f"its size after {asked}", t.app.window(RECENT).size, wanted, 16)
@@ -1827,7 +1923,7 @@ def _(t):
     wait("the path", lambda: copied_text() == str(files[0]))
     recent_menu(t, shown.more(0))
     t.app.choose("Show in folder")
-    shown_in_folder(files[0])
+    shown_in_folder(t, files[0])
     for _, _, window in shell_folders():
         window.Quit()
     recent_menu(t, shown.more(0))
@@ -1887,20 +1983,11 @@ def _(t):
     t.app.part("History category", window=SETTINGS, seconds=12)
     win32gui.PostMessage(t.app.window(SETTINGS).handle, win32con.WM_CLOSE, 0, 0)
     t.app.no_window(SETTINGS)
-    # The button beside "New capture" begins where that ends, which depends on the font.
-    for x in range(130, 190, 12):
-        click(*shown.at(x, 24))
-        time.sleep(0.4)
-        if t.app.menu():
-            break
-        if t.app.overlay():
-            keys("esc")
-            t.app.no_overlay()
-            shown = recent(t)
+    t.app.press("Capture options", window=RECENT)
     same("the menu", [part.name.split("\t")[0] for part in wait("the menu", t.app.rows)], ["Screenshot", "Record"])
     keys("esc")
     time.sleep(0.3)
-    click(*shown.at(60, 24))
+    t.app.press("New capture", window=RECENT)
     wait("the capture screen", t.app.overlay)
     drag(*FREE)
     t.app.no_overlay()
@@ -1925,22 +2012,27 @@ def _(t):
 def previews_page(t):
     t.app.run("settings")
     window = t.app.window(SETTINGS, 12)
+    # Higher, so that the buttons and the shelf below them fit in it. The preview is beside it.
+    win32gui.SetWindowPos(window.handle, 0, 300, 20, 1100, 980, win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
+    time.sleep(0.3)
     t.app.press("Previews", window=SETTINGS)
-    t.app.part("Reset layout", window=SETTINGS, seconds=10)
+    # It is far down, and what is not in sight has no place.
+    wait("the page for previews", lambda: any(part.name == "Reset layout" for part in t.app.parts(SETTINGS)), 10)
     return window
 
 
 def reach(t, name):
     """The part, once it can be clicked."""
     left, top, right, bottom = t.app.window(SETTINGS).area
-    for turn in range(20):
+    for turn in range(36):
         part = t.app.find(name, window=SETTINGS)
         if part and top + 80 < part.middle[1] < bottom - 30:
             return part
         move((left + right) // 2 + 60, (top + bottom) // 2)
-        wheel(2 if part and part.middle[1] <= top + 80 else -2)
+        # Down to the end first, and then up again.
+        wheel(2 if turn >= 12 or part and part.middle[1] <= top + 80 else -2)
         time.sleep(0.35)
-    raise Fail(f"{name} cannot be reached")
+    raise Fail(f"{name} cannot be reached; there are {[part.name for part in t.app.parts(SETTINGS) if name.split()[0] in part.name]}")
 
 
 def take(t, name):
@@ -2029,6 +2121,7 @@ def _(t):
 def _(t):
     shoot(t)
     t.file()
+    t.app.part("Upload", window="OddSnap")
     found = has(t, "Save preview", "Upload", "Print", "Save as PDF", "Show in folder", "Copy file path")
     true(f"what is left: {found}", found[:2] == ["Save preview", "Upload"] and len(found) == 3 and found[2] in ("Show in folder", "Copy file path"))
 
@@ -2299,7 +2392,7 @@ def make_smaller(t, content):
     """Captures, puts something else in that file, and asks for a smaller one. The preview only knows the file."""
     ending = "mp4" if isinstance(content, Path) else "png"
     window = record(t, ending, FREE) if ending == "mp4" else shoot(t)
-    file = t.file(ending, seconds=20)
+    file = whole_file(t, ending, seconds=20)
     time.sleep(0.4)
     if isinstance(content, Path):
         shutil.copyfile(content, file)
@@ -2332,7 +2425,7 @@ def _(t):
     file = make_smaller(t, content)
     parts = [part.name for part in t.app.parts(SMALLER)]
     true(f"it says the size: {parts}", any("12.4 MB now" in name for name in parts))
-    same("the buttons", [name for name in parts if re.fullmatch(r"\d+ MB", name)], ["1 MB", "5 MB", "10 MB"])
+    same("the buttons", [part.name for part in t.app.parts(SMALLER) if part.kind == "button" and re.fullmatch(r"\d+ MB", part.name)], ["1 MB", "5 MB", "10 MB"])
     same("the limit", t.app.part("Megabytes", window=SMALLER, kind="edit").value, "10")
     for text, is_off in (("0.009", True), ("0.01", False), ("12.5", True), ("12.3", False), ("", True), ("many", True), ("-5", True)):
         limit(t, text)
@@ -2422,7 +2515,7 @@ def _(t):
     same("new files after closing it", set(file.parent.iterdir()) - folder, set())
     same("it still writes", [one for one in subprocess.run(["tasklist", "/fi", "imagename eq ffmpeg.exe", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout.splitlines() if "ffmpeg" in one], [])
     # And once to the end, from the history.
-    fill_history(t, [(file, 3)], RecordingFormat=1)
+    fill_history(t, [(file, 3)], RecordingFormat=1, ToastButtons=EXTRAS)
     window = record(t, "mp4", FREE)
     new = wait("the new recording", lambda: next((one for one in t.files("mp4") if one != file), None), 20)
     time.sleep(0.4)
@@ -2441,6 +2534,22 @@ def _(t):
 
 # Recordings
 
+def whole_file(t, ending, count=1, seconds=8):
+    """While a recording is finished there is another file beside it for a moment."""
+    def newest():
+        try:
+            files = [file for file in t.files(ending) if not file.stem.endswith("_finished")]
+            if len(files) < count:
+                return None
+            size = files[-1].stat().st_size
+            time.sleep(0.3)
+            return files[-1] if size and files[-1].stat().st_size == size else None
+        except FileNotFoundError:
+            return None
+
+    return wait(f"{count} files *.{ending}", newest, seconds)
+
+
 def record(t, ending, area, seconds=1.5):
     """Records this, and gives the window of its preview."""
     count = len(t.files(ending))
@@ -2451,9 +2560,8 @@ def record(t, ending, area, seconds=1.5):
     t.app.part("Stop", seconds=12)
     time.sleep(seconds)
     keys("alt+shift+r")
-    t.file(ending, count=count + 1, seconds=25)
-    x, y = t.app.preview(15).middle
-    return wait("the preview", lambda: next((window for window in cards(t) if window.area[0] <= x < window.area[2] and window.area[1] <= y < window.area[3]), None))
+    whole_file(t, ending, count + 1, 25)
+    return of_picture(t)
 
 
 @seen("a GIF was recorded", "A finished recording is copied as a file", "A finished recording shows its first picture with \"GIF recorded\" or \"Video recorded\"", "A preview with title text has a picture 200 to 340 wide and 80 to 200 high",
@@ -2465,11 +2573,12 @@ def _(t):
     window = record(t, "gif", FREE)
     file = t.file("gif")
     same("its folder", file.parent, CAPTURES)
-    t.app.message("GIF recorded")
+    says(t, "GIF recorded")
     same("copied", [one.lower() for one in copied_files()], [str(file).lower()])
     picture = t.app.preview()
     near("the picture", (picture.right - picture.left, picture.bottom - picture.top), (320, 180), 2)
-    same("buttons", has(t, "Save preview", "Show in folder", "Copy file path", "Copy text", "Print", "Save as PDF"), ["Save preview", "Show in folder", "Copy file path"])
+    kept = ["Save preview", "Show in folder", "Copy file path"]
+    same("buttons", get(t, *kept, "Copy text", "Print", "Save as PDF", wanted=kept), kept)
     before = file.read_bytes()
     press(t, "Save preview")
     question = dialog()
@@ -2501,10 +2610,12 @@ def _(t):
     window = record(t, "mp4", (300, 200, 500, 700))
     file = t.file("mp4")
     same("where it is", str(file.relative_to(CAPTURES)), r"Videos\clip x  end.mp4")
-    t.app.message("Video recorded")
+    says(t, "Video recorded")
     picture = t.app.preview()
     near("the picture", (picture.right - picture.left, picture.bottom - picture.top), (200, 200), 2)
-    same("buttons", has(t, "Pin on top", "Save preview", "Share"), [name for name in ("Save preview", "Share") if has(t, name)])
+    # Sharing is not there on every Windows.
+    wanted = [name for name in ("Save preview", "Share") if has(t, name)]
+    same("buttons", get(t, "Pin on top", "Save preview", "Share", wanted=wanted), wanted)
     edit = t.app.find("Edit", "Cut", "Trim", "Edit recording", window="OddSnap")
     true("a button to cut it", edit)
     edit.click()
@@ -2591,21 +2702,29 @@ def _(t):
     true(f"two tones, as of a checkerboard: {tones}", len(tones) == 2 and min(count for count, _ in tones) > 600)
     true("the rest shines through, faint", all(g - r > 8 and max(r, g, b) - min(r, g, b) < 70 for _, (r, g, b) in tones))
 
-    def ring(x, y):
-        """The pixels where the circle of the brush is, 44 wide."""
-        move(*canvas.at(x, y))
-        time.sleep(0.25)
+    def brush(x, y):
+        """How the circle of the brush, 44 wide, changes the picture below it: red, green, blue, and what its edge has."""
         x, y = canvas.at(x, y)
-        found = pixels(shot((x - 26, y - 26, x + 27, y + 27)))
+        area = (x - 26, y - 26, x + 27, y + 27)
+        move(canvas.window.middle[0], canvas.window.area[1] + 12)
+        time.sleep(0.25)
+        before = pixels(shot(area))
+        move(x, y)
+        time.sleep(0.25)
+        now = pixels(shot(area))
         rows, columns = numpy.mgrid[-26:27, -26:27]
         far = numpy.hypot(rows, columns)
-        return found[(far > 19) & (far < 25)]
+        edge = now[(far > 20) & (far < 24)]
+        true("the edge is dark and light", (edge.max(axis=-1) < 90).sum() > 20 and (edge.min(axis=-1) > 200).sum() > 20)
+        same("nothing is outside of it", int((abs(now - before)[far > 25] > 3).sum()), 0)
+        return [float(one) for one in (now - before)[far < 18].mean(axis=0)]
 
-    found = ring(80, 150)
-    true("a green circle", (found[:, 1] - found[:, 0] > 40).sum() > 40)
+    # The color is only a tint, so it is seen by how it changes what is there.
+    red, green, _ = brush(80, 150)
+    true(f"a green circle: red {red:+.0f}, green {green:+.0f}", green > 20 and red < -15)
     keys("e")
-    found = ring(300, 150)
-    true("a red circle", (found[:, 0] - found[:, 1] > 40).sum() > 40)
+    red, green, _ = brush(300, 150)
+    true(f"a red circle: red {red:+.0f}, green {green:+.0f}", green < -20 and red - green > 25)
     keys("b")
     canvas.dab(300, 150)
     wait("Save is not grey", lambda: not t.app.part("Save", window=STICKER).has("disabled"))
@@ -2664,7 +2783,8 @@ def saved_with_one_more(t, file):
 @seen("the size of the brush", "Brush size 6 to 240, 44 to start", "Ctrl and wheel changes the brush by 15%", "[ and ] change the brush by 20%")
 def _(t):
     _, canvas = sticker_file(t)
-    size = lambda: t.app.part("Brush size", window=STICKER, kind="slider").number
+    # Told in whole numbers.
+    size = lambda: float(t.app.part("Brush size", window=STICKER, kind="slider").value)
     same("at first", size(), 44)
     keys("]")
     near("after ]", (size(),), (52.8,), 0.6)

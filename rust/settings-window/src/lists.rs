@@ -63,7 +63,7 @@ fn tools(rows: &[ToolRow], list: List, texts: &Texts) -> String {
         if row.on.is_some() {
             write!(
                 text,
-                "<ToggleSwitch x:Name=\"{id}on\" Grid.Column=\"3\" HorizontalAlignment=\"Right\" OnContent=\"\" OffContent=\"\" \
+                "<ToggleSwitch x:Name=\"{id}on\" Grid.Column=\"3\" HorizontalAlignment=\"Right\" IsDoubleTapEnabled=\"False\" OnContent=\"\" OffContent=\"\" \
                  Margin=\"0,0,-6,0\" AutomationProperties.Name=\"{}\"/>",
                 spoken(texts, words::ENABLE_TOOL, &label)
             )

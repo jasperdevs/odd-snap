@@ -92,7 +92,14 @@ define_class!(
         #[unsafe(method(cancelOperation:))]
         fn cancel(&self, _: Option<&AnyObject>) {
             let id = *self.ivars();
-            later(move || tell(id, "", Event::Closing));
+            later(move || {
+                with(id, |window| {
+                    // The setup is not left by accident.
+                    if !window.window.isMovableByWindowBackground() {
+                        window.tell("", Event::Closing);
+                    }
+                });
+            });
         }
     }
 );
@@ -858,6 +865,7 @@ impl Window {
 
     /// Tells the app, and shows what became of it. The app can close the window meanwhile.
     fn tell(&self, part: &str, event: Event) {
+        self.shown.borrow_mut().was_used(part, &event);
         self.start.panel.event(part, event);
         refresh(self.start.id);
     }

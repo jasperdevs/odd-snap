@@ -43,7 +43,15 @@ CHECKS = []
 
 
 class Fail(AssertionError):
-    pass
+    # How the screen was when the last one failed. Checks close their windows on the way out.
+    seen = None
+
+    def __init__(self, *all):
+        super().__init__(*all)
+        try:
+            Fail.seen = screen().convert("RGB")
+        except Exception:
+            Fail.seen = None
 
 
 def check(name, *covers, settings=None, errors=False, fresh=False):
@@ -691,8 +699,17 @@ class Tools(SimpleNamespace):
 
     def files(self, ending="*"):
         """New files in the folder for captures, from the oldest."""
-        found = [file for file in CAPTURES.rglob(f"*.{ending}") if file.is_file()] if CAPTURES.exists() else []
-        return sorted(found, key=lambda file: file.stat().st_mtime_ns)
+        found = []
+        for file in CAPTURES.rglob(f"*.{ending}") if CAPTURES.exists() else []:
+            # Not what is still being written: it gets its name when it is ready.
+            if file.suffix == ".tmp" or file.stem.endswith("_finished"):
+                continue
+            try:
+                if file.is_file():
+                    found.append((file.stat().st_mtime_ns, file))
+            except OSError:
+                continue
+        return [file for _, file in sorted(found)]
 
     def file(self, ending="*", count=1, seconds=8.0):
         """The newest of this many new files, once it is complete."""
@@ -700,9 +717,12 @@ class Tools(SimpleNamespace):
             files = self.files(ending)
             if len(files) < count:
                 return None
-            size = files[-1].stat().st_size
-            time.sleep(0.15)
-            return files[-1] if size and files[-1].stat().st_size == size else None
+            try:
+                size = files[-1].stat().st_size
+                time.sleep(0.15)
+                return files[-1] if size and files[-1].stat().st_size == size else None
+            except OSError:
+                return None
 
         return wait(f"{count} files *.{ending} in the folder for captures", complete, seconds)
 
@@ -759,7 +779,7 @@ def run_all(program, names, out, only=None):
     for n, one in enumerate(CHECKS):
         if only and only.lower() not in one.name.lower():
             continue
-        began, why = time.time(), None
+        began, why, Fail.seen = time.time(), None, None
         tools = Tools(app=app, page=page, log_start=0, began=began, out=out, number=n)
         try:
             if one.fresh or one.settings != app.wanted or not app.is_running():
@@ -782,6 +802,8 @@ def run_all(program, names, out, only=None):
         try:
             screen().convert("RGB").save(out / f"{name}.jpg", quality=80)
             if why:
+                if Fail.seen:
+                    Fail.seen.save(out / f"{name}-then.jpg", quality=80)
                 (out / f"{name}.txt").write_text(f"{why}\n\n" + "\n".join(map(repr, app.parts())) + "\n\n" + tools.new_log()[-6000:], encoding="utf-8")
         except Exception as error:
             print("no picture:", error)

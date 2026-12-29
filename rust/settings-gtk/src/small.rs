@@ -243,7 +243,12 @@ impl Window {
             let mut is_mine = key == gdk::Key::Escape;
             with(id, |window| {
                 if is_mine {
-                    return window.tell("", Event::Closing);
+                    // The setup is not left by accident.
+                    let is_setup = window.shown.borrow().moves_anywhere;
+                    if !is_setup {
+                        window.tell("", Event::Closing);
+                    }
+                    return;
                 }
                 // A control that has the keyboard does its own thing with Enter.
                 is_mine = is_enter && window.press_main();
@@ -258,6 +263,7 @@ impl Window {
         if self.filling.get() {
             return;
         }
+        self.shown.borrow_mut().was_used(id, &event);
         self.start.panel.event(id, event);
         refresh(self.start.id);
     }

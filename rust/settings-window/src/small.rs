@@ -198,7 +198,7 @@ pub fn restyle_all(is_right_to_left: bool, press_keys: &str, scale: f64) {
         window.is_right_to_left.set(is_right_to_left);
         window.press_keys.replace(press_keys.to_owned());
         let is_resized = window.wanted_scale.replace(scale) != scale;
-        reported(window.build(view).and_then(|()| if is_resized { window.place() } else { window.fit() }));
+        reported(window.build(view).and_then(|()| if is_resized { window.place() } else { window.fit() }).and_then(|()| window.focus_first()));
     }
 }
 
@@ -369,6 +369,7 @@ impl Window {
 
     /// Tells the app, and shows what became of it. The app can close the window meanwhile.
     fn tell(&self, id: &str, event: Event) {
+        self.shown.borrow_mut().was_used(id, &event);
         self.start.panel.event(id, event);
         refresh(self.start.id);
     }
@@ -456,21 +457,7 @@ impl Window {
             let _ = self.room.set(room);
             let id = self.start.id;
             if view.moves_anywhere {
-                self.root().PointerPressed(&PointerEventHandler::new(move |_, pointer: Ref<PointerRoutedEventArgs>| {
-                    let pointer = pointer.ok()?;
-                    let is_left = pointer.GetCurrentPoint(None::<&UIElement>)?.Properties()?.IsLeftButtonPressed()?;
-                    if is_left && !pointer.Handled()? {
-                        reported(with(id, |window| {
-                            // SAFETY: the window is open. Windows moves it as if the bar at the top was held.
-                            unsafe {
-                                ReleaseCapture();
-                                PostMessageW(window.handle, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
-                            }
-                            Ok(())
-                        }));
-                    }
-                    Ok(())
-                }))?;
+                moves(self.root(), id)?;
             }
             // What a control has no use for.
             self.root().KeyDown(&KeyEventHandler::new(move |_, key: Ref<KeyRoutedEventArgs>| {
@@ -483,6 +470,7 @@ impl Window {
                 reported(with(id, |window| {
                     let main = window.shown.borrow().buttons.iter().find(|button| button.is_main && !button.is_off).map(|button| button.id);
                     match main {
+                        _ if pressed == VK_ESCAPE && window.shown.borrow().moves_anywhere => {} // The setup is not left by accident.
                         _ if pressed == VK_ESCAPE => window.tell("", Event::Closing),
                         Some(main) => window.tell(main, Event::Pressed),
                         None => {}
@@ -498,6 +486,12 @@ impl Window {
         children.Clear()?;
         children.Append(&whole.cast::<UIElement>()?)?;
         self.whole.replace(Some(whole.clone()));
+        if view.moves_anywhere {
+            // What scrolls keeps every press for itself, so it has to be heard inside of that.
+            if let Ok(page) = find::<FrameworkElement>(&whole, "held") {
+                moves(&page, self.start.id)?;
+            }
+        }
         // Lists tell what they are filled with while that happens. Compared with what was there before, it would look like a
         // choice of the user, and this would start again without an end.
         self.shown.replace(view.clone());
@@ -611,7 +605,8 @@ impl Window {
             Part::Field(Field { id, is_read_only: false, .. }) | Part::Short { id, .. } => {
                 let (window, id, name) = (self.start.id, *id, name.to_owned());
                 find::<TextBox>(root, &name)?.TextChanged(&TextChangedEventHandler::new(move |sender: Ref<windows_core::IInspectable>, _| {
-                    let text = sender.ok()?.cast::<TextBox>()?.Text()?.to_string();
+                    // Half of an emoji: the other half comes next, and writing this back would lose both.
+                    let Ok(text) = String::from_utf16(&sender.ok()?.cast::<TextBox>()?.Text()?) else { return Ok(()) };
                     reported(with(window, |window| {
                         let was = parts(&window.shown.borrow()).into_iter().find(|(other, _)| *other == name).map(|(_, part)| part.clone());
                         if !matches!(was, Some(Part::Field(Field { text: was, .. }) | Part::Short { text: was, .. }) if as_control(&was) == text) {
@@ -917,6 +912,28 @@ pub fn try_view(view: &View) -> Result<usize> {
     Ok(found)
 }
 
+/// Moves the window where it is pressed, except on a control.
+fn moves(on: &FrameworkElement, id: &'static str) -> Result<()> {
+    on.PointerPressed(&PointerEventHandler::new(move |_, pointer: Ref<PointerRoutedEventArgs>| {
+        let pointer = pointer.ok()?;
+        let is_left = pointer.GetCurrentPoint(None::<&UIElement>)?.Properties()?.IsLeftButtonPressed()?;
+        if !is_left || pointer.Handled()? {
+            return Ok(());
+        }
+        pointer.SetHandled(true)?;
+        reported(with(id, |window| {
+            // SAFETY: the window is open. Windows moves it as if the bar at the top was held.
+            unsafe {
+                ReleaseCapture();
+                PostMessageW(window.handle, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
+            }
+            Ok(())
+        }));
+        Ok(())
+    }))?;
+    Ok(())
+}
+
 fn write_view(view: &View) -> String {
     let mut names = 0..;
     let grows = view.body.iter().any(|part| matches!(part, Part::Field(Field { grows: true, .. })));
@@ -935,7 +952,7 @@ fn write_view(view: &View) -> String {
     } else {
         let fixed = view.height.is_none() || grows;
         let bottom = if fixed { 0 } else { 16 };
-        let grid = format!("<Grid Margin=\"{EDGE},16,{EDGE},{bottom}\"><Grid.RowDefinitions>{rows}</Grid.RowDefinitions>{body}</Grid>");
+        let grid = format!("<Grid x:Name=\"held\" Background=\"Transparent\" Margin=\"{EDGE},16,{EDGE},{bottom}\"><Grid.RowDefinitions>{rows}</Grid.RowDefinitions>{body}</Grid>");
         if fixed { grid } else { format!("<ScrollViewer VerticalScrollBarVisibility=\"Auto\">{grid}</ScrollViewer>") }
     };
     let mut dots = String::new();
@@ -973,7 +990,7 @@ fn write_control(id: &str, name: &str, control: &Shown) -> String {
         Shown::Languages { none, .. } => {
             filter::write(id, &format!("x:Name=\"{id}\" AutomationProperties.Name=\"{name}\""), none)
         }
-        Shown::Switch(_) => format!("<ToggleSwitch x:Name=\"{id}\" AutomationProperties.Name=\"{name}\" OnContent=\"\" OffContent=\"\"/>"),
+        Shown::Switch(_) => format!("<ToggleSwitch x:Name=\"{id}\" AutomationProperties.Name=\"{name}\" OnContent=\"\" OffContent=\"\" IsDoubleTapEnabled=\"False\"/>"),
         Shown::Choice { items, .. } => {
             let items: String = items.iter().map(|item| format!("<ComboBoxItem Content=\"{}\"/>", quoted(item))).collect();
             format!(

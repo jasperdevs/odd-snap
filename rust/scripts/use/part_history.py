@@ -9,9 +9,11 @@ import winreg
 
 from PIL import ImageDraw, ImageFont
 
+from contextlib import closing
+
 from base import *
 
-SETTINGS = "OddSnap Settings"
+SETTINGS = "Settings"
 EDITOR = "Edit picture"
 DB = HISTORY / "history.db"
 OUTSIDE = WORK / "outside"
@@ -95,13 +97,21 @@ def write_search(base, shots, now, left_out=(), version="4"):
         base.execute("INSERT INTO image_search_fts VALUES (?, ?, ?)", (one.path, row["fileName"], one.read))
 
 
-def begin(t, *shots, texts=(), colors=(), codes=(), before=None, search=None):
+def is_right():
+    with closing(sqlite3.connect(DB)) as base:
+        return base.execute("pragma integrity_check").fetchone()
+
+
+def begin(t, *shots, texts=(), colors=(), codes=(), before=None, search=None, more=None):
     """Starts OddSnap again with exactly this history. Notes are (text, age), codes (text, format, age). `before` runs
-    when everything is written and OddSnap does not run yet."""
+    when everything is written and OddSnap does not run yet. `more`: settings beside those of the check."""
+    if not hasattr(t, "own"):
+        t.own = t.app.wanted or {}
     t.app.stop()
     for folder in (DATA, HISTORY, CAPTURES, OUTSIDE, YOINK, YOINK_PICTURES):
         shutil.rmtree(folder, ignore_errors=True)
-    true("the old history is gone", not DB.exists())
+    # Windows can need a moment.
+    wait("the old history is gone", lambda: not DB.exists() or DB.unlink(missing_ok=True), 5)
     HISTORY.mkdir(parents=True)
     now, folders = time.time(), set()
     for one in shots:
@@ -126,7 +136,8 @@ def begin(t, *shots, texts=(), colors=(), codes=(), before=None, search=None):
     base.close()
     if before:
         before()
-    t.app.start(t.app.wanted)
+    # It writes the settings file itself, so nothing else may.
+    t.app.start(t.own | (more or {}))
     # The log is a new one.
     t.log_start, t.began = 0, time.time()
 
@@ -159,9 +170,23 @@ def open_page(t, tab=None, size=(1300, 940)):
 
 def choose(t, box, item):
     """Of a list that opens."""
-    t.app.part(box, window=SETTINGS, kind="combo box").click()
-    t.app.part(item, kind="list item").click()
+    box = t.app.part(box, window=SETTINGS, kind="combo box")
+    # Lists that are closed tell their own choice as an item too.
+    before = {(part.name, part.area) for part in t.app.parts() if part.kind == "list item"}
+    box.click()
+    is_it = lambda part: part.kind == "list item" and part.name == item and part.is_shown and (part.name, part.area) not in before
+    wait(f"{item} in the list", lambda: next((part for part in t.app.parts() if is_it(part)), None)).click()
     time.sleep(0.4)
+
+
+def explorer(t, begins, seconds=25):
+    """The window of Explorer whose title begins like this, with or without the name of the program behind it."""
+    find = lambda: next((w for w in windows_of() if w.kind == "CabinetWClass" and w.title.startswith(begins)), None)
+    try:
+        return wait(f"a window of Explorer with {begins}", find, seconds)
+    except Fail as why:
+        t.snap("explorer")
+        raise Fail(f"{why}; open are {[(w.kind, w.title) for w in windows_of() if w.title]}; messages: {t.app.messages()}") from None
 
 
 def says(t, text, seconds=6):
@@ -615,7 +640,7 @@ def _(t):
         true(f"{name} is there", name in rows)
     same("the color", [row["hex"] for row in t.app.history("color_entries")], ["ABCDEF"])
     true("the damaged file is kept", (HISTORY / "history.damaged.db").exists())
-    same("the new file is right", sqlite3.connect(DB).execute("pragma integrity_check").fetchone(), ("ok",))
+    same("the new file is right", is_right(), ("ok",))
     for one in real:
         same(f"the file {one.name}", Path(one.path).read_bytes() == one.data, True)
     card(t, "first.png")
@@ -663,7 +688,7 @@ def _(t):
     open_page(t)
     card(t, "mine.png", seconds=15)
     true("it was repaired", not (HISTORY / "history.db.damaged").exists())
-    same("the file is right", sqlite3.connect(DB).execute("pragma integrity_check").fetchone(), ("ok",))
+    same("the file is right", is_right(), ("ok",))
     true("colors are left", len(t.app.history("color_entries")) > 20)
 
 
@@ -802,7 +827,7 @@ def _(t):
         for name, size in (("mega.mp4", 5 * 1024 * 1024 // 2), ("giga.mp4", 3 * 1024 ** 3 // 2)):
             with open(HISTORY / month() / name, "wb") as file:
                 file.truncate(size)
-        with sqlite3.connect(DB) as base:
+        with closing(sqlite3.connect(DB, isolation_level=None)) as base:
             for name, size in (("mega.mp4", 5 * 1024 * 1024 // 2), ("giga.mp4", 3 * 1024 ** 3 // 2)):
                 base.execute("update history_entries set file_size_bytes = ? where file_name = ?", (size, name))
 
@@ -869,6 +894,7 @@ def _(t):
     listed = wait("the hosts", lambda: [part.name for part in t.app.parts() if part.kind == "list item" and part.name in ("All providers", "Imgur", "Zebra", "Catbox", "Gyazo")])
     same("the hosts of screenshots", listed, ["All providers", "Imgur", "Zebra"])
     t.app.part("Zebra", kind="list item").click()
+    time.sleep(0.4)
     says(t, f"1 of 4 captures shown by filter \u00b7 {kilo:.1f} KB")
     same("those of Zebra", order(t), ["broken.png"])
     (HISTORY / month() / "broken.png").unlink()
@@ -878,12 +904,12 @@ def _(t):
         choose(t, "History category", tab)
         true(f"filters for {tab}", t.app.find(f"{name} upload state filter", window=SETTINGS) and t.app.find(f"{name} upload provider filter", window=SETTINGS))
     choose(t, "Sticker upload state filter", "Uploaded history items")
-    says(t, "0 of 1 stickers shown by filter \u00b7 0 B")
+    says(t, "0 of 1 sticker shown by filter \u00b7 0 B")
     choose(t, "Sticker upload state filter", "All uploads")
     choose(t, "History category", TEXTS)
     true("texts have none", not any("upload state filter" in part.name for part in t.app.parts(SETTINGS) if part.is_shown))
     search(t, "nothing like it")
-    says(t, "0 of 1 text captures")
+    says(t, "0 of 1 text capture")
 
 
 @check("the list stays where it is after deleting", "The list stays in place after deleting something", settings={"AutoIndexImages": False})
@@ -1002,7 +1028,7 @@ def film(name, *scenes):
     done = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", f"{joined}concat=n={len(scenes)}:v=1", "-pix_fmt", "yuv420p", str(file)],
                           capture_output=True, text=True)
     true(f"ffmpeg made {name}: {done.stderr}", file.exists())
-    with sqlite3.connect(DB) as base:
+    with closing(sqlite3.connect(DB, isolation_level=None)) as base:
         base.execute("update history_entries set file_size_bytes = ? where file_name = ?", (file.stat().st_size, name))
 
 
@@ -1169,7 +1195,7 @@ def _(t):
     small = t.app.window("Make smaller")
     win32gui.PostMessage(small.handle, win32con.WM_CLOSE, 0, 0)
     do(t, card(t, "a.png"), "Show in folder")
-    folder = wait("a window of Explorer with the folder", lambda: next((w for w in windows_of() if w.kind == "CabinetWClass" and w.title.startswith(month())), None), 20)
+    folder = explorer(t, month())
     win32gui.PostMessage(folder.handle, win32con.WM_CLOSE, 0, 0)
     time.sleep(0.5)
     user32.SetForegroundWindow(t.app.window(SETTINGS).handle)
@@ -1321,7 +1347,7 @@ def _(t):
     one = shot("dragged.png")
     begin(t, one)
     subprocess.Popen(["explorer.exe", str(target)])
-    folder = wait("the folder", lambda: next((w for w in windows_of() if w.kind == "CabinetWClass" and w.title.startswith("dropped here")), None), 25)
+    folder = explorer(t, "dropped here")
     try:
         window = open_page(t, size=(760, 640))
         w, h = monitor()
@@ -1345,28 +1371,41 @@ def _(t):
 def _(t):
     begin(t, *(shot(name, 60 + n, read="") for n, name in enumerate(("apple.png", "banana.png", "cherry.png", "damson.png"))))
     open_page(t)
-    label = lambda button: next((part.name for part in t.app.parts(SETTINGS) if part.kind == "text" and button.left <= part.left and part.right <= button.right and button.top <= part.top and part.bottom <= button.bottom), None)
-    true("Clear all", t.app.find("Delete all 4 screenshots", window=SETTINGS))
+    clear = true("Clear all", t.app.find("Delete all 4 screenshots", window=SETTINGS))
+    chosen = lambda: t.app.part("Delete selected screenshots", window=SETTINGS)
+
+    def count(n):
+        """A screen reader is not told the number on the button, so the question has to say it."""
+        chosen().click()
+        asks(t, f"Delete {n} selected screenshot" + "s" * (n > 1))
+        answer(t, "Cancel")
+        wait("the question is gone", lambda: not t.app.find("Cancel", kind="button"))
+        same("files in history", len(t.app.history()), 4)
+
     t.app.press("Select screenshots", window=SETTINGS)
-    done = t.app.part("Finish selecting screenshots", window=SETTINGS)
-    same("what the button says", label(done), "Done")
+    t.app.part("Finish selecting screenshots", window=SETTINGS)
+    t.snap("selecting-says-done")
     true("Clear all is gone", not t.app.find("Delete all 4 screenshots", window=SETTINGS))
-    true("nothing to delete yet", t.app.part("Delete selected screenshots", window=SETTINGS).has("disabled"))
+    true("nothing to delete yet", chosen().has("disabled"))
+    true(f"it is where Clear all was: {chosen()}, {clear}", chosen().top == clear.top and abs(chosen().right - clear.right) <= 2)
     for name in ("apple.png", "banana.png", "cherry.png"):
         card(t, name).click()
     same("no editor opened", t.app.windows(EDITOR), [])
-    same("three selected", label(t.app.part("Delete selected screenshots", window=SETTINGS)), "Delete selected (3)")
+    t.snap("selecting-says-delete-selected-3")
+    count(3)
     card(t, "banana.png").click()
-    same("one less", label(t.app.part("Delete selected screenshots", window=SETTINGS)), "Delete selected (2)")
+    count(2)
     search(t, "cherry")
     wait("one card", lambda: order(t) == ["cherry.png"])
-    same("only what is seen", label(t.app.part("Delete selected screenshots", window=SETTINGS)), "Delete selected (1)")
-    keys("esc")
+    count(1)
+    # Not with Esc: the keyboard is not in the field after the question.
+    search(t, "")
     wait("all cards", lambda: len(order(t)) == 4)
-    same("it does not come back", label(t.app.part("Delete selected screenshots", window=SETTINGS)), "Delete selected (1)")
+    # What was hidden is not selected again.
+    count(1)
     t.app.press("Finish selecting screenshots", window=SETTINGS)
     t.app.press("Select screenshots", window=SETTINGS)
-    true("nothing is selected any more", t.app.part("Delete selected screenshots", window=SETTINGS).has("disabled"))
+    true("nothing is selected any more", chosen().has("disabled"))
     same("everything is still there", len(t.app.history()), 4)
 
 

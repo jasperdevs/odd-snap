@@ -19,6 +19,7 @@ use oddsnap_editor::{toolset, Choices, Mouse, What};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 const TIP: usize = 1;
 const TIP_DELAY: u32 = 80;
@@ -60,6 +61,17 @@ struct State {
 thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     static WINDOW: Cell<Handle> = const { Cell::new(NO_WINDOW) };
+    static CLICKED: Cell<Option<(Instant, Point)>> = const { Cell::new(None) };
+}
+
+/// A click on the icon starts a capture. The second one of a double click would land on the capture screen, which is that
+/// fast, and take the whole monitor.
+pub fn clicked(at: Point) {
+    CLICKED.set(Some((Instant::now(), at)));
+}
+
+fn is_second_click(at: Point) -> bool {
+    CLICKED.take().is_some_and(|(when, first)| when.elapsed() < Duration::from_millis(500) && (at.x - first.x).abs().max((at.y - first.y).abs()) <= 8)
 }
 
 /// Whether Escape was pressed since this was asked last. Asked once when a capture starts, so that only what comes after
@@ -341,6 +353,7 @@ fn hears(window: Handle, input: Input) -> bool {
                 mouse(What::Leave, Point { x: at.x - area.x, y: at.y - area.y });
             }
         }
+        Input::Press { button: oddsnap_editor::MouseButton::Left, on_screen, .. } if is_second_click(on_screen) => {}
         Input::Press { button, at, clicks, is_pen, .. } => {
             with(|open| open.is_pen = is_pen);
             mouse(What::Press(button, clicks), at);
@@ -425,6 +438,18 @@ mod tests {
         send(overlay.window, Input::Key { code: ESCAPE, held: Default::default(), repeats: false });
         assert!(!overlay.is_open() && !look_at(overlay.window).unwrap().is_shown);
         ENDED.with_borrow(|all| assert_eq!(*all, ["taken", "cancelled"]));
+        // The second click of a double click on the icon.
+        clicked(from);
+        start(&overlay);
+        for clicks in [1, 2] {
+            send(overlay.window, Input::Press { button: MouseButton::Left, at: from, on_screen: from, clicks, is_pen: false });
+            assert!(overlay.is_open());
+            if clicks == 1 {
+                send(overlay.window, Input::Release { button: MouseButton::Left, at: from, on_screen: from });
+                assert!(overlay.is_open());
+            }
+        }
+        send(overlay.window, Input::Key { code: ESCAPE, held: Default::default(), repeats: false });
         // Another picture than the area does not start.
         let monitor = screen::monitors()[0];
         let start = Start { tool: "rect", names: Vec::new(), right_to_left: false, adjust: None, prompt: None, settings: Rc::new(|| Value::Null), words: Rc::new(str::to_owned) };

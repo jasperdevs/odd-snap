@@ -117,7 +117,9 @@ def moments(file):
 
 def pictures(file, *how):
     w, h = about(file)["size"]
-    raw = tell("ffmpeg", "-v", "error", *how, "-i", file, "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-")
+    # The quick way of FFmpeg to RGB cuts off instead of rounding, so everything would be 1 or 2 too dark.
+    exact = "scale=flags=bicubic+accurate_rnd+full_chroma_int,format=rgb24"
+    raw = tell("ffmpeg", "-v", "error", *how, "-i", file, "-fps_mode", "passthrough", "-vf", exact, "-f", "rawvideo", "-pix_fmt", "rgb24", "-")
     return numpy.frombuffer(raw, numpy.uint8).reshape(-1, h, w, 3)
 
 
@@ -140,12 +142,12 @@ def around(values):
     return math.atan2(numpy.sin(angles).mean(), numpy.cos(angles).mean()) * 256 / (2 * math.pi) % 256
 
 
-def is_from(picture, x, y, by=1.2):
-    """Whether the left top corner of a recorded picture was there on the page."""
+def is_from(picture, x, y, by=0.7):
+    """Whether the left top corner of a recorded picture was there on the page. One pixel beside it is wrong."""
     y_in, x_in = numpy.mgrid[:picture.shape[0], :picture.shape[1]]
     found = around(picture[..., 0].astype(int) - x_in), around(picture[..., 1].astype(int) - y_in)
     off = [abs((one - want + 128) % 256 - 128) for one, want in zip(found, (x & 255, y & 255))]
-    true(f"it starts at {x}, {y} (found {found[0]:.1f}, {found[1]:.1f} of {x & 255}, {y & 255})", max(off) <= by)
+    true(f"it starts at {x}, {y} (found {found[0]:.2f}, {found[1]:.2f} of {x & 255}, {y & 255})", max(off) <= by)
 
 
 def made(name, seconds, size=(320, 160), fps=30, noise=False, sound=False, codec=("-c:v", "libx264", "-g", "60")):
@@ -180,8 +182,19 @@ def videos():
 # Recording
 
 def bar(app):
-    """The small bar beside the area. Messages are higher."""
-    return next((one for one in app.windows("OddSnap") if one.size[1] < 60 and one.size[0] < 1000), None)
+    """The small bar beside the area. Messages are higher, and the tip of a button is smaller."""
+    return next((one for one in app.windows("OddSnap") if 30 < one.size[1] < 60 and 2 * one.size[1] < one.size[0] < 1000), None)
+
+
+def middle_of(app):
+    """Where the bar is: it keeps its middle and its top when its words get longer or shorter."""
+    left, top, right, _ = bar(app).area
+    return (left + right) / 2, top
+
+
+def stays(what, app, there):
+    now = middle_of(app)
+    true(f"{what}: {now}, before {there}", abs(now[0] - there[0]) <= 1 and now[1] == there[1])
 
 
 def chooser(t, how=None):
@@ -192,10 +205,16 @@ def chooser(t, how=None):
 
 def record(t, area=AREA, how=None):
     """Returns when it was surely recording."""
+    starts = lambda: t.app.log().count("perf.recording.start")
+    before = starts()
     chooser(t, how)
     drag(*area)
     wait("the bar of the recording", lambda: bar(t.app), 10)
-    time.sleep(0.5)
+    # The bar can be there some time before the first picture is taken, which is 0.26 seconds after this line.
+    end = time.time() + 4
+    while starts() == before and time.time() < end:
+        time.sleep(0.05)
+    time.sleep(0.6)
     return time.time()
 
 
@@ -291,11 +310,18 @@ def _(t):
         true(f"{color} is {got.round()}", abs(got - color).max() < 8)
 
 
-@check("a very short one, and a double press", settings=PLAIN)
+@check("a very short one, and one stopped at once", errors=True, settings=PLAIN)
 def _(t):
     chooser(t)
     drag(*AREA)
     wait("the bar", lambda: bar(t.app), 10)
+    stop(t)
+    # Nothing is recorded in the first 0.26 seconds, so there may be no picture at all. Then it has to say so.
+    wait("a file, or a message", lambda: copied_files() or any(title == "Recording error" for title, _ in t.app.messages()), 20)
+    print("     ", "stopped at once:", copied_files(), t.app.messages())
+    t.app.calm()
+    copy()
+    record(t)
     stop(t)
     file = saved(t)
     is_from(first(file), 400, 300)
@@ -344,9 +370,10 @@ def _(t):
 @check("Pause leaves no gap", "Pause button stops the clock and becomes Resume", "While paused the dot is grey", settings=PLAIN)
 def _(t):
     def seen():
-        return pixels(screen(bar(t.app).area))
+        return screen(bar(t.app).area)
 
     def red(picture):
+        picture = pixels(picture)
         return int(((picture[..., 0] > 200) & (picture[..., 1] < 90) & (picture[..., 2] < 90)).sum())
 
     with Clock(t):
@@ -418,9 +445,10 @@ def _(t):
     drag(left + 8, (top + bottom) // 2, left + 208, (top + bottom) // 2 + 300)
     there = bar(t.app).area
     true(f"it moved from {left, top} to {there}", abs(there[0] - left - 200) <= 2 and abs(there[1] - top - 300) <= 2)
+    there = middle_of(t.app)
     t.app.press("Pause")
     t.app.part("Resume")
-    same("where it is after Pause", bar(t.app).area[:2], there[:2])
+    stays("where it is after Pause", t.app, there)
     t.app.press("Stop")
     saved(t)
 
@@ -521,8 +549,9 @@ def _(t):
 @check("the icon by the clock while recording", "Tray icon gets a red dot while recording", "Left click on the tray icon stops a running recording", settings=PLAIN)
 def _(t):
     def red():
+        # The taskbar is darker while something is recorded, and the dot with it.
         seen = pixels(screen(t.app.tray_place()))
-        return int(((seen[..., 0] > 200) & (seen[..., 1] < 110) & (seen[..., 2] < 110)).sum())
+        return int(((seen[..., 0] > seen[..., 1] + 60) & (seen[..., 0] > seen[..., 2] + 60)).sum())
 
     same("red before", red(), 0)
     record(t)
@@ -594,14 +623,20 @@ def _(t):
 
 @check("FFmpeg that dies", "Then: \"The recording stopped early, for example because the disk is full. What was recorded until then is saved.\"", errors=True, settings=PLAIN)
 def _(t):
-    record(t)
-    time.sleep(7)
-    kill = f"Get-CimInstance Win32_Process -Filter \"ParentProcessId={t.app.process.pid} and Name='ffmpeg.exe'\" | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}"
-    tell("powershell", "-NoProfile", "-Command", kill)
+    # A page that stands still makes so little that FFmpeg has written nothing yet.
+    with Clock(t):
+        record(t, CLOCK)
+        time.sleep(12)
+        kill_ffmpeg(t)
     wait("it stops by itself", lambda: not bar(t.app), 10)
     file = saved(t)
     true(f"{len(pictures(file))} pictures can be played", len(pictures(file)) > 60)
     same("the message", t.app.message("Recording error"), "The recording stopped early, for example because the disk is full. What was recorded until then is saved.")
+
+
+def kill_ffmpeg(t):
+    kill = f"Get-CimInstance Win32_Process -Filter \"ParentProcessId={t.app.process.pid} and Name='ffmpeg.exe'\" | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}"
+    tell("powershell", "-NoProfile", "-Command", kill)
 
 
 # Choosing the area
@@ -1138,7 +1173,9 @@ def keys_in(t, *acts, area=WIDE, between=2.2, how=None):
     for act in acts:
         act()
         time.sleep(between)
-    stop(t)
+    # Not with the shortcut, which would be shown too.
+    t.app.press("Stop", window="OddSnap")
+    wait("the bar is gone", lambda: not bar(t.app), 5)
     found = changes(saved(t))
     groups, last = [], None
     for at, mask, picture in found:
@@ -1268,7 +1305,7 @@ def _(t):
     without_ffmpeg(t)
     keys("alt+shift+r")
     t.app.message("Video recording needs FFmpeg")
-    t.app.part("Install", window="OddSnap")
+    t.app.part("Install FFmpeg", window="OddSnap")
     same("the screen to choose", t.app.overlay(), None)
     with Clock(t):
         chooser(t, "gif")
@@ -1359,7 +1396,8 @@ def _(t):
     same("Save", (is_on(t, "Save"), is_on(t, "Save as new"), is_on(t, "Undo"), is_on(t, "Remove part")), (False, False, False, False))
     before = sum_of(file)
     t.page.to_front()
-    t.app.press("Edit", window="OddSnap")
+    # The preview went away with its button Edit.
+    t.app.run("open", str(file))
     wait("it is in front again", lambda: front() == window.handle)
     same("windows", len(t.app.windows(EDITING)), 1)
     keys("end", "shift+left", "o")
@@ -1602,8 +1640,10 @@ def _(t):
     t.app.press("Speed", window=EDITING)
     t.app.choose("0.5×")
     is_long(t, 5)
-    keys("home", "space")
+    # Speed has the keyboard now, so Space would open its menu again.
+    keys("home")
     began = time.time()
+    t.app.press("Play", window=EDITING)
     t.app.part("Pause", window=EDITING)
     t.app.part("Play", window=EDITING, seconds=25)
     true(f"{time.time() - began:.1f} seconds", 4.3 < time.time() - began < 11)
@@ -1703,7 +1743,7 @@ def _(t):
     saved(t)
     t.app.press("Edit", window="OddSnap")
     t.app.message("Editing recordings needs FFmpeg")
-    t.app.part("Install", window="OddSnap")
+    t.app.part("Install FFmpeg", window="OddSnap")
     same("windows", t.app.windows(EDITING), [])
 
 
@@ -1808,6 +1848,12 @@ def _(t):
     drag(1500, 900, 1600, 960)
     same("a capture meanwhile", t.picture().size, (100, 60))
     copy()
+    # The page is above it.
+    user32.keybd_event(0x87, 0, 0, 0)
+    user32.keybd_event(0x87, 0, 2, 0)
+    user32.SetForegroundWindow(t.app.window(EDITING).handle)
+    wait("the editor is in front", lambda: front() == t.app.window(EDITING).handle, 3)
+    time.sleep(0.3)
     t.app.press("Keep as is", window=EDITING)
     same("what is copied", saved(t), file)
     same("the file", sum_of(file), before)
@@ -2082,8 +2128,11 @@ def _(t):
             time.sleep(0.4)
         turn(-150)
         time.sleep(0.5)
+        same("where the page was", [round(one["top"]) for one in page.turns()], [150, 300, 450, 600, 750])
         keys("enter")
-        same_page(t.picture(seconds=20), page.expected(0, 600))
+        found = t.picture(seconds=20)
+        true(f"the picture is {found.height} high, not 1100: with 950 each one shows the page as it was before the last turn", found.height == 1100)
+        same_page(found, page.expected(0, 600))
 
 
 @check("a scrolling capture is thrown away", "Escape or Cancel throws it away", settings=PLAIN)
@@ -2156,11 +2205,12 @@ def _(t):
         drag(left + 6, (top + bottom) // 2, left + 306, (top + bottom) // 2 + 20)
         there = bar(t.app).area
         true(f"it moved to {there}", abs(there[0] - left - 300) <= 2 and abs(there[1] - top - 20) <= 2)
+        there = middle_of(t.app)
         move(650, 450)
         for _ in range(3):
             turn(-120)
             time.sleep(0.3)
-        same("after other words", bar(t.app).area[:2], there[:2])
+        stays("after other words", t.app, there)
         cancel = t.app.part("Cancel", window="OddSnap")
         move(*cancel.middle), mouse_down(), move(650, 450), mouse_up()
         time.sleep(0.5)

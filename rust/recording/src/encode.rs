@@ -60,7 +60,7 @@ pub fn recording_codec(format: Format, fps: i32, input: Size, output: Size, nv12
     };
     let args = Args::new(&codec).words("-vf").one(filters.join(","));
     // In pieces, so a crash or power cut costs a few seconds and not all of it.
-    if matches!(format, Format::WebM | Format::Mkv) { args } else { args.words("-movflags +frag_keyframe+empty_moov+default_base_moof") }
+    if matches!(format, Format::WebM | Format::Mkv) { args } else { args.words("-movflags +frag_keyframe+empty_moov+default_base_moof -flush_packets 1") }
 }
 
 /// What a finished recording is encoded with again. The size keeps it from getting larger than it was.
@@ -133,7 +133,7 @@ mod tests {
         let filter = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709,fps=60:start_time=0";
         assert_eq!(
             recording(Format::Mp4, 60, HD, HD, false, Path::new("a b.mp4")).text(),
-            format!("-y -f matroska -i pipe:0 -c:v libx264 -preset veryfast -profile:v high -crf 15 -pix_fmt yuv420p -g 120 -threads 0 {colors} -maxrate 19906560 -bufsize 39813120 -vf {filter} -movflags +frag_keyframe+empty_moov+default_base_moof a b.mp4")
+            format!("-y -f matroska -i pipe:0 -c:v libx264 -preset veryfast -profile:v high -crf 15 -pix_fmt yuv420p -g 120 -threads 0 {colors} -maxrate 19906560 -bufsize 39813120 -vf {filter} -movflags +frag_keyframe+empty_moov+default_base_moof -flush_packets 1 a b.mp4")
         );
         assert_eq!(
             recording(Format::WebM, 60, HD, HD, false, Path::new("a.webm")).text(),

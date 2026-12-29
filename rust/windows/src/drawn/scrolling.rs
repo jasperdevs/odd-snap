@@ -190,7 +190,15 @@ fn collect(size: (i32, i32), manual: bool, open: OpenFrames, asked: &Receiver<As
             }
         }
         // A first one that failed is tried again also when the user takes them.
-        let ask = if manual && page.is_some() { asked.recv().map_err(|_| RecvTimeoutError::Disconnected) } else { asked.recv_timeout(EVERY) };
+        let ask = loop {
+            match asked.recv_timeout(EVERY) {
+                // Windows keeps the first pictures that nobody takes, and then the next one would be from long ago.
+                Err(RecvTimeoutError::Timeout) if manual && page.is_some() => {
+                    frames.keep_up();
+                }
+                ask => break ask,
+            }
+        };
         wants_one = match ask {
             Ok(Ask::Take) | Err(RecvTimeoutError::Timeout) => true,
             Ok(Ask::Finish) => return done(page.map(Stitcher::finish).ok_or_else(|| "No frames captured.".into())),

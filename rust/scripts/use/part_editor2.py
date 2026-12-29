@@ -20,10 +20,6 @@ BACK_GRAY, BACK_BLUE = (0xB4, 0xBA, 0xC4), (0x1D, 0x55, 0xC9)
 FILES = WORK / "more"
 
 
-def work_area():
-    return win32gui.SystemParametersInfo(win32con.SPI_GETWORKAREA)
-
-
 def file_window(t, path, seconds=10):
     """Types a name in the window for a file and presses Enter."""
     wait("the window for a file", lambda: any(window.kind == "#32770" for window in t.app.windows()), seconds)
@@ -217,9 +213,17 @@ def _(t):
     x, y, w, h = e.client
     true(f"smaller than before: {w}, {h}", w < right - left - 100 and h < bottom - top - 100)
     true(f"room for the picture: {h - 84 - 24 - 64}", h - 84 - 24 - 64 >= 238)
-    buttons = [part for part in t.app.parts("Edit picture") if part.kind == "button" and part.name.split(" (")[0] in ("Select", "Color", "Undo", "Save", "Background", "Ruler")]
-    same("buttons that are there", sorted(part.name.split(" (")[0] for part in buttons), ["Background", "Color", "Ruler", "Save", "Select", "Undo"])
+    buttons = [part for part in t.app.parts("Edit picture") if part.kind == "button" and part.name.split(" (")[0] in ("Select", "Color", "Undo", "Copy", "Save", "Background", "More tools")]
+    same("buttons that are there", sorted(part.name.split(" (")[0] for part in buttons), ["Background", "Color", "Copy", "More tools", "Save", "Select", "Undo"])
     true("all of them are inside", all(x <= part.left and part.right <= x + w and y <= part.top and part.bottom <= y + h for part in buttons))
+    # Tools without room on the bar are behind More tools.
+    e.press("More tools")
+    rows = [row.name.split("\t")[0] for row in wait("the menu", t.app.rows)]
+    true(f"the last tool is in the menu: {rows}", any(row.startswith("Ruler") for row in rows))
+    for name in ("Eraser", "Cut out", "Ruler"):
+        same(f"{name} is in one of the two places", [any(row.startswith(name) for row in rows), bool(t.app.find(name, window="Edit picture", kind="button"))].count(True), 1)
+    keys("esc")
+    wait("the menu is gone", lambda: not t.app.menu())
     e.find_picture()
     e.press("Minimize")
     wait("minimised", lambda: win32gui.IsIconic(e.handle))
@@ -697,7 +701,11 @@ def _(t):
     to_front(e.handle)
     line = e.drawings()[0]
     same("size", e.result.size, (1200, 600))
-    close("the line", (*line["From"], *line["To"]), (200, 200, 600, 200), 1)
+    # Drawings are kept as they were on the picture in the window, which is smaller when there is no room for all of it.
+    scale = 1200 / e.all["Shown"][2]
+    close("the line", [part * scale for part in (*line["From"], *line["To"])], (200, 200, 600, 200), 2)
+    left, top, right, bottom = box(changed(e.result, flat(1200, 600), 60))
+    close("the line in the picture", (left, (top + bottom) / 2, right), (200, 200, 600), 4)
     close("twice as thick", thick(e.result, 400, 180, 220), 6.4, 0.5)
 
 
@@ -823,7 +831,7 @@ def _(t):
     t.app.press("Cancel", kind="button")
     to_front(e.handle)
     keys("l")
-    e.draw(60, 60, 200, 60)
+    e.draw(60, 60, 260, 60)
     keys("esc", "x")
     e.draw(60, 300, 160, 340)
     keys("esc", "s")
@@ -849,7 +857,8 @@ def _(t):
     same("removed", third.shape[:2], (400, 600))
     same("the line is still there", tuple(third[60, 130]), RED)
     keys("v")
-    e.click(130, 60)
+    # Beside the spotlight, which is above the line and would be picked instead.
+    e.click(240, 60)
     keys("delete")
     time.sleep(0.2)
     last = whole(e)
@@ -931,7 +940,10 @@ def _(t):
     true("flat", (found[:40] == (0, 255, 0)).all())
     _, found = with_codes("#FF0000, #0000FF")
     part = numpy.concatenate([found[:40].reshape(-1, 3), found[-40:].reshape(-1, 3)])
-    true("both colors are in it", part[:, 0].max() > 190 and part[:, 2].max() > 190 and part[:, 1].max() < 60)
+    true(f"both colors are in it, up to {part.max(axis=0)}", part[:, 0].max() > 190 and part[:, 2].max() > 190)
+    # The first color is strongest at the top left, the second one at the top right.
+    close("the first color", found[5, 5], (253, 10, 13), 6)
+    close("the second color", found[5, -5], (7, 14, 253), 6)
 
 
 @check("an own picture as background", "Background: Choose a picture (png, jpg, jpeg, bmp, webp), fills the space", "Cancelling that file window keeps the old background", "A picture that is gone is replaced by the first blend")
@@ -984,7 +996,8 @@ def _(t):
         for name in ("Windows window", "Window with dots", "Browser"):
             found = look_of(e, name)
             area = inside(found, color)
-            same(f"the picture in {name}", (area[2] - area[0], area[3] - area[1]), (600, 400))
+            # The bar of a browser is 68.4 pixels high here, so it covers a part of the first row.
+            same(f"the picture in {name}", (area[2] - area[0], area[3] - area[1]), (600, 399 if name == "Browser" else 400))
             above = (abs(found[:area[1], area[0] + 260] - BACK_GRAY).max(axis=-1) > 8).sum()
             heights[name] = int(above)
             if name != "Browser":
@@ -994,13 +1007,14 @@ def _(t):
             if name == "Window with dots":
                 for dot in ((0xFF, 0x5F, 0x57), (0xFE, 0xBC, 0x2E), (0x28, 0xC8, 0x40)):
                     true(f"a dot {dot}", (abs(found[:area[1]] - dot).max(axis=-1) <= 3).sum() > 20)
-        close("how high the bars are", [heights["Windows window"], heights["Window with dots"], heights["Browser"]], [29, 29, 68], 2)
+        close("how high the bars are", [heights["Windows window"], heights["Window with dots"], heights["Browser"]], [29, 29, 69], 2)
         e.close()
     e = opened(t, flat(color=PURPLE), look=LOOK)
     found = look_of(e, "White edge")
     left, top, right, bottom = inside(found, PURPLE)
     white = [(found[(top + bottom) // 2, :left] == 255).all(axis=-1).sum(), (found[:top, 300] == 255).all(axis=-1).sum(), (found[bottom:, 300] == 255).all(axis=-1).sum()]
-    close("the white edge", white, [11, 11, 11], 1.5)
+    # 12 pixels on a picture that is 1000 wide.
+    close("the white edge", white, [7, 7, 7], 1)
     found = look_of(e, "Instant photo")
     left, top, right, bottom = inside(found, PURPLE)
     paper = (abs(found - (0xFA, 0xF9, 0xF6)).max(axis=-1) <= 3)
@@ -1010,7 +1024,7 @@ def _(t):
     left, top, right, bottom = inside(found, PURPLE)
     column = abs(found[:top, (left + right) // 2] - BACK_GRAY).max(axis=-1)
     first = int(numpy.flatnonzero(column > 8)[0])
-    close("two cards above", top - first, 2 * 17 * 0.9, 5)
+    close("two cards above", top - first, 2 * 17 * 0.6, 1.5)
     steps = (abs(numpy.diff(found[first - 2:top + 2, (left + right) // 2], axis=0)).max(axis=-1) > 6).sum()
     true(f"two cards, so three edges: {steps}", steps >= 3)
     same("none below", int((abs(found[bottom + 1:, (left + right) // 2] - BACK_GRAY).max(axis=-1) > 8).sum()), 0)

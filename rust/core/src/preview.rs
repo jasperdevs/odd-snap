@@ -363,7 +363,9 @@ impl Preview {
         let all = self.readable(translate);
         // Buttons are on top of the rest.
         let part = all.into_iter().rev().find(|part| self.pointed_at && part.place.contains(self.pointer))?;
-        (!on_picture(&part) && !part.help.is_empty()).then_some((part.place, part.help))
+        // Text that did not fit is read whole.
+        let says = if part.role == Role::Text { part.name.clone() } else { part.help.clone() };
+        (!on_picture(&part) && !says.is_empty()).then_some((part.place, says))
     }
 
     /// What the keyboard can go to.
@@ -729,7 +731,7 @@ mod tests {
         let at = |p: &Preview, x: i32, y: i32| p.picture.pixels[(y * 320 + x) as usize];
         assert_eq!((at(&p, 100, 100), at(&p, 5, 190)), (0xFF10_80C0, pack(p.look.surface)));
         assert_ne!(at(&p, 20, 180 + 12 + 8), pack(p.look.surface));
-        let texts: Vec<String> = p.readable(&str::to_owned).into_iter().filter(|part| part.role == Role::Text).map(|part| part.help).collect();
+        let texts: Vec<String> = p.readable(&str::to_owned).into_iter().filter(|part| part.role == Role::Text).map(|part| part.name).collect();
         assert_eq!(texts, ["Video recorded", "File copied to clipboard"]);
         // A recording has no picture to print.
         assert!(p.is_there(Button::Print));

@@ -70,16 +70,22 @@ impl Pause {
         self.clock.now().saturating_sub(start + self.total())
     }
 
-    pub fn wait(&self, stop: &AtomicBool) {
+    /// `meanwhile` runs ten times a second during a pause.
+    pub fn wait(&self, stop: &AtomicBool, meanwhile: &mut dyn FnMut()) {
+        let mut waited = 0;
         while self.is_paused() && !stop.load(Ordering::Relaxed) {
             self.clock.sleep(Duration::from_millis(4));
+            waited += 1;
+            if waited % 25 == 0 {
+                meanwhile();
+            }
         }
     }
 
     /// Waits until this much is recorded. The system can wake a thread late, so the last bit is not slept.
-    pub fn wait_until(&self, start: Duration, due: Duration, stop: &AtomicBool) {
+    pub fn wait_until(&self, start: Duration, due: Duration, stop: &AtomicBool, meanwhile: &mut dyn FnMut()) {
         while !stop.load(Ordering::Relaxed) {
-            self.wait(stop);
+            self.wait(stop, meanwhile);
             let left = due.saturating_sub(self.active(start));
             if left.is_zero() {
                 return;
@@ -135,7 +141,19 @@ mod tests {
         pause.set(false);
         go(5);
         assert_eq!(pause.active(start), Duration::from_millis(35));
-        pause.wait_until(start, Duration::from_millis(60), &AtomicBool::new(false));
+        pause.wait_until(start, Duration::from_millis(60), &AtomicBool::new(false), &mut || panic!("there is no pause"));
         assert!(pause.active(start) >= Duration::from_millis(60) && pause.active(start) < Duration::from_millis(61));
+    }
+
+    #[test]
+    fn a_pause_leaves_time_to_keep_up() {
+        let pause = Pause::new(Arc::new(TestClock::default()));
+        let (stop, mut times) = (AtomicBool::new(false), 0);
+        pause.set(true);
+        pause.wait(&stop, &mut || {
+            times += 1;
+            stop.store(times == 3, Ordering::Relaxed);
+        });
+        assert_eq!((times, pause.total()), (3, Duration::from_millis(300)));
     }
 }

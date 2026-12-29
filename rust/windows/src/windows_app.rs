@@ -800,7 +800,10 @@ fn click(app: &Rc<App>) {
         "menu" => tray_menu(app),
         "history" => settings::open(app, Some("History")),
         "" => {}
-        command => start(app, command),
+        command => {
+            overlay::clicked(input::pointer());
+            start(app, command);
+        }
     }
 }
 

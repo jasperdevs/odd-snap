@@ -323,7 +323,7 @@ Not counted above. Copy them only on purpose.
 - [~] "Copy without saving" shortcut only copies: no file, history or upload (App/App.Hotkeys.cs:158; W/M/L)
 - [~] AI shortcut takes the usual screenshot and sends it on to the AI (App/App.Hotkeys.cs:221; W/M/L)
 - [~] A shortcut that another app uses gives a "Hotkey conflict" message with a button to the shortcut settings (App/App.Hotkeys.cs:72; W/M/L)
-- [~] The settings window hides before a capture (App/App.Hotkeys.cs:153; W/M/L)
+- [-] The settings window hides before a capture (App/App.Hotkeys.cs:153; W/M/L) **Not taken over:** in C# this hides nothing either while the windows of OddSnap may be in captures, which is how it starts; both ways of that setting are used in the tests
 - [~] Escape pressed before the shortcut does not cancel the new capture (App/App.Capture.cs:579; W/M/L)
 - [~] Escape pressed while the capture screen is opening cancels it, and nothing shows (Capture/RegionOverlayForm.Lifecycle.cs:48; W/M/L)
 - [-] Mac and Linux only notice that early Escape while it is still held down (OddSnap.Desktop/Capture/CaptureWindows.cs:180; M/L)

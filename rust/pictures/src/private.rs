@@ -14,7 +14,7 @@ macro_rules! pattern {
 // Recognition reads @ as a similar symbol now and then, and puts spaces around it.
 pattern!(EMAIL, r"(?i)[\w.+%-]+\s?(?:@|©|®|\(a\))\s?[\w-]+(?:\s?\.\s?[\w-]+)*\s?\.\s?[a-z]{2,}");
 pattern!(KNOWN_KEY, r"(?:(?<![a-z0-9])(?:sk|pk|rk|ghp|gho|ghu|ghs|github_pat|glpat|xox[abeprs]|hf|npm|dop_v1|whsec|shpat)\s?[-_]\s?|\bAKIA|\bASIA|\bAIza|\bya29\.|\beyJ)[A-Za-z0-9_.\-]{8,}");
-pattern!(LABELED, r"(?i)\b(?:password|passcode|passwort|contraseña|mot de passe|pin(?: code)?|secret|api[ _-]?key|access[ _-]?key|token|otp|cvv|cvc|security code|phone|tel|telephone|mobile|cell)\b\s*[:=]\s*(?<value>\S+(?:[ -]\d+)*)");
+pattern!(LABELED, r"(?i)\b(?:password|passcode|passwort|contrase\w{1,3}a|mot de passe|pin(?: code)?|secret|api[ _-]?key|access[ _-]?key|token|otp|cvv|cvc|security code|phone|tel|telephone|mobile|cell)\b\s*[:=]\s*(?<value>\S+(?:[ -]\d+)*)");
 pattern!(LONG_TOKEN, r"(?<![\w./\\-])[A-Za-z0-9_\-]{24,}(?![\w./\\-])");
 pattern!(BANK_ACCOUNT, r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?\b");
 pattern!(DIGITS, r"(?<![\w.,:/-])\+?\(?\d[\d ().\-–/]{6,26}\d(?![\w:%/]|[.,-]\d)");
@@ -50,6 +50,10 @@ fn digits(value: &str) -> Vec<u32> {
 }
 
 fn is_private_number(value: &str) -> Result<bool, Error> {
+    if !value.starts_with('0') && value.split('.').count() == 4 && value.split('.').all(|part| part.parse::<u8>().is_ok()) {
+        // The address of a computer has a rule of its own.
+        return Ok(false);
+    }
     let digits = digits(value);
     if (13..=19).contains(&digits.len()) {
         return Ok(passes_card_check(&digits));
@@ -129,6 +133,10 @@ mod tests {
             ("aws AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"),
             ("session x7Kp2QmZ91vTb4LrWs8NcY3d ok", "x7Kp2QmZ91vTb4LrWs8NcY3d"),
             ("from 203.0.113.42 today", "203.0.113.42"),
+            // Read by a computer that does not know Spanish.
+            ("Contrasefia: flores24", "flores24"),
+            ("Contrasena: flores24", "flores24"),
+            ("021.345.67.89", "021.345.67.89"),
         ] {
             assert!(found(text).contains(&expected), "{text}: {:?}", found(text));
         }

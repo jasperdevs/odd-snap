@@ -187,6 +187,20 @@ fn a_picture_that_stays_the_same_is_not_taken_again() {
     }
 }
 
+#[test]
+fn what_changed_in_a_pause_is_there_after_it() {
+    let mut screen = screen(PLACE, false, |card, i| (i < 3).then(|| upload_bgra(card, &noise(SIZE, i as u32), SIZE)));
+    let frames = screen.converted().unwrap();
+    assert!(frames.take(0, false, None, None).unwrap());
+    read(frames).unwrap();
+    // The last change is seen in the pause, and nothing moves after it.
+    frames.keep_up();
+    frames.keep_up();
+    assert!(frames.take(1, false, None, None).unwrap());
+    assert_near(&exactly(&noise(SIZE, 2), SIZE), &read(frames).unwrap().1);
+    assert!(!frames.take(2, false, None, None).unwrap());
+}
+
 fn fail_at(screen: &mut Screen, step: i32, once: bool) -> Rc<Cell<i32>> {
     let steps = Rc::new(Cell::new(0));
     let count = steps.clone();
