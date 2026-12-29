@@ -7,7 +7,7 @@ use crate::keys::{is_modifier, modifiers, SHIFT};
 use crate::look::{stay_flat, Look};
 use crate::motion::{self, Held};
 use crate::page::{own_picture, quoted};
-use crate::window::{colour, free_area, host, kept_inside, wide, Hosted};
+use crate::window::{colour, free_area, host, kept_inside, pointed_at, wide, Hosted};
 use crate::xaml::{boxed, find, focus, load, on_click, reported, set_text, show, Room};
 use oddsnap_core::image::Image as Picture;
 use oddsnap_panels::{Control as Shown, Event, Field, Panel, Part, Press, View};
@@ -123,8 +123,9 @@ pub fn open(start: Small) -> Result<()> {
         let style = if view.smallest.is_some() { WS_OVERLAPPEDWINDOW & !WS_MAXIMIZEBOX } else { WS_CAPTION | WS_SYSMENU };
         let more = if view.stays_on_top { WS_EX_TOPMOST } else { 0 } | if quiet { WS_EX_TOOLWINDOW } else { 0 };
         let title = wide(&view.title);
+        let (x, y) = pointed_at();
         let handle = CreateWindowExW(
-            more, class.as_ptr(), title.as_ptr(), style | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 0, 0, null_mut(), null_mut(),
+            more, class.as_ptr(), title.as_ptr(), style | WS_CLIPCHILDREN, x, y, 1, 1, null_mut(), null_mut(),
             instance, null(),
         );
         if handle.is_null() {

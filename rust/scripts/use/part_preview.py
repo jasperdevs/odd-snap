@@ -212,21 +212,26 @@ _warm = None
 
 
 def warm_explorer(t):
-    """Opens and closes another folder, once. The first window of Explorer on a new machine can forget what to choose."""
+    """Chooses a file in another folder until that works, once. The first windows of Explorer on a new machine forget what to
+    choose, whoever asks."""
     global _warm
     if _warm is not None:
         return
     folder, began = WORK / "another folder", time.time()
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "a file.txt").write_text("a", encoding="utf-8")
-    subprocess.Popen(["explorer.exe", str(folder)])
     find = lambda: next((window for path, _, window in shell_folders() if path.lower() == str(folder).lower()), None)
     try:
-        window = wait("the first window of Explorer", find, 60, every=0.4)
-        time.sleep(2)
-        window.Quit()
-        wait("it is closed", lambda: not find(), 15, every=0.4)
-        _warm = f"warm after {time.time() - began:.0f} seconds"
+        for n in range(1, 6):
+            subprocess.Popen(f'explorer.exe /select,"{folder / "a file.txt"}"')
+            window = wait("the first window of Explorer", find, 60, every=0.4)
+            time.sleep(3)
+            has_chosen = any(chosen for path, chosen, _ in shell_folders() if path.lower() == str(folder).lower())
+            window.Quit()
+            wait("it is closed", lambda: not find(), 15, every=0.4)
+            if has_chosen:
+                break
+        _warm = f"{'' if has_chosen else 'not '}warm after {time.time() - began:.0f} seconds and {n} tries"
     except Exception as why:
         # What comes next says whether that matters.
         _warm = f"not warm: {why}"

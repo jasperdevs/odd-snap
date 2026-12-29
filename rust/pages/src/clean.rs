@@ -149,7 +149,8 @@ fn old_sticker_engine(all: &mut Map<String, Value>, was: &Value) {
 
 /// With %NAMES% filled in.
 fn full_folder(text: &str) -> Option<PathBuf> {
-    if text.trim().is_empty() {
+    // No system has a folder with a zero in its name, and not all of them say so here.
+    if text.trim().is_empty() || text.contains('\0') {
         return None;
     }
     let mut out = String::new();

@@ -16,6 +16,7 @@ for _name in set(sys.modules) - THERE:
     if _name.startswith("part_"):
         del sys.modules[_name]
 
+import difflib  # noqa: E402
 import threading  # noqa: E402
 
 import win32service  # noqa: E402
@@ -77,7 +78,10 @@ def _(t):
         label = screen((left + 3, top + 3, right - 22, bottom - 3))
         keys("esc", "esc")
         t.app.calm()
-        same(f"the button for {name}", letters(says(t, label)), letters(wanted))
+        # Thin letters are sometimes read as others, but where it ends is certain.
+        now, whole = letters(says(t, label)), letters(wanted)
+        alike = difflib.SequenceMatcher(None, now, whole).ratio()
+        true(f"the button for {name}: {now} and {whole}, {alike:.2f}", now[-3:] == whole[-3:] and alike > 0.7)
         t.app.calm()
 
 
@@ -210,7 +214,10 @@ def ask_smaller(t, clip, megabytes):
 
 def line_below(t):
     """What will happen, how far it is or what went wrong."""
-    return next((part.name for part in reversed(t.app.parts(SMALLER)) if part.kind == "text"), "")
+    parts = t.app.parts(SMALLER)
+    # The words on a button are a text too.
+    on_buttons = {part.name for part in parts if part.kind == "button"}
+    return next((part.name for part in reversed(parts) if part.kind == "text" and part.name not in on_buttons), "")
 
 
 def percents(t, seconds=240):

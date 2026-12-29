@@ -1,7 +1,7 @@
 //! The window itself, its menu and its pages. There is one at a time, on the thread that opened it.
 
 use crate::history::{is_there, Gallery};
-use crate::look::{describe, glyph, icon, is_in, label, logo, quoted, relabel, soon, start as start_gtk, tip, to_middle, Result, Scale};
+use crate::look::{describe, glyph, icon, is_in, label, logo, quoted, relabel, soon, start as start_gtk, tip, to_middle, turn, Result, Scale};
 use crate::page::{is_button, list_of, put_tag, take_tag, text_in, At, Built, Made, Says, Writer};
 use crate::{dialogs, glyphs, keys, sizes, x11};
 use gtk4::prelude::*;
@@ -25,6 +25,7 @@ const MENU: i32 = 220;
 
 /// Text is saved a moment after someone wrote it.
 const TEXT_RESTS: Duration = Duration::from_millis(450);
+const SLIDER_RESTS: Duration = Duration::from_millis(250);
 const WAVE_FRAME: Duration = Duration::from_millis(15);
 
 pub struct Start {
@@ -75,6 +76,9 @@ pub struct Window {
     found: RefCell<Vec<(usize, Hit)>>,
     /// Only the last timer after someone wrote counts.
     writes: Cell<u32>,
+    slides: Cell<u32>,
+    /// The slider that moved and is not saved yet.
+    slid: Cell<Option<(usize, At, &'static Control)>>,
     /// The bars of the sound: how high each is, and how much of it was heard.
     wave: RefCell<Vec<(f64, f64)>>,
     wave_waits: Cell<bool>,
@@ -141,6 +145,8 @@ pub fn open(start: Start) -> Result<()> {
         dragged_at: Cell::new(None),
         found: RefCell::default(),
         writes: Cell::new(0),
+        slides: Cell::new(0),
+        slid: Cell::new(None),
         wave: RefCell::default(),
         wave_waits: Cell::new(false),
         follows_theme: RefCell::new(None),
@@ -151,9 +157,7 @@ pub fn open(start: Start) -> Result<()> {
     let follows = adw::StyleManager::default().connect_dark_notify(|_| with(|window| window.fill_later(window.scale())));
     made.follows_theme.replace(Some(follows));
     window.connect_map(|window| {
-        let window = window.clone();
-        // The system has to know the window first.
-        soon(move || x11::to_middle(window.upcast_ref()));
+        x11::when_managed(window.upcast_ref(), x11::to_middle);
     });
     window.present();
     Ok(())
@@ -252,6 +256,23 @@ impl Window {
                 with(|window| window.show_page(page));
             }
         });
+        // Tab leaves the menu at once. GTK goes through its rows, and each would open its page.
+        let leaves = gtk4::EventControllerKey::new();
+        leaves.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        leaves.connect_key_pressed(|_, key, _, state| {
+            let is_back = key == gdk::Key::ISO_Left_Tab || state.contains(gdk::ModifierType::SHIFT_MASK);
+            if !matches!(key, gdk::Key::Tab | gdk::Key::KP_Tab | gdk::Key::ISO_Left_Tab) || state.contains(gdk::ModifierType::CONTROL_MASK) {
+                return glib::Propagation::Proceed;
+            }
+            let mut has_left = false;
+            with(|window| {
+                let shell = window.shell();
+                let is_alone = shell.both.is_folded();
+                has_left = !is_back && !is_alone && shell.right().child_focus(gtk4::DirectionType::TabForward) || shell.search.grab_focus();
+            });
+            if has_left { glib::Propagation::Stop } else { glib::Propagation::Proceed }
+        });
+        menu.add_controller(leaves);
         // In a narrow window the one that is selected already has to open too.
         menu.connect_row_activated(|_, _| {
             with(|window| window.shell().both.set_visible_child(&window.shell().right()));
@@ -288,6 +309,18 @@ impl Window {
             let n = row.index() as usize;
             with(|window| window.go_to_found(n));
         });
+        let leaves = gtk4::EventControllerKey::new();
+        leaves.connect_key_pressed(|_, key, _, _| {
+            if key != gdk::Key::Escape {
+                return glib::Propagation::Proceed;
+            }
+            with(|window| {
+                window.shell().search.set_text("");
+                window.shell().search.grab_focus();
+            });
+            glib::Propagation::Stop
+        });
+        found.add_controller(leaves);
         let left = gtk4::Stack::new();
         for (name, list) in [("menu", &menu), ("found", &found)] {
             let scroll = gtk4::ScrolledWindow::builder().hscrollbar_policy(gtk4::PolicyType::Never).vexpand(true).child(list).build();
@@ -350,6 +383,11 @@ impl Window {
         problem.add_css_class("error");
         right.append(&problem);
         right.append(&host);
+
+        // Someone who goes on in the page is done with searching.
+        let beside = gtk4::GestureClick::builder().button(0).propagation_phase(gtk4::PropagationPhase::Capture).build();
+        beside.connect_pressed(|_, _, _, _| with(|window| window.shell().search.set_text("")));
+        right.add_controller(beside);
 
         let both = adw::Leaflet::builder().can_navigate_back(true).build();
         both.append(&side);
@@ -454,7 +492,7 @@ impl Window {
                 number.connect_value_changed(move |_| changed());
             }
             Made::Slider(_, scale, _) => {
-                scale.connect_value_changed(move |_| changed());
+                scale.connect_value_changed(move |_| with(|window| window.moved_slider(p, at, control)));
             }
             Made::Text(text, example) => {
                 when_left(text.upcast_ref());
@@ -516,6 +554,36 @@ impl Window {
                 }
             });
         });
+    }
+
+    /// It is saved, and heard, once it rests and not at every step.
+    fn moved_slider(&self, p: usize, at: At, control: &'static Control) {
+        if self.is_filling() {
+            return;
+        }
+        self.made(p, at, |made| {
+            if let (Made::Slider(_, _, says), Kind::Slider { unit, .. }) = (made, &control.kind) {
+                if let Some(value) = self.value_in(p, at, control, made) {
+                    says.set_text(&format!("{value}{unit}"));
+                }
+            }
+        });
+        let this = self.slides.get().wrapping_add(1);
+        self.slides.set(this);
+        self.slid.set(Some((p, at, control)));
+        glib::timeout_add_local_once(SLIDER_RESTS, move || {
+            with(|window| {
+                if window.slides.get() == this {
+                    window.keep_slider();
+                }
+            });
+        });
+    }
+
+    fn keep_slider(&self) {
+        if let Some((p, at, control)) = self.slid.take() {
+            self.keep(p, &[(at, control)]);
+        }
     }
 
     /// Backspace and Delete take a tag as a whole.
@@ -701,6 +769,7 @@ impl Window {
 
     /// Text is written when the keyboard leaves it, which does not happen when the window or the page goes away.
     fn keep_texts(&self) {
+        self.keep_slider();
         self.keep_written(true);
     }
 
@@ -849,7 +918,7 @@ impl Window {
         let is_writing = || is_in(made.inside());
         let text = || value.as_str().map_or_else(|| if value.is_null() { String::new() } else { value.to_string() }, str::to_owned);
         match made {
-            Made::Switch(switch) => switch.set_active(value == true),
+            Made::Switch(switch) => turn(switch, value == true),
             Made::Choice(list) => {
                 let index = choose() as u32;
                 if list.property::<u32>("selected") != index {
@@ -863,6 +932,8 @@ impl Window {
                     number.set_value(value);
                 }
             }
+            // Someone moves it.
+            Made::Slider(..) if self.slid.get().is_some() => {}
             Made::Slider(_, scale, says) => {
                 let number = value.as_f64().unwrap_or(0.0);
                 let Kind::Slider { unit, .. } = control.kind else { return };
@@ -947,7 +1018,8 @@ impl Window {
             hits.push((pages().iter().position(|p| std::ptr::eq(p, one.page)).unwrap_or(0), one.hit));
         }
         self.found.replace(hits);
-        shell.left.set_visible_child_name(if query.trim().is_empty() { "menu" } else { "found" });
+        // It finds nothing for a single letter.
+        shell.left.set_visible_child_name(if query.trim().chars().count() < 2 { "menu" } else { "found" });
     }
 
     /// The first is the best one.

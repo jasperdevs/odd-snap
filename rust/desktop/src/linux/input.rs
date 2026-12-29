@@ -100,7 +100,8 @@ impl Watcher {
         }
         let x = X::new().map_err(|_| Error::new(NOT_POSSIBLE))?;
         let selected = || {
-            x.c.xinput_xi_query_version(2, 0).ok()?.reply().ok()?;
+            // Since 2.1 they come while a program has the mouse for itself, as each has it from a press until it is let go.
+            x.c.xinput_xi_query_version(2, 1).ok()?.reply().ok()?;
             // Raw events of the root window come whichever program has them.
             let kinds = xinput::XIEventMask::RAW_KEY_PRESS | xinput::XIEventMask::RAW_BUTTON_PRESS | xinput::XIEventMask::RAW_BUTTON_RELEASE;
             let mask = xinput::EventMask { deviceid: xinput::Device::ALL_MASTER.into(), mask: vec![kinds] };

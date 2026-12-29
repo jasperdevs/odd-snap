@@ -8,7 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 const PROGRAM: &str = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
 /// FFmpeg that does nothing at all for this long is stuck.
@@ -23,9 +23,12 @@ pub struct Finder {
 #[derive(Default)]
 struct Known {
     found: Option<PathBuf>,
-    /// One that cannot make every format. It is not asked again each time.
-    is_too_little: Option<PathBuf>,
+    /// Those that cannot make every format. They are not asked again each time, unless they are changed.
+    are_too_little: Vec<Asked>,
 }
+
+/// A program, and when it was changed last.
+type Asked = (PathBuf, Option<SystemTime>);
 
 impl Finder {
     pub fn new(own: Vec<PathBuf>) -> Self {
@@ -36,37 +39,42 @@ impl Finder {
         let mut known = self.known.lock().unwrap();
         // An update can move it: the folder is often named after the version.
         if known.found.as_ref().is_none_or(|path| !path.is_file()) {
-            known.found = self.search(&mut known.is_too_little);
+            known.found = self.search(&mut known.are_too_little);
         }
         known.found.clone()
     }
 
-    fn search(&self, is_too_little: &mut Option<PathBuf>) -> Option<PathBuf> {
+    fn search(&self, are_too_little: &mut Vec<Asked>) -> Option<PathBuf> {
         let own = self.own.iter().map(|folder| folder.join(PROGRAM)).find(|path| path.is_file());
         // The one of Fedora cannot make an MP4.
         let is_whole = |path: &Path| has_encoder(path, "libx264");
-        own.or_else(|| if cfg!(windows) { search_windows() } else { only_whole(search_path(&MORE_FOLDERS)?, is_too_little, is_whole) })
+        own.or_else(|| if cfg!(windows) { search_windows() } else { first_whole(search_path(&MORE_FOLDERS), are_too_little, is_whole) })
     }
 }
 
 /// Programs that are started from the desktop do not always get these.
 const MORE_FOLDERS: [&str; 6] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/snap/bin", "/opt/local/bin"];
 
-fn search_path(more: &[&str]) -> Option<PathBuf> {
+/// All of them, in their order.
+fn search_path(more: &[&str]) -> Vec<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let folders = std::env::split_paths(&path).filter(|folder| !folder.as_os_str().is_empty()).chain(more.iter().map(PathBuf::from));
-    folders.map(|folder| folder.join(PROGRAM)).find(|path| path.is_file())
+    folders.map(|folder| folder.join(PROGRAM)).filter(|path| path.is_file()).collect()
 }
 
-fn only_whole(found: PathBuf, is_too_little: &mut Option<PathBuf>, is_whole: impl Fn(&Path) -> bool) -> Option<PathBuf> {
-    if is_too_little.as_ref() == Some(&found) {
-        return None;
-    }
-    if is_whole(&found) {
-        return Some(found);
-    }
-    *is_too_little = Some(found);
-    None
+fn first_whole(all: Vec<PathBuf>, are_too_little: &mut Vec<Asked>, is_whole: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    all.into_iter().find(|path| {
+        let asked = (path.clone(), path.metadata().and_then(|file| file.modified()).ok());
+        if are_too_little.contains(&asked) {
+            return false;
+        }
+        let is_good = is_whole(path);
+        if !is_good {
+            are_too_little.retain(|(other, _)| other != path);
+            are_too_little.push(asked);
+        }
+        is_good
+    })
 }
 
 pub fn has_encoder(ffmpeg: &Path, name: &str) -> bool {
@@ -76,7 +84,7 @@ pub fn has_encoder(ffmpeg: &Path, name: &str) -> bool {
 
 fn search_windows() -> Option<PathBuf> {
     let is_there = |path: &PathBuf| path.is_file();
-    if let Some(found) = search_path(&[]) {
+    if let Some(found) = search_path(&[]).into_iter().next() {
         return Some(found);
     }
     let folder = |name| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
@@ -437,14 +445,22 @@ pub(crate) mod tests {
 
     #[test]
     fn one_that_cannot_make_every_format_is_asked_once() {
-        let (mut known, asked) = (None, std::cell::Cell::new(0));
+        let folder = crate::Folder::new("oddsnap_test_").unwrap();
+        let (bad, good) = (folder.0.join("bad"), folder.0.join("good"));
+        std::fs::write(&bad, b"1").unwrap();
+        std::fs::write(&good, b"1").unwrap();
+        let (mut known, asked) = (Vec::new(), std::cell::Cell::new(0));
         let is_whole = |path: &Path| {
             asked.set(asked.get() + 1);
-            path == Path::new("/good/ffmpeg")
+            path == good
         };
-        for (path, expected) in [("/usr/bin/ffmpeg", 1), ("/usr/bin/ffmpeg", 1), ("/good/ffmpeg", 2)] {
-            let found = only_whole(path.into(), &mut known, is_whole);
-            assert_eq!((found.is_some(), asked.get()), (path.starts_with("/good"), expected));
+        for (all, found, expected) in [(vec![&bad], None, 1), (vec![&bad], None, 1), (vec![&bad, &good], Some(&good), 2)] {
+            let all = all.into_iter().cloned().collect();
+            assert_eq!((first_whole(all, &mut known, is_whole).as_ref(), asked.get()), (found, expected));
         }
+        // Another one is there now.
+        let later = SystemTime::now() + Duration::from_secs(60);
+        std::fs::File::options().write(true).open(&bad).unwrap().set_modified(later).unwrap();
+        assert_eq!((first_whole(vec![bad.clone()], &mut known, is_whole), asked.get()), (None, 3));
     }
 }

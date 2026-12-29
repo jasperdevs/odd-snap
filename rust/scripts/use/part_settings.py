@@ -1142,6 +1142,25 @@ def _(t):
     is_saved(t, "SoundVolume", 95)
 
 
+@mine("the volume while the slider moves", "Volume is saved and heard after the slider rests for 0.25 seconds")
+def _(t):
+    begin(t)
+    pane = Pane(t, "General")
+    slider = pane.see("Sound volume", lambda part: part.number is not None)
+    left, top, right, bottom = slider.area
+    click(right - 4, (top + bottom) // 2)
+    keys("end")
+    time.sleep(0.6)
+    before, seen = saved(t, "SoundVolume"), []
+    for _ in range(10):
+        keys("left", pause=0)
+        time.sleep(0.06)
+        seen.append(saved(t, "SoundVolume"))
+    same("in the file while it moves", set(seen), {before})
+    same("what it shows then", pane.see("Sound volume", lambda part: part.number is not None).number, 50)
+    is_saved(t, "SoundVolume", 50)
+
+
 # The buttons of a preview
 
 SPOTS = ["top-left", "top inner-left", "top inner-right", "top-right", "bottom-left", "bottom inner-left", "bottom inner-right", "bottom-right", "top center", "bottom center"]

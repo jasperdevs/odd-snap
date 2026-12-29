@@ -396,7 +396,7 @@ def _(t):
     time.sleep(0.3)
     share = darkness(before)
     true(f"large, but with 3 points at most ({share:.2f})", share > 0.98)
-    move(700, 560)
+    move(700, 560), move(690, 530)
     time.sleep(0.3)
     share = darkness(before)
     true(f"and with more ({share:.2f})", share < 0.9)

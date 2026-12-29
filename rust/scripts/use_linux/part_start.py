@@ -402,7 +402,9 @@ def _(t):
     t.app.launch()
     window = wait("the setup", t.app.windows, 12)[0]
     true(f"the setup has the middle of the screen: {window.area}", window.kind == "managed" and window.size[0] > 300)
-    wait("the settings are written", lambda: (DATA / "settings.json").exists() or (DATA / "logs").exists(), 10)
+    # Leaving it writes them.
+    t.app.press("Skip setup", window="OddSnap")
+    wait("the settings are written", lambda: (DATA / "settings.json").exists(), 10)
     t.app.stop()
     t.app.wanted = None
 

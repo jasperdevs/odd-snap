@@ -43,6 +43,9 @@ const HEIGHTS: (f64, f64) = (480.0, 634.0);
 /// Text is saved a moment after someone wrote it.
 const TEXT: usize = 0x61;
 const TEXT_RESTS_MS: u32 = 450;
+/// A slider is saved, and heard, when it rests.
+const SLIDER: usize = 0x66;
+const SLIDER_RESTS_MS: u32 = 250;
 /// How long the frame around what was found stays.
 const MARK: usize = 0x62;
 const MARK_MS: u32 = 1200;
@@ -102,6 +105,8 @@ pub struct Window {
     pub held: Held,
     /// Controls change because of us and not because of the user.
     filling: Cell<bool>,
+    /// The slider that moved and is not saved yet.
+    slid: Cell<Option<(usize, At, &'static Setting)>>,
     /// What is on the page that is open. What is hidden has nothing in it, and that is not a value.
     filled: RefCell<HashSet<At>>,
     pub hearing: RefCell<Option<Hearing>>,
@@ -180,8 +185,9 @@ pub fn open(start: Start) -> Result<()> {
         };
         RegisterClassW(&kind);
         let title = wide(&start.app.texts().translate(words::SETTINGS));
+        let (x, y) = pointed_at();
         let handle = CreateWindowExW(
-            0, class.as_ptr(), title.as_ptr(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 0, 0,
+            0, class.as_ptr(), title.as_ptr(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, y, 1, 1,
             null_mut(), null_mut(), instance, null(),
         );
         if handle.is_null() {
@@ -288,6 +294,20 @@ pub fn takes(message: &MSG) -> bool {
     taken != 0
 }
 
+/// Where a new window begins, so that it gets the monitor with the pointer and its scaling.
+pub(crate) fn pointed_at() -> (i32, i32) {
+    let mut at = POINT { x: 0, y: 0 };
+    // SAFETY: only writes the place and what is known of its monitor, a structure that has its size.
+    unsafe {
+        GetCursorPos(&mut at);
+        let mut monitor: MONITORINFO = std::mem::zeroed();
+        monitor.cbSize = size_of::<MONITORINFO>() as u32;
+        // Not at the pointer itself: at an edge most of the window would be on the next one.
+        GetMonitorInfoW(MonitorFromPoint(at, MONITOR_DEFAULTTOPRIMARY), &mut monitor);
+        (monitor.rcWork.left, monitor.rcWork.top)
+    }
+}
+
 /// The room that the monitor of this window has, without the taskbar.
 pub(crate) fn free_area(handle: HWND) -> RECT {
     // SAFETY: the window is open, and the structure has its size.
@@ -367,6 +387,10 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             (WM_ACTIVATE, Some(window)) if w & 0xFFFF != 0 => {
                 reported(look::fix_accent());
                 reported(window.look_again().and_then(|()| window.hold_still()));
+            }
+            // Another program came during a drag. Letting go there means nothing here.
+            (WM_ACTIVATE, Some(window)) => {
+                reported(window.drop_tool(false).and_then(|()| window.drop_button(false)));
             }
             (history::MAIL, Some(window)) => {
                 window.mail.open(&window);
@@ -464,6 +488,7 @@ impl Window {
             is_still: Cell::new(false),
             held: Held::default(),
             filling: Cell::new(false),
+            slid: Cell::new(None),
             filled: RefCell::default(),
             hearing: RefCell::new(None),
             picked: Cell::new(None),
@@ -536,6 +561,7 @@ impl Window {
     fn timer(&self, id: usize) -> Result<()> {
         match id {
             TEXT => self.keep_written(false),
+            SLIDER => self.keep_slider(),
             MARK => self.remove_mark(),
             wave::FRAME => self.draw_wave(),
             AHEAD => self.make_ahead(),
@@ -844,7 +870,7 @@ impl Window {
             }
             Kind::Slider { .. } => {
                 find::<RangeBase>(page, &name)?.ValueChanged(&RangeBaseValueChangedEventHandler::new(move |_, _| {
-                    reported(changed());
+                    reported(with(|window| window.moved_slider(p, at, control)));
                     Ok(())
                 }))?;
             }
@@ -937,6 +963,24 @@ impl Window {
     }
 
     /// Writes what the control shows. Nothing when that is what is set already.
+    /// The number follows at once.
+    fn moved_slider(&self, p: usize, at: At, control: &'static Setting) -> Result<()> {
+        if self.filling.get() {
+            return Ok(());
+        }
+        let Some(page) = self.built.borrow().get(&p).cloned() else { return Ok(()) };
+        if let (Kind::Slider { unit, .. }, Some(number)) = (&control.kind, self.value_in(p, &page, at, control)?) {
+            set_text(&find(&page, &format!("{}text", name(at)))?, &format!("{number}{unit}"))?;
+        }
+        self.slid.set(Some((p, at, control)));
+        self.set_timer(SLIDER, SLIDER_RESTS_MS);
+        Ok(())
+    }
+
+    fn keep_slider(&self) -> Result<()> {
+        self.slid.take().map_or(Ok(()), |(p, at, control)| self.changed(p, at, control))
+    }
+
     pub fn changed(&self, p: usize, at: At, control: &Setting) -> Result<()> {
         let before = self.values().read(control.setting);
         self.keep(p, &[(at, control)])?;
@@ -1051,6 +1095,7 @@ impl Window {
 
     /// Text is written when the keyboard leaves it, which does not happen when the window or the page goes away.
     fn keep_texts(&self) -> Result<()> {
+        self.keep_slider()?;
         self.keep_written(true)
     }
 
@@ -1189,6 +1234,8 @@ impl Window {
                     list.SetSelectedIndex(index)?;
                 }
             }
+            // Someone still moves it.
+            Kind::Slider { .. } if self.slid.get().is_some() => {}
             Kind::Slider { unit, .. } => {
                 let number = value.as_f64().unwrap_or(0.0);
                 element.cast::<RangeBase>()?.SetValue(number)?;

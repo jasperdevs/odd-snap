@@ -261,7 +261,7 @@ impl Piece {
             Self::Switch(control) => on_act(control, changed),
             Self::Choice { long: Some(long), look, .. } => long.listen(*look, changed),
             Self::Choice { list, .. } => on_act(list, changed),
-            Self::Slider { slider, .. } => on_act(slider, changed),
+            Self::Slider { slider, .. } => on_act(slider, move || with(|window| window.moved_slider(p, at))),
             Self::Secret(field) => {
                 on_act(field, changed);
                 on_typing(field, Typing { changed: written(), ..Typing::default() });

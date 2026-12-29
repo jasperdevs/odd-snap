@@ -82,10 +82,10 @@ GitHub's machines cannot do these, so nobody knows yet whether they work:
 - HDR and turned monitors, and a graphics card: those machines have none
 - the shortcuts while a game fills the screen, a pen, and typing Chinese or Japanese
 - real uploads, sticker models and translations: they need accounts or large downloads
-- changing a drawing after its picture was saved and opened again (only in tests)
-- printing, sharing, Office, and dragging a capture into another program
+- Office, a printer of paper (printing to a file works), and apps to share with
+- a full disk, sleep and the lock screen
 - sound in a recording on a Mac: those have no speakers (video and GIF work)
-- clicking through `Setup.exe` by hand, and the Store version
+- the Store version
 
 ### Left on Linux
 Trying it by hand. `scripts/wayland.sh` uses it on GNOME and KDE, without a screen or a graphics card.
@@ -95,6 +95,13 @@ Trying it by hand, with the permissions that macOS asks for.
 
 Screen readers find nothing in what OddSnap draws itself on Linux and the Mac. That is the same in the C# app. On Windows
 they find the buttons, fields and texts of every window.
+
+### Small differences from the C# app, known and left
+- The window with copied text has no arrow between the two languages and no button to make it as large as the screen.
+- History shows a small camera on videos instead of the word "VIDEO".
+- The settings window is named "Settings". A capture that is gone is told in other words.
+- In Arabic and Hebrew, Latin letters in a search box start at the left, as in every box of Windows.
+- On Linux "b.txt" is saved as "b.txt.png".
 
 ## How GitHub's machines try it
 `.github/workflows/rust.yml`: clippy and tests; `desktop/examples/system_check.rs` tries every function of the system;

@@ -1,7 +1,7 @@
 //! The small windows: `oddsnap-panels` says what is in them, and this draws it.
 
 use crate::keys::{self, Heard};
-use crate::look::{describe, heading, is_in, label, logo, own_icon, relabel, soon, start as start_gtk, texture, turn_left_to_right, Result, Scale};
+use crate::look::{begin_at_chosen, describe, heading, is_in, label, logo, own_icon, relabel, soon, start as start_gtk, texture, turn, turn_left_to_right, Result, Scale};
 use crate::page::{text_in, LongList};
 use crate::{dialogs, sizes, x11};
 use gtk4::prelude::*;
@@ -133,16 +133,14 @@ pub fn open(start: Small) -> Result<()> {
     let id = made.start.id;
     made.build_to_fit(view, true);
     window.connect_map(move |window| {
-        let window = window.clone();
-        // The system has to know the window first.
-        soon(move || {
+        x11::when_managed(window.upcast_ref(), move |window| {
             if stays {
-                x11::keep_above(window.upcast_ref());
+                x11::keep_above(window);
             }
             if is_quiet {
                 with(id, Window::go_to_corner);
             } else {
-                x11::to_middle(window.upcast_ref());
+                x11::to_middle(window);
             }
         });
     });
@@ -750,6 +748,7 @@ impl Window {
                 let list = gtk4::DropDown::from_strings(&items.iter().map(String::as_str).collect::<Vec<_>>());
                 list.set_valign(middle);
                 list.set_width_request(self.scale().of(160));
+                begin_at_chosen(&list);
                 describe(&list, name, "");
                 list.connect_selected_notify(move |list| {
                     let chosen = list.selected();
@@ -777,7 +776,7 @@ impl Window {
                 (button.clone().upcast(), MadeControl::Button(button))
             }
             Control::Shortcut(_) => {
-                let button = gtk4::Button::builder().valign(middle).width_request(self.scale().of(160)).build();
+                let button = gtk4::Button::builder().label("").valign(middle).width_request(self.scale().of(160)).build();
                 button.set_direction(gtk4::TextDirection::Ltr);
                 describe(&button, name, "");
                 button.connect_clicked(move |button| {
@@ -793,9 +792,14 @@ impl Window {
                     with(window, |window| is_mine = window.heard(what));
                     is_mine
                 });
-                let focus = gtk4::EventControllerFocus::new();
-                focus.connect_leave(move |_| with(window, Self::stop_hearing));
-                button.add_controller(focus);
+                keys::when_gone(&button, move |button| {
+                    with(window, |window| {
+                        // Another one can wait for keys by now.
+                        if window.hearing.borrow().as_ref().is_some_and(|(_, other)| other == button) {
+                            window.stop_hearing();
+                        }
+                    });
+                });
                 (button.clone().upcast(), MadeControl::Shortcut(button))
             }
         }
@@ -923,7 +927,7 @@ fn show_button(button: &gtk4::Button, press: &Press) {
 
 fn show_control(is_hearing: bool, control: &Control, made: &MadeControl) {
     match (control, made) {
-        (Control::Switch(on), MadeControl::Switch(switch)) => switch.set_active(*on),
+        (Control::Switch(on), MadeControl::Switch(switch)) => turn(switch, *on),
         (Control::Choice { chosen, .. }, MadeControl::Choice(list)) => list.set_selected(*chosen as u32),
         (Control::Languages { chosen, .. }, MadeControl::Languages(list)) => list.choose(*chosen),
         (Control::Button { label, .. }, MadeControl::Button(button)) => button.set_label(label),

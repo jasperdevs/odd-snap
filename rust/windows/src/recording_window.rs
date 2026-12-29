@@ -343,10 +343,17 @@ impl Open {
             Deletion::InUse => words("Another app is still using this recording."),
             Deletion::Failed(code) => {
                 let name = self.path.file_name().unwrap_or_default().to_string_lossy();
+                if cfg!(not(windows)) {
+                    return self.stays(&words("{0} could not be moved to the trash.").replace("{0}", &name));
+                }
                 words("Windows could not move {0} to the Recycle Bin (error 0x{1:X}).").replace("{0}", &name).replace("{1:X}", &format!("{code:X}"))
             }
         };
-        self.host.tell_error("Delete failed", "", &why);
+        self.stays(&why);
+    }
+
+    fn stays(&self, why: &str) {
+        self.host.tell_error("Delete failed", "", why);
         self.end(Outcome::Unchanged);
     }
 

@@ -74,7 +74,11 @@ def paint():
         view[thumb:thumb + high * high // how["tall"], -13:-3] = 120
     if how["changed"]:
         rows = numpy.flatnonzero(numpy.arange(at, at + high) % 20 < how["changed"])
-        view[rows] = numpy.random.default_rng(turns).integers(0, 256, (len(rows), wide // 14 + 1, 3), numpy.uint8).repeat(14, axis=1)[:, :wide]
+        new = numpy.random.default_rng(turns).integers(0, 256, (len(rows), wide // 14 + 1, 3), numpy.uint8).repeat(14, axis=1)[:, :wide]
+        # A third of each, so that no column changes in more than a tenth of its rows: such a column is taken for a film.
+        for n, row in enumerate(rows):
+            part = slice((at + row) % 20 % 3 * wide // 3, ((at + row) % 20 % 3 + 1) * wide // 3)
+            view[row, part] = new[n, part]
     canvas.picture = ImageTk.PhotoImage(Image.fromarray(numpy.concatenate([header, view, footer])))
     canvas.itemconfigure(shown, image=canvas.picture)
 
@@ -183,7 +187,12 @@ def _(t):
     true(f"{share:.2f} of the light outside of it", 0.2 < share < 0.85)
     inside = AREA[0] + 8, AREA[1] + 8, AREA[2] - 60, AREA[3] - 60
     same("the inside is as it was", differs(screen(inside), page_picture(inside)), 0)
-    said = " ".join(word for word, _ in words((AREA[2] - 160, AREA[3] - 60, AREA[2] + 160, AREA[3] + 70)))
+    # Only its own light place: the page around it has too many colors to read there.
+    near = AREA[2] + 4, AREA[3] + 4, AREA[2] + 160, AREA[3] + 70
+    light = pixels(screen(near)).min(axis=-1) > 235
+    down, across = numpy.flatnonzero(light.sum(axis=1) > 20), numpy.flatnonzero(light.sum(axis=0) > 8)
+    true("a light place for the size", len(down) and len(across))
+    said = " ".join(word for word, _ in words((near[0] + int(across[0]), near[1] + int(down[0]), near[0] + int(across[-1]) + 1, near[1] + int(down[-1]) + 1)))
     true(f"the size beside the pointer: {said!r}", re.search(r"240\D{1,4}160", said))
     keys("esc")
     mouse_up()
@@ -211,7 +220,7 @@ def _(t):
 def _(t):
     scrolling(t, AREA)
     seen = pixels(screen((AREA[0] - 6, AREA[1] - 6, AREA[2] + 6, AREA[3] + 6))).min(axis=-1) > 240
-    for name, line in (("left", seen[20:-20, 4:6]), ("right", seen[20:-20, -6:-4]), ("top", seen[4:6, 20:-20]), ("bottom", seen[-6:-4, 20:-20])):
+    for name, line in (("left", seen[20:-20, 3:5]), ("right", seen[20:-20, -5:-3]), ("top", seen[3:5, 20:-20]), ("bottom", seen[-5:-3, 20:-20])):
         true(f"a white line of 2 pixels at the {name}", line.all())
     same("the area itself", differs(screen(AREA), page_picture(AREA)), 0)
     began = time.time()

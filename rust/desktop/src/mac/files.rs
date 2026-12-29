@@ -90,7 +90,10 @@ pub fn ask_where_to_save(owner: Handle, now: Option<&Path>, is_new: bool) -> Opt
 }
 
 pub fn ask_to_save(owner: Handle, name: &str, types: Types, ending: &str) -> Option<PathBuf> {
-    ask_for_file(owner, name, None, types, ending)
+    // With a folder in it, that is where the panel begins. The name alone goes in the field.
+    let path = Path::new(name);
+    let own = path.file_name().map_or(name.into(), |own| own.to_string_lossy());
+    ask_for_file(owner, &own, path.parent().filter(|folder| !folder.as_os_str().is_empty()), types, ending)
 }
 
 fn ask_for_file(owner: Handle, name: &str, folder: Option<&Path>, types: Types, ending: &str) -> Option<PathBuf> {

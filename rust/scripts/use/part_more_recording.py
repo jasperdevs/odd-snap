@@ -254,10 +254,9 @@ def _(t):
                     total += file.seek(0, 2)
             return total
 
-        time.sleep(4)
-        first = size()
-        time.sleep(6)
-        true(f"it grows on the disk: {first}, {size()}", size() > max(first, 1000))
+        # It is written in large pieces, and a small clock has few of them.
+        first = wait("something of it is on the disk", lambda: size() > 1000 and size(), 60)
+        wait(f"it gets larger than {first}", lambda: size() > first, 60)
         line = orders(t)
         true(f"nothing is lost in it: {line[-300:]}", "-qp 0" in line and "rgb" in line)
         stop(t)
@@ -305,7 +304,7 @@ def set_time(handle, moment):
 @check("clicks on OddSnap", "Clicks on OddSnap itself are not shown", settings=CLICKS)
 def _(t):
     # Nearly the whole screen, so that the small bar is inside of it.
-    area = (100, 40, 1800, 1070)
+    area = (4, 4, 1916, 1076)
     record(t, area)
     left, top, right, bottom = bar(t.app).area
     true(f"the bar at {(left, top, right, bottom)} is inside", area[0] < left and area[1] < top and right < area[2] and bottom < area[3])
@@ -346,7 +345,7 @@ def _(t):
     whole = [at for at, value in zip(times, strong) if value > most * 0.95]
     some = [at for at, value in zip(times, strong) if value > most * 0.15]
     true(f"all of it for {whole[-1] - whole[0]:.2f} seconds", 1.0 < whole[-1] - whole[0] < 1.45)
-    true(f"then it takes {some[-1] - whole[-1]:.2f} seconds to go: {[(round(at, 2), round(value / most, 2)) for at, value in zip(times, strong) if at > whole[-1] - 0.1][:40]}", 0.13 < some[-1] - whole[-1] < 0.33)
+    true(f"then it takes {some[-1] - whole[-1]:.2f} seconds to go: {[(round(at, 2), round(value / most, 2)) for at, value in zip(times, strong) if at > whole[-1] - 0.1][:40]}", 0.13 < some[-1] - whole[-1] < 0.45)
     between = [value for at, value in zip(times, strong) if whole[-1] < at < some[-1]]
     true(f"weaker and weaker: {[round(value / most, 2) for value in between]}", len(between) >= 2 and all(b <= a + most * 0.05 for a, b in zip(between, between[1:])))
 

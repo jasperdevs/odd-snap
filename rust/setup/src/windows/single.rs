@@ -4,7 +4,7 @@
 use super::Handle;
 use crate::names::Names;
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::os::windows::io::FromRawHandle;
+use std::os::windows::io::{AsRawHandle, FromRawHandle};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,7 +13,7 @@ use windows::Win32::Foundation::{LocalFree, ERROR_NO_DATA, ERROR_PIPE_CONNECTED,
 use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
 use windows::Win32::Storage::FileSystem::PIPE_ACCESS_INBOUND;
-use windows::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT};
+use windows::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, GetNamedPipeServerProcessId, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT};
 use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, OpenProcessToken, ReleaseMutex, WaitForSingleObject};
 
 /// The lock. Keep it until the program ends, on the thread that took it.
@@ -76,10 +76,22 @@ pub fn pass_on(pipe: &str, message: &str) -> io::Result<()> {
     loop {
         // Between two messages the pipe is busy or not there for a moment.
         match std::fs::OpenOptions::new().write(true).open(pipe) {
-            Ok(mut pipe) => return pipe.write_all(format!("{message}\r\n").as_bytes()),
+            Ok(mut pipe) => {
+                give_way(&pipe);
+                return pipe.write_all(format!("{message}\r\n").as_bytes());
+            }
             Err(error) if Instant::now() >= end => return Err(error),
             Err(_) => std::thread::sleep(Duration::from_millis(20)),
         }
+    }
+}
+
+/// This start was just asked for by the user, so it may put a window in front. The copy that runs may not, until it is told.
+fn give_way(pipe: &std::fs::File) {
+    let mut process = 0;
+    // SAFETY: the pipe is open, and the number is there until the call is done.
+    if unsafe { GetNamedPipeServerProcessId(windows::Win32::Foundation::HANDLE(pipe.as_raw_handle()), &mut process) }.is_ok() {
+        super::allow_in_front(process);
     }
 }
 

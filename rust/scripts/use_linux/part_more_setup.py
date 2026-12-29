@@ -137,7 +137,6 @@ B = S.lend(
     # The other system has a switch for movement that is off on servers.
     marked=marked, user32=SimpleNamespace(SystemParametersInfoW=lambda *_: 1),
 )
-S.change("looking for updates without an answer", words={"Check for updates": "Check now"})
 _how = next(one for one in CHECKS if one.name == "How it works from the settings")
 _how.covers = [*_how.covers, "How it works opens a moving demo with 4 steps", "Clicking a step in the demo jumps to it"]
 _demo = next(one for one in CHECKS if one.name == "the demo in the setup")
@@ -269,7 +268,7 @@ def _(t):
 @check("a second start when the first does not answer", "The second start gives up after 800 ms without an answer, silently")
 def _(t):
     folder = Path(os.environ.get("TMPDIR") or "/tmp")
-    sockets = list(folder.glob("OddSnapScreenshotTool_Activation_*"))
+    sockets = list(folder.glob("*OddSnapScreenshotTool_Activation_*"))
     same(f"what the first one listens to: {sockets}", len(sockets), 1)
     # The first one still has the lock, but nobody can tell it anything.
     away = sockets[0].with_name("oddsnap not listening")
@@ -314,7 +313,7 @@ def _(t):
         # Until it is known, the row has the version.
         net.how = "hang"
         pane.see("Check for updates", S.BUTTON).click()
-        version = re.sub(r"^v", "", next(name for name in labels() if re.fullmatch(r"v\d+\.\d+\.\d+.*", name)))
+        version = re.sub(r"^v", "", next(name for name in labels() if re.fullmatch(r"v\d+\.\d+\.\d+(-\S+)?", name)))
         wait(f"Version {version} is on the page", lambda: f"Version {version}" in labels(), 5)
 
 
@@ -425,7 +424,7 @@ def _(t):
         true("the entry starts the image", str(image).replace(" ", "") in ENTRY.read_text().replace(" ", "").replace("\\", ""))
         pane = S.Pane(t, "About", large=False)
         for button in ("Cancel", "Uninstall"):
-            pane.see("Uninstall", S.BUTTON).click()
+            pane.see("Uninstall OddSnap", S.BUTTON).click()
             wait("the question", lambda: any(part.name == "Confirm uninstall" and part.is_shown for part in S.not_in_settings(t)), 6)
             same("what is there while it asks", (image.exists(), DATA.exists(), ENTRY.exists()), (True, True, True))
             S.answer(t, "Confirm uninstall", button)

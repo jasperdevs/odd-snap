@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 const LONGEST_CHECK: Duration = Duration::from_secs(60);
-const PYTHON_PAGE: &str = "https://www.python.org/downloads/windows/";
+const PYTHON_PAGE: &str = if cfg!(windows) { "https://www.python.org/downloads/windows/" } else { "https://www.python.org/downloads/" };
 const PYTHON_STORE_PAGE: &str = "https://apps.microsoft.com/detail/9pnrbtzxmb4z";
 const RUNS_ALREADY: &str = "That setup is already running in the background.";
 

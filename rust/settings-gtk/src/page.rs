@@ -1,6 +1,6 @@
 //! Makes the widgets of a page. `window.rs` fills them, shows and hides them later.
 
-use crate::look::{describe, glyph, heading, icon, label, leave_wheel, logo, picture, quoted, tip, Scale};
+use crate::look::{begin_at_chosen, describe, glyph, heading, icon, label, leave_wheel, logo, picture, quoted, relabel_menu, tip, Scale};
 use crate::{glyphs, sizes};
 use gtk4::prelude::*;
 use libadwaita as adw;
@@ -126,7 +126,7 @@ pub struct LongList {
 impl LongList {
     /// Each of `all` is its text and its code.
     pub fn new(all: Labels, search: &str, nothing: &str, scale: Scale) -> Self {
-        let button = gtk4::MenuButton::builder().valign(gtk4::Align::Center).build();
+        let button = gtk4::MenuButton::builder().valign(gtk4::Align::Center).label("").build();
         let field = gtk4::SearchEntry::builder().placeholder_text(search).build();
         let list = gtk4::ListBox::builder().selection_mode(gtk4::SelectionMode::Browse).build();
         list.add_css_class("navigation-sidebar");
@@ -205,9 +205,7 @@ impl LongList {
 
     pub fn choose(&self, n: usize) {
         self.chosen.set(n);
-        self.button.set_label(self.all.get(n).map_or("", |(text, _)| text));
-        // As in `relabel`, which is for the other kind of button.
-        self.button.reset_relation(gtk4::AccessibleRelation::LabelledBy);
+        relabel_menu(&self.button, self.all.get(n).map_or("", |(text, _)| text));
     }
 }
 
@@ -517,12 +515,15 @@ impl Writer<'_> {
                 };
                 list.set_property("factory", lines(pictures.clone(), self.scale, false));
                 list.set_property("list-factory", lines(pictures, self.scale, true));
+                begin_at_chosen(&list);
                 Made::Choice(list)
             }
             Kind::Number { min, max } => {
                 let number = gtk4::SpinButton::with_range(*min as f64, *max as f64, 1.0);
                 number.set_numeric(true);
                 number.set_valign(middle);
+                // Without a number in it, GTK would take the lowest one there is.
+                number.connect_input(|number| (!number.text().chars().any(char::is_numeric)).then(|| Ok(number.value())));
                 leave_wheel(&number);
                 Made::Number(number)
             }
@@ -557,7 +558,7 @@ impl Writer<'_> {
                 Made::Secret(secret)
             }
             Kind::Shortcut => {
-                let button = gtk4::Button::builder().valign(middle).width_request(width(140)).build();
+                let button = gtk4::Button::builder().label("").valign(middle).width_request(width(140)).build();
                 button.set_direction(gtk4::TextDirection::Ltr);
                 let clear = gtk4::Button::builder().valign(middle).child(&glyph(glyphs::CLEAR, width(12))).build();
                 clear.add_css_class("flat");
@@ -581,7 +582,7 @@ impl Writer<'_> {
                 Made::PlayButton(button, Some(wave))
             }
             Kind::Button { label, danger, later, .. } => {
-                let button = gtk4::Button::builder().valign(middle).build();
+                let button = gtk4::Button::builder().label("").valign(middle).build();
                 if label.is_empty() {
                     button.set_child(Some(&glyph(glyphs::PLAY, width(16))));
                     return Some(Made::PlayButton(button, None));

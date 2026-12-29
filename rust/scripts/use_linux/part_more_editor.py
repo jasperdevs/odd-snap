@@ -454,7 +454,7 @@ def _(t):
     same("drawn with the tool from the menu", first.kinds(e.drawings()), ["ruler"])
 
 
-@check("tools that are turned off, in the editor", "Tools the user turned off have no letter and no button", settings={"EnabledTools": ["rect", "select", "line", "text", "blur"]})
+@check("tools that are turned off, in the editor", "Tools the user turned off have no letter and no button", settings={"EnabledTools": ["rect", "select", "line", "text", "blur"], "CutOutToolIntroduced": True, "BlackoutToolIntroduced": True, "SpotlightToolIntroduced": True})
 def _(t):
     e = first.opened(t)
     x_, y, w, h = e.client
@@ -483,7 +483,7 @@ def _(t):
         true(f"{name} is where it usually is", e.is_on(name))
         e.draw(60, 40 + 60 * n, 160, 80 + 60 * n)
         keys("esc")
-    same("drawn", first.kinds(e.drawings()), ["arrow", "line", "rectshape", "circleshape", "highlight", "blur"])
+    same("drawn", first.kinds(e.drawings()), ["arrow", "line", "rectshape", "circleshape", "highlight", "blurrect"])
 
 
 LETTERS = {
@@ -602,7 +602,7 @@ def _(t):
 def _(t):
     e = first.opened(t)
     x_, y, w, h = e.client
-    for name, wanted in (("Redo", "Redo Ctrl+Y"), ("Rotate or flip", "Rotate or flip Ctrl+R"), ("Copy", "Copy Ctrl+C")):
+    for name, wanted in (("Redo", "Redo Ctrl+Shift+Z"), ("Rotate or flip", "Rotate or flip Ctrl+R"), ("Copy", "Copy Ctrl+C")):
         move(*e.at(300, 200))
         time.sleep(0.3)
         middle = e.button(name).middle

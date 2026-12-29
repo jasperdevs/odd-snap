@@ -21,7 +21,7 @@ def choose(t, box, item):
 def show_picture(picture):
     file = WORK / "shown.png"
     picture.save(file)
-    page = Page("picture", "Shown", file)
+    page = Page("picture", "Shown", file, "managed")
     return page.process, (300, 300, 300 + picture.width, 300 + picture.height)
 
 

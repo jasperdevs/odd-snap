@@ -42,6 +42,15 @@ try {
     $folder = Get-Part 'monitor' "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-$processor.Driver.Only.zip" $sum
     New-Item -ItemType Directory -Force C:\VirtualDisplayDriver | Out-Null
     Get-ChildItem $folder -Filter vdd_settings.xml -Recurse | Select-Object -First 1 | Copy-Item -Destination C:\VirtualDisplayDriver
+    # It only has large ones, and a second monitor is often smaller than the first.
+    $settings = [xml](Get-Content C:\VirtualDisplayDriver\vdd_settings.xml -Raw)
+    $sizes = $settings.SelectSingleNode('//resolutions')
+    foreach ($size in (1600, 900), (1366, 768), (1280, 720), (1024, 768)) {
+        $more = $sizes.SelectSingleNode('resolution').CloneNode($true)
+        $more.SelectSingleNode('width').InnerText, $more.SelectSingleNode('height').InnerText = $size
+        $sizes.AppendChild($more) | Out-Null
+    }
+    $settings.Save('C:\VirtualDisplayDriver\vdd_settings.xml')
     Install-Part $folder 'Root\MttVDD'
 } catch { Write-Host "::warning::No second monitor: $_" }
 

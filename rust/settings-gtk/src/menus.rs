@@ -51,11 +51,24 @@ fn write(lines: Vec<Line>, actions: &gio::SimpleActionGroup) -> gio::Menu {
     menu
 }
 
+/// The first of these in it.
+fn inside<T: IsA<gtk4::Widget>>(widget: &gtk4::Widget) -> Option<T> {
+    let mut child = widget.first_child();
+    while let Some(one) = child {
+        if let Some(found) = one.downcast_ref::<T>().cloned().or_else(|| inside(&one)) {
+            return Some(found);
+        }
+        child = one.next_sibling();
+    }
+    None
+}
+
 /// Points at `at` in `over`, or at all of it. `host` stays while the menu is open, `over` can be made again meanwhile.
 pub fn show(lines: Vec<Line>, host: &impl IsA<gtk4::Widget>, over: &impl IsA<gtk4::Widget>, at: Option<(f64, f64)>) {
     let (x, y) = at.unwrap_or_default();
     let Some((x, y)) = over.translate_coordinates(host, x, y) else { return };
     let (width, height) = if at.is_some() { (1, 1) } else { (over.width(), over.height()) };
+    let few = lines.len() <= 15;
     let actions = gio::SimpleActionGroup::new();
     let menu = gtk4::PopoverMenu::from_model(Some(&write(lines, &actions)));
     menu.insert_action_group("menu", Some(&actions));
@@ -66,8 +79,29 @@ pub fn show(lines: Vec<Line>, host: &impl IsA<gtk4::Widget>, over: &impl IsA<gtk
     if at.is_some() {
         menu.set_halign(gtk4::Align::Start);
     }
+    // The place for the text can be a little too low for a few lines, and the last one is cut off then.
+    if few {
+        if let Some(scrolled) = inside::<gtk4::ScrolledWindow>(menu.upcast_ref()) {
+            scrolled.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Never);
+        }
+    }
+    // What the button says about itself would cover the menu that is open.
+    let had_tip = over.has_tooltip();
+    over.set_has_tooltip(false);
+    let over = over.upcast_ref::<gtk4::Widget>().downgrade();
+    // GTK gives the keyboard to the first control of the window when the menu goes, and not back to the one that had it.
+    let before = host.root().and_then(|root| gtk4::prelude::RootExt::focus(&root)).map(|widget| widget.downgrade());
     // What was chosen runs after the menu closes, and needs it until then.
-    menu.connect_closed(|menu| {
+    menu.connect_closed(move |menu| {
+        if let Some(over) = over.upgrade() {
+            over.set_has_tooltip(had_tip);
+        }
+        if let (Some(root), Some(before)) = (menu.root(), before.as_ref().and_then(|widget| widget.upgrade())) {
+            let now = gtk4::prelude::RootExt::focus(&root);
+            if before.is_mapped() && now.is_none_or(|now| now == *menu || now.is_ancestor(menu)) {
+                gtk4::prelude::RootExt::set_focus(&root, Some(&before));
+            }
+        }
         let menu = menu.clone();
         glib::timeout_add_local_once(std::time::Duration::ZERO, move || menu.unparent());
     });

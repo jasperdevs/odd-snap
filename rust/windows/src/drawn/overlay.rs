@@ -162,6 +162,8 @@ impl Overlay {
         let mut capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, settings.side, &look), look, options, fonts());
         capture.set_names(start.names);
         let (all_settings, words, ui_scale) = (start.settings, start.words, settings.ui_scale);
+        // The names of the fonts are not needed for this, and asking for them takes time.
+        let color = Choices::read(&all_settings(), &[]).style.color;
         let make = move || {
             let settings = all_settings();
             let families = fonts().borrow_mut().families();
@@ -176,7 +178,7 @@ impl Overlay {
             }
         };
         // Lines drawn by hand look different each time.
-        let mut capture = CaptureBoard::new(capture, frozen, look, now() as i32, Box::new(make));
+        let mut capture = CaptureBoard::new(capture, frozen, look, now() as i32, color, Box::new(make));
         capture.choose_tool(start.tool);
         let all = Rect::new(0, 0, area.w, area.h);
         let mut shown = STATE.with_borrow_mut(|s| std::mem::take(&mut s.as_mut().unwrap().spare));

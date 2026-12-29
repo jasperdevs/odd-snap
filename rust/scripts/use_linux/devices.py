@@ -278,6 +278,9 @@ def modules():
     """Number and settings of each module, by the name of its device."""
     found = {}
     for line in pactl("list", "short", "modules").splitlines():
+        # What a module was started with can have lines of its own.
+        if not re.match(r"\d+\t", line):
+            continue
         number, kind, *more = line.split("\t")
         name = re.search(r"(?:sink_name|source_name)=\"?([\w.-]+)", more[0]) if more else None
         if name and kind in ("module-null-sink", "module-remap-source"):
@@ -607,12 +610,16 @@ def camera_is(picture, wanted, sees=SEES[0]):
 
 
 def filmed(t, area, seconds=2.5):
-    return film.pictures(film.short(t, area, seconds))
+    found = film.pictures(film.short(t, area, seconds))
+    if t.app.settings().get("RecordWebcam") and camera_in(found[-1]) is None:
+        # These cameras need longer to begin on a busy machine. The app shows them from their first picture on.
+        found = film.pictures(film.short(t, area, seconds + 8))
+    return found
 
 
 # What is here
 
-@check("which monitors, speakers, microphones and cameras are there")
+@on("two", "which monitors, speakers, microphones and cameras are there")
 def _(t):
     missing = []
 
@@ -733,7 +740,8 @@ def _(t):
 def _(t):
     # The first one that is found is asked. This one stands for the real one, and then for none.
     made_up = WORK / "bin" / "pactl"
-    one = json.dumps([{"name": "made_up", "description": "Only here", "index": 1, "state": "RUNNING", "properties": {}}])
+    # Two, because the first one is shown as chosen already, and choosing that changes nothing.
+    one = json.dumps([{"name": name, "description": says, "index": n, "state": "RUNNING", "properties": {}} for n, (name, says) in enumerate((("made_up", "Only here"), ("another", "Also here")))])
     try:
         for script, texts in ((f"#!/bin/sh\necho '{one}'\n", None), ("#!/bin/sh\nexit 1\n", ("No microphone found", "No audio output found"))):
             made_up.write_text(script, encoding="utf-8")
@@ -741,7 +749,7 @@ def _(t):
             begin(t)
             pane = Pane(t, "Recording", large=False)
             if texts is None:
-                pane.choose("Microphone input device", "MicrophoneDeviceId", [("Only here", "made_up", 0)])
+                pane.choose("Microphone input device", "MicrophoneDeviceId", [("Also here", "another", 1), ("Only here", "made_up", 0)])
             else:
                 for text in texts:
                     wait(text, lambda: text in t.app.text(SETTINGS), 4)
@@ -1284,7 +1292,8 @@ def _(t):
         move(*at)
     time.sleep(0.4)
     lens = changed((2304, 604, 2500, 800), share=0.04)
-    near("the size of the lens", (lens[2] - lens[0], lens[3] - lens[1]), (114, 114), 4)
+    # The code of the color is below it.
+    near("the width of the lens", (lens[2] - lens[0],), (114,), 4)
     click(2301, 600)
     no_cover(t)
     wanted = "%02x%02x%02x" % tuple(pattern((2301, 600, 2302, 601))[0, 0])
@@ -1330,7 +1339,10 @@ for _title, _open in ((SETTINGS, lambda t: t.app.run("settings")), (EDITOR, lamb
             time.sleep(1)
             found = t.app.window(title)
             # The frame of the window manager is above it.
-            near("its middle", found.middle, middle_of(monitor), 20)
+            if title == RECENT:
+                near("its corner at the top right", (found.area[2], found.area[1]), (monitor[2] - 12, monitor[1] + 34), 24)
+            else:
+                near("its middle", found.middle, middle_of(monitor), 20)
             found.close()
             t.app.no_window(title)
 
@@ -1471,7 +1483,7 @@ def _(t):
         t.app.run("scroll")
         cover(t)
         same("what is at the top of the left one", changed(strip(LEFT)), None)
-        said = words((RIGHT[0] + 200, 0, RIGHT[2] - 200, 90))
+        said = words(wait("something at the top", lambda: changed(strip(RIGHT))))
         true(f"what it says: {[word for word, _ in said]}", find_words("Drag to select scrolling area", said))
         keys("esc")
         no_cover(t)

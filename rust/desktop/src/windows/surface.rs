@@ -396,6 +396,20 @@ pub fn scale(window: Handle) -> f32 {
     }
 }
 
+/// With the keyboard. Windows only gives that to a program that was used last. One that a command or another program asked
+/// for this was not, and what the user types would go to the window behind it.
+fn to_front(window: HWND) {
+    // SAFETY: the input is whole, and says that the mouse moved by nothing.
+    unsafe {
+        SetForegroundWindow(window);
+        if GetForegroundWindow() != window {
+            let nothing = INPUT { r#type: INPUT_MOUSE, ..std::mem::zeroed() };
+            SendInput(1, &nothing, size_of::<INPUT>() as i32);
+            SetForegroundWindow(window);
+        }
+    }
+}
+
 pub fn activate(window: Handle) {
     let window = of(window);
     // SAFETY: the window belongs to this thread. Without one nothing happens.
@@ -405,7 +419,7 @@ pub fn activate(window: Handle) {
         }
         // What it asks is in front of it, and takes the keyboard.
         let front = if IsWindowEnabled(window) == 0 { GetLastActivePopup(window) } else { window };
-        SetForegroundWindow(front);
+        to_front(front);
         if front == window {
             SetFocus(window);
         }
@@ -525,7 +539,7 @@ impl Surface {
             }
             ValidateRect(window, null());
             cover::cloak(window, false);
-            SetForegroundWindow(window);
+            to_front(window);
             SetFocus(window);
             SetTimer(window, ON_TOP, cover::EVERY, None);
         }

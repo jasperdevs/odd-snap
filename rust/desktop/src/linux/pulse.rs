@@ -97,7 +97,8 @@ impl Stream {
         let sample = Sample { format: SMALLEST_FIRST, rate: format.rate, channels: format.channels as u8 };
         let delay = format.rate * u32::from(format.channels) * 2 / 25;
         let buffering = match direction {
-            Direction::Play => Buffering { most: USUAL, target: delay * 3, before: USUAL, least: USUAL, piece: USUAL },
+            // It begins with the first 10 ms. Usually it waits for the whole target, and a shorter sound would never begin.
+            Direction::Play => Buffering { most: USUAL, target: delay * 3, before: delay / 4, least: USUAL, piece: USUAL },
             Direction::Record => Buffering { most: USUAL, target: USUAL, before: USUAL, least: USUAL, piece: delay / 2 },
         };
         let purpose = if direction == Direction::Play { c"Sounds" } else { c"Recording" };

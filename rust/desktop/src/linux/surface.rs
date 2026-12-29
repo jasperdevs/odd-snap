@@ -77,6 +77,8 @@ thread_local! {
     static RAISES: Cell<bool> = const { Cell::new(false) };
     /// The window that has the pointer, although one that lets it through took it.
     static COVERED: Cell<Handle> = const { Cell::new(NO_WINDOW) };
+    /// The free windows that were there before the capture screen, see `put_under`.
+    static UNDER: RefCell<Vec<Window>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The windows that pictures of the screen should not have, for any thread.
@@ -320,6 +322,10 @@ pub fn show(window: Handle, activates: bool) {
         if let Some(picture) = first {
             let _ = x.c.change_window_attributes(id(window), &ChangeWindowAttributesAux::new().background_pixmap(picture));
         }
+        if kind == Kind::Cover {
+            let others = OPEN.with_borrow(|open| open.iter().filter(|(_, own)| own.is_shown && own.start.kind == Kind::Float).map(|(window, _)| *window).collect());
+            UNDER.set(others);
+        }
         let above = (kind == Kind::Cover).then(|| prepare_cover(x, id(window), area)).flatten();
         if let Kind::Titled { owner, is_on_top, is_tool, .. } = &kind {
             // The window manager takes these away when a window is hidden.
@@ -417,6 +423,9 @@ pub fn hide(window: Handle) {
         return;
     }
     kept(|all| all.get_mut(&id(window)).map(|kept| kept.is_shown = false));
+    if with(window, |own| own.start.kind == Kind::Cover) == Some(true) {
+        UNDER.take().into_iter().for_each(|other| come_back(x, other));
+    }
     if keeps_windows_for_mouse(x) {
         const FAR: i32 = 30000;
         with(window, |own| own.is_leaving = true);
@@ -443,6 +452,24 @@ pub fn hide(window: Handle) {
         withdraw(x, window);
     }
     x.flush();
+}
+
+/// Free windows are above all that the window manager has, whatever is asked for. So a pin or a preview would be over the
+/// capture screen and take the mouse there. The picture on it has them already, so they are away while it is there.
+fn put_under(x: &X) {
+    for window in UNDER.with_borrow(Clone::clone) {
+        if with(handle_of(window), |own| own.is_shown) == Some(true) {
+            let _ = x.c.unmap_window(window);
+        }
+    }
+    x.flush();
+}
+
+fn come_back(x: &X, window: Window) {
+    if with(handle_of(window), |own| own.is_shown) == Some(true) {
+        let _ = x.c.map_window(window);
+        present(x, handle_of(window), None);
+    }
 }
 
 fn withdraw(x: &X, window: Handle) {
@@ -518,6 +545,10 @@ pub fn fill(window: Handle, color: Color) {
     });
     if let Some(Some((old, _))) = old {
         let _ = x.c.free_pixmap(old);
+    }
+    if color.a < 255 && with(window, |own| own.start.blends) == Some(true) {
+        // Nothing of it is solid, so without a compositor it is not there.
+        cut(x, id(window), &[0], 1);
     }
     present(x, window, None);
     x.flush();
@@ -692,6 +723,10 @@ pub fn activate(window: Handle) {
 pub fn raise(window: Handle) {
     let Some(x) = x::main() else { return };
     let _ = x.c.configure_window(id(window), &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE));
+    let was_under = UNDER.with_borrow_mut(|under| under.iter().position(|one| *one == id(window)).map(|n| under.remove(n)));
+    if was_under.is_some() {
+        come_back(x, id(window));
+    }
     x.flush();
     let is_free = with(window, |own| own.start.kind == Kind::Float && own.is_shown) == Some(true);
     if is_free && is_gnome(x) && !RAISES.replace(true) {
@@ -989,6 +1024,8 @@ pub fn handle(event: Happened) {
             }
         }
         Happened::ConfigureNotify(event) => moved(x, &event),
+        // Not before the capture screen is there, so nobody sees them go.
+        Happened::MapNotify(event) if with(handle_of(event.window), |own| own.is_shown && own.start.kind == Kind::Cover) == Some(true) => put_under(x),
         Happened::MotionNotify(event) => {
             let (at, on_screen) = (point(event.event_x, event.event_y), point(event.root_x, event.root_y));
             leave_covered(handle_of(event.event), on_screen);
@@ -1184,7 +1221,8 @@ fn key_pressed(x: &X, event: &KeyPressEvent) {
         return;
     }
     let held = modifiers(state);
-    if send(window, Input::Key { code: layout.key(event.detail, state), held, repeats }) || !is_typing || held.ctrl || held.alt {
+    // Also without a caret: the list of emojis is searched with letters and shows none.
+    if send(window, Input::Key { code: layout.key(event.detail, state), held, repeats }) || held.ctrl || held.alt {
         return;
     }
     match typing::put_together(symbol) {

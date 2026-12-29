@@ -8,7 +8,9 @@ use oddsnap_uploads::{clean_error, google_lens_url, AiChat, Destination, Outcome
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
-const LONGEST_LENS: Duration = Duration::from_secs(25);
+const LONGEST_LENS: Duration = Duration::from_secs(60);
+/// From the button of a preview, which waits for it.
+const LONGEST_LENS_OF_PREVIEW: Duration = Duration::from_secs(25);
 const LONGEST_TEST: Duration = Duration::from_secs(20);
 const NO_NEWS: &str = "Upload failed";
 
@@ -115,9 +117,10 @@ pub(super) fn open_in(app: &App, path: PathBuf, shown: Option<Handle>, site: AiC
     if site == AiChat::GoogleLens {
         let settings = settings(&app.values.borrow());
         let (uploader, stop) = (app.uploads.uploader.clone(), app.stop.clone());
+        let longest = if shown.is_some() { LONGEST_LENS_OF_PREVIEW } else { LONGEST_LENS };
         return in_background(news, move || {
             // The user waits for the page.
-            let sent = uploader.upload_for_google_lens(&path, &settings, &stop.until(Instant::now() + LONGEST_LENS));
+            let sent = uploader.upload_for_google_lens(&path, &settings, &stop.until(Instant::now() + longest));
             News::Lens(path, sent)
         });
     }

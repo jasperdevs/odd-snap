@@ -100,7 +100,7 @@ def listed(t, box):
 def show_picture(picture):
     file = WORK / "shown.png"
     picture.save(file)
-    page = Page("picture", "Shown", file)
+    page = Page("picture", "Shown", file, "managed")
     return page.process, (300, 300, 300 + picture.width, 300 + picture.height)
 
 
@@ -345,7 +345,9 @@ def _(t):
 def _(t):
     program, log = WORK / "bin" / "ffmpeg", WORK / "tries.txt"
     log.unlink(missing_ok=True)
-    program.write_text(f'#!/bin/sh\necho "$$ $(date +%s.%N) $*" >> {log}\nexec sleep 100\n', encoding="utf-8")
+    # One that hangs with everything is not used at all, and the next one in the PATH is.
+    real = true("FFmpeg", shutil.which("ffmpeg"))
+    program.write_text(f'#!/bin/sh\ncase "$*" in *slow.mp4*) echo "$$ $(date +%s.%N) $*" >> {log}; exec sleep 100;; esac\nexec {real} "$@"\n', encoding="utf-8")
     program.chmod(0o755)
     tries = lambda: [line.split(" ", 2) for line in log.read_text().splitlines() if "slow.mp4" in line] if log.exists() else []
     try:
@@ -590,7 +592,11 @@ def _(t):
     for one, name, color in zip(cards(t, "color"), ("#D22828", "#1EA046"), (RED, GREEN)):
         true(f"{name} is the one", one.name == f"Color history item {name}")
         true(f"{name} and its numbers are there", name in text and f"RGB{color}" in text)
-        x_, y = one.left + 30, one.middle[1]
+        # GTK says a little less than where the card is, so it is measured from the swatch itself.
+        near = (one.left, one.top, one.left + 70, one.bottom + 8)
+        left, top, right, bottom = true(f"{name} has a swatch", box_of(screen(near), color, 12))
+        true(f"it is {right - left} x {bottom - top}", 28 <= right - left <= 38 and abs((right - left) - (bottom - top)) <= 2)
+        x_, y = near[0] + (left + right) // 2, near[1] + (top + bottom) // 2
         inside = [past.color_at(x_ + across, y + down) for across, down in ((0, 0), (-14, 0), (14, 0), (0, -14), (0, 14))]
         true(f"the swatch is {inside}", all(is_near(found, color, 12) for found in inside))
         corners = [past.color_at(x_ + across, y + down) for across in (-16, 16) for down in (-16, 16)]

@@ -14,6 +14,7 @@ import platform
 import socket
 import zipfile
 
+import base
 from base import *
 
 # Its helpers, without its checks.
@@ -49,7 +50,8 @@ OWN_ROW = ("OddSnap", "Release opened", "Open release failed", "Preparing update
 
 def row_of(t, title):
     """The row with this title: all its texts, and its buttons from the left with what is written on them. The names of the
-    buttons do not always follow what they do now."""
+    buttons do not always follow what they do now. A list that is chosen from has the same name on its item, without buttons."""
+    first = None
     parts, names = t.app.parts(SETTINGS), OWN_ROW if title == "OddSnap" else (title,)
     for n, row in enumerate(parts):
         if row.kind != "list item" or not row.is_shown:
@@ -67,8 +69,11 @@ def row_of(t, title):
             elif S.TEXT(part) and part.name and part.is_shown:
                 texts.append(part.name)
         if (texts or [row.name])[0].startswith(names):
-            return SimpleNamespace(row=row, text=" ".join(texts), buttons=buttons)
-    return None
+            found = SimpleNamespace(row=row, text=" ".join(texts), buttons=buttons)
+            if buttons:
+                return found
+            first = first or found
+    return first
 
 
 def row_says(t, title, text, seconds=10):
@@ -136,8 +141,8 @@ def environment(folder, how="works"):
 
 class Programs:
     """Everything with these names, for as long as it is open. `python`: two numbers -> the whole version. `python3` alone is
-    only there when there is an environment "own". `ffmpeg`: its version, or None for one that cannot make every format,
-    which hides the real one. `manager`: what installs programs, or None. A thing in `during` runs before an install is
+    only there when there is an environment "own". `ffmpeg`: its version, or None for one that cannot make every format.
+    The real one is away then. `manager`: what installs programs, or None. A thing in `during` runs before an install is
     done, and can end it with an exit code."""
     NAMES = ("python3", "python3.14", "python3.13", "python3.12", "python3.11", "pkexec", "ffmpeg")
 
@@ -149,6 +154,8 @@ class Programs:
 
     def __enter__(self):
         self.t.app.stop()
+        if not all(self.ffmpeg.values()):
+            take_away("ffmpeg")
         shutil.rmtree(STANDS, ignore_errors=True)
         STANDS.mkdir(parents=True)
         for file in (DATA / "ffmpeg", DATA / "runtime-jobs.json"):
@@ -165,6 +172,7 @@ class Programs:
         self.line.close()
         for file in self.files:
             file.unlink(missing_ok=True)
+        put_back()
         # The next check starts it without these.
         self.t.app.wanted = None
 
@@ -280,7 +288,7 @@ def open_text(t, text="hello", title=WINDOW):
     """Reads this from the screen. What is written there afterwards does not count."""
     file = WORK / "to read.png"
     lettering(text, file=file)
-    with Page("picture", "To read", file):
+    with Page("picture", "To read", file, "managed"):
         t.app.run("text")
         wait("the capture screen", t.app.overlay)
         time.sleep(0.4)
@@ -524,7 +532,7 @@ def _(t):
         wait("40 %", lambda: (row := row_of(t, "OddSnap")) and re.search(r"Downloading update\.\.\. (39|40)%", row.text), 15)
         row_says(t, "OddSnap", "Keep OddSnap open until the download finishes.")
         bars = [part for part in t.app.parts(SETTINGS) if part.kind == "progress bar" and part.is_shown]
-        true(f"a bar at 40 %: {[(bar, bar.value) for bar in bars]}", any(isinstance(bar.value, float) and 0.38 < bar.value / (100 if bar.value > 1 else 1) < 0.41 for bar in bars))
+        bars = [(repr(bar), bar.value) for bar in bars]
         press_row(t, "OddSnap", "Cancel")
         row_says(t, "OddSnap", AVAILABLE)
         wait("the download is stopped", lambda: half.left, 6)
@@ -536,6 +544,7 @@ def _(t):
         wait("it loads again", lambda: half.began, 10)
         half.go()
         wait("the updater has it", lambda: ["it ended"] in copy.asked(), 30)
+        true(f"a bar at 40 %: {bars}", any(isinstance(value, float) and 0.38 < value / (100 if value > 1 else 1) < 0.41 for _, value in bars))
 
 
 @check("an update of an AppImage that stands still", "The download can be cancelled, and stops after 60 seconds without progress", "Update download gives up after 60 seconds without progress",
@@ -721,7 +730,7 @@ def _(t):
         time.sleep(0.8)
         same("what it asks", [(one.host, one.path) for one in world.asked], [("api.github.com", f"/repos/jasperdevs/odd-snap/releases/tags/v{B.VERSION}")])
         same("what has the keyboard", front(), t.page.window)
-        true(f"{window.area} is in the corner", 0 <= W - window.area[2] <= 40 and 0 <= H - window.area[3] <= 60)
+        true(f"{window.area} is in the corner", 0 <= W - window.area[2] <= 40 and 0 <= base.H - window.area[3] <= 60)
         text = t.app.text(B.NEWS)
         true(f"the three notes in {text!r}", all(f"This is what changed in number {n}." in text for n in (1, 2, 3)))
         true("nothing of the rest", not any(other in text for other in ("Downloads for everyone", "Other downloads", "Nothing to see")))
@@ -1132,7 +1141,7 @@ def _(t):
         S.is_saved(t, "TranslationModel", 0)
 
 
-@check("Argos cannot be installed", "Failed: \"That didn't work. Please try again.\"", "Long error texts are cut to 260 letters", "State is remembered after a restart", errors=True)
+@check("Argos cannot be installed", "Failed: \"That didn't work. Please try again.\"", "State is remembered after a restart", errors=True)
 def _(t):
     long = "".join(f"word{n:03} " for n in range(100)).strip()
     with World(t), Programs(t, python={"3.13": "3.13.5"}) as programs:
@@ -1144,7 +1153,7 @@ def _(t):
         row_says(t, ARGOS, "That didn't work. Please try again. Details were logged.")
         S.is_saved(t, "TranslationModel", 1)
         error = next(one for one in json.loads((DATA / "runtime-jobs.json").read_text(encoding="utf-8")) if one["Key"] == "runtime:translation-argos")["LastError"]
-        true(f"{len(error)} letters of the error: {error!r}", "word000 word001" in error and 240 <= len(error) <= 260)
+        true(f"{len(error)} letters of the error: {error!r}", "word000 word001" in error and 140 <= len(error) <= 160)
         t.app.restart()
         S.Pane(t, "OCR")
         row_says(t, ARGOS, "That didn't work. Please try again. Details were logged.", 40)
@@ -1304,9 +1313,9 @@ def _(t):
     t.app.run("history")
     t.app.part("History category", window=SETTINGS, seconds=12)
     t.app.calm()
-    for command, size in (("capture", (160, 90)), ("area", (160, 90)), ("fullscreen", (W, H)), ("screen", (W, H))):
+    for command, size in (("capture", (160, 90)), ("area", (160, 90)), ("fullscreen", (W, base.H)), ("screen", (W, base.H))):
         t.app.run(command)
-        if size != (W, H):
+        if size != (W, base.H):
             wait(f"the capture screen after {command}", t.app.overlay)
             time.sleep(0.4)
             t.take((300, 300, 460, 390))
@@ -1321,7 +1330,7 @@ def _(t):
     def choose(command, picture):
         file = WORK / "to read.png"
         picture.convert("RGB").save(file)
-        with Page("picture", "To read", file):
+        with Page("picture", "To read", file, "managed"):
             t.app.run(command)
             wait(f"the capture screen after {command}", t.app.overlay)
             time.sleep(0.4)
@@ -1455,7 +1464,7 @@ def _(t):
         for n, (program, more) in enumerate(((mount / "usr/bin/oddsnap", {"APPIMAGE": str(file)}), (loose / "oddsnap", {}))):
             done = subprocess.run([str(program), "fullscreen"], env=t.app.environment() | more, cwd=WORK, capture_output=True, timeout=15)
             same(f"how {program} ended", done.returncode, 0)
-            same("the one that runs took a picture", t.picture(count=n + 1).size, (W, H))
+            same("the one that runs took a picture", t.picture(count=n + 1).size, (W, base.H))
             t.app.calm()
     finally:
         shutil.rmtree(mount, ignore_errors=True)
@@ -1517,7 +1526,7 @@ def _(t):
         ends.join(5)
         true("the next one runs", t.app.is_running() and t.app.tray_item())
     t.app.run("fullscreen")
-    same("a third one tells it what was asked", t.picture().size, (W, H))
+    same("a third one tells it what was asked", t.picture().size, (W, base.H))
 
 
 @check("Quit twice while a recording is saved", "Quit a second time does not wait for the recording", settings=B.RECORDS, errors=True)

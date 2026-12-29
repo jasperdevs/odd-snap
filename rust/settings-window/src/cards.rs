@@ -183,7 +183,7 @@ pub fn file(entry: &Entry, info: &Info, details: &str, picture: f64, texts: &Tex
         "<Grid><Button x:Name=\"card\" Style=\"{{StaticResource CaptureCard}}\"{}><Grid><Grid.RowDefinitions><RowDefinition Height=\"{picture}\"/>\
          <RowDefinition/></Grid.RowDefinitions><Border CornerRadius=\"3,3,0,0\" Background=\"{{ThemeResource TagFill}}\"/>\
          <TextBlock x:Name=\"waits\" Style=\"{{StaticResource Icon}}\" HorizontalAlignment=\"Center\" \
-         Foreground=\"{{ThemeResource TextSecond}}\" Text=\"{glyph}\"/><Border CornerRadius=\"3,3,0,0\"{space}><Border.Background>\
+         Foreground=\"{{ThemeResource TextSecond}}\" Text=\"{glyph}\"/><Border CornerRadius=\"3,3,0,0\" FlowDirection=\"LeftToRight\"{space}><Border.Background>\
          <ImageBrush x:Name=\"picture\" {fills}/></Border.Background></Border>{signs}\
          <StackPanel Grid.Row=\"1\" Margin=\"12,8,36,0\"><TextBlock Style=\"{{StaticResource Text}}\" Height=\"20\" TextWrapping=\"NoWrap\" \
          TextTrimming=\"CharacterEllipsis\" Text=\"{}\"/>{lines}</StackPanel></Grid></Button>\
@@ -276,7 +276,7 @@ pub fn code(one: &Note, dates: &dyn Dates, texts: &Texts) -> String {
     let (has_link, long) = (link_in(&one.text).is_some(), long_text(&one.text, texts));
     let inside = format!(
         "<Grid><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/><ColumnDefinition/></Grid.ColumnDefinitions>\
-         <Border Width=\"{wide}\" Height=\"56\" VerticalAlignment=\"Center\" Margin=\"0,0,12,0\"{}><Border.Background>\
+         <Border Width=\"{wide}\" Height=\"56\" VerticalAlignment=\"Center\" Margin=\"0,0,12,0\" FlowDirection=\"LeftToRight\"{}><Border.Background>\
          <ImageBrush x:Name=\"picture\" Stretch=\"Uniform\"/></Border.Background></Border>\
          <StackPanel Grid.Column=\"1\" VerticalAlignment=\"Center\" Margin=\"0,0,{},0\"><TextBlock Style=\"{{StaticResource Text}}\" \
          FontSize=\"12\" LineHeight=\"16\" LineStackingStrategy=\"BlockLineHeight\" MaxLines=\"2\" TextTrimming=\"CharacterEllipsis\" \

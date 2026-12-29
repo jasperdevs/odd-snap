@@ -8,7 +8,7 @@ use oddsnap_core::capture::{self, CaptureScreen, Key, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
 use oddsnap_core::image::Image;
-use oddsnap_core::look::Look;
+use oddsnap_core::look::{Color, Look};
 use oddsnap_core::readable::{name_and_key, Readable};
 use oddsnap_core::tools::{Kind, ALL};
 use oddsnap_drawing::{Document, Modifiers};
@@ -63,7 +63,9 @@ pub struct CaptureBoard {
 }
 
 impl CaptureBoard {
-    pub fn new(screen: CaptureScreen, frozen: Image, look: Look, seed: i32, make: Make) -> Self {
+    /// `color` is the one that was chosen last. The bar shows it before anything is drawn.
+    pub fn new(mut screen: CaptureScreen, frozen: Image, look: Look, seed: i32, color: Color, make: Make) -> Self {
+        screen.set_color(color);
         Self { screen, frozen: Arc::new(frozen), board: None, make, look, seed, right_is_down: false }
     }
 
@@ -404,7 +406,7 @@ mod tests {
             let screen = CaptureScreen::new(width, height, bar, look(true), how, own.fonts.clone());
             let make = Box::new(|| options(false));
             let mut on = Self {
-                capture: CaptureBoard::new(screen, Image { pixels, width, height }, look(true), 1, make),
+                capture: CaptureBoard::new(screen, Image { pixels, width, height }, look(true), 1, Color::rgb(0, 0, 255), make),
                 shown: vec![0; (width * height) as usize],
                 icons: IconCache::default(),
                 now: 0,
@@ -464,6 +466,15 @@ mod tests {
         assert_eq!(step.outcome, Some(Outcome::Area(Rect::new(100, 200, 300, 300))));
         assert!(on.capture.board.is_none() && on.capture.settings().is_empty());
         assert_eq!(on.capture.document(Rect::new(0, 0, 1200, 700)), None);
+    }
+
+    #[test]
+    fn the_bar_shows_the_last_color_before_anything_is_drawn() {
+        let on = Rig::new();
+        let place = on.capture.bar().buttons.iter().find(|(action, _)| *action == Action::Color).unwrap().1;
+        assert!(on.capture.board.is_none());
+        let middle = (place.y + place.h / 2) * 1200 + place.x + place.w / 2;
+        assert_eq!(on.shown[middle as usize] & 0xFF_FFFF, 0x0000FF);
     }
 
     #[test]

@@ -48,6 +48,7 @@ fn round(dialog: &ContentDialog) -> Result<usize> {
     for name in ["PrimaryButton", "CloseButton"] {
         if let Some(button) = part(&dialog.cast()?, name)? {
             button.cast::<Control>()?.SetCornerRadius(CornerRadius { TopLeft: 4.0, TopRight: 4.0, BottomRight: 4.0, BottomLeft: 4.0 })?;
+            button.cast::<FrameworkElement>()?.SetMinHeight(32.0)?;
             found += 1;
         }
     }

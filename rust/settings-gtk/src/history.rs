@@ -3,7 +3,7 @@
 
 use crate::cards::{self, Card, Part};
 use crate::dates::SystemDates;
-use crate::look::{describe, heading, label, tip, Scale};
+use crate::look::{begin_at_chosen, describe, heading, label, relabel, stop_with_escape, tip, Scale};
 use crate::menus::{self, Line};
 use crate::sizes::{around, mirrored};
 use crate::window::{with, Window};
@@ -312,6 +312,7 @@ fn frame(settings: &gtk4::ScrolledWindow, texts: &Texts, scale: Scale) -> (gtk4:
         let labels: Vec<String> = words.iter().map(|words| text(words.label)).collect();
         let list = gtk4::DropDown::from_strings(&labels.iter().map(String::as_str).collect::<Vec<_>>());
         list.set_hexpand(true);
+        begin_at_chosen(&list);
         list
     };
     let tab = list(&Tab::ALL.map(Tab::words));
@@ -646,7 +647,7 @@ impl Gallery {
 
         let around = &self.around;
         let press = |button: &gtk4::Button, label: &str, says: &str, help: &str, enabled: bool| {
-            button.set_label(label);
+            relabel(button, label);
             tip(button, help);
             describe(button, says, help);
             button.set_sensitive(enabled);
@@ -1127,5 +1128,6 @@ fn listen_to(shown: &Card, key: &str) {
         file.map(|file| gdk::ContentProvider::for_value(&file.to_value()))
     });
     drag.connect_drag_begin(|drag, _| drag.set_icon(Some(&gtk4::WidgetPaintable::new(drag.widget().as_ref())), 16, 16));
+    stop_with_escape(&drag);
     card.add_controller(drag);
 }

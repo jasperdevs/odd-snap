@@ -14,8 +14,15 @@ class Clock:
     def __enter__(self):
         self.process = subprocess.Popen([sys.executable, "-c", MANAGED, str(HERE / "page.py"), "clock", str(WORK / "clock.jsonl"), *map(str, film.CLOCK)])
 
+        late = time.time() + 3
+
         def is_there():
             now = film.told(screen(film.CLOCK))
+            if now is None and time.time() > late:
+                # The window manager can put it under the page.
+                for one in windows_of(self.process.pid):
+                    ask_window(one.handle, "_NET_ACTIVE_WINDOW", 2, X.CurrentTime, 0)
+                time.sleep(0.3)
             return now is not None and abs(film.when(now) - time.time()) < 1
         try:
             wait("the clock", is_there, 20)
@@ -64,7 +71,8 @@ class Scroller:
 
 def start_without_ffmpeg(t):
     t.app.stop()
-    t.app.launch(PATH=str(WORK / "bin"))
+    take_away("ffmpeg")
+    t.app.launch()
     # The next check gets the other one again.
     t.app.wanted = None
 

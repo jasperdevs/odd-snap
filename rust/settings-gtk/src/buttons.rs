@@ -1,6 +1,6 @@
 //! Where the buttons of a preview are, on a small picture of one.
 
-use crate::look::{describe, label, own_icon, soon, tip};
+use crate::look::{describe, label, own_icon, soon, stop_with_escape, tip};
 use crate::sizes::nearest;
 use crate::window::{with, Window};
 use gtk4::prelude::*;
@@ -46,6 +46,7 @@ fn listen(element: &gtk4::Button, button: Button) {
     drag.connect_drag_begin(|drag, _| {
         drag.set_icon(Some(&gtk4::WidgetPaintable::new(drag.widget().as_ref())), 16, 16);
     });
+    stop_with_escape(&drag);
     element.add_controller(drag);
 }
 

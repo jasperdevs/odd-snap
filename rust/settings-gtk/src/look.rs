@@ -6,8 +6,70 @@ use gtk4::{gdk, glib};
 use libadwaita as adw;
 use oddsnap_core::image::Image;
 use oddsnap_pages::{Icon, Picture};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
+use std::rc::Rc;
+
+/// The first part inside of it, also of what GTK made, that is right.
+fn part_of(widget: &gtk4::Widget, is_right: &dyn Fn(&gtk4::Widget) -> bool) -> Option<gtk4::Widget> {
+    let mut next = widget.first_child();
+    while let Some(child) = next {
+        if is_right(&child) {
+            return Some(child);
+        }
+        if let Some(found) = part_of(&child, is_right) {
+            return Some(found);
+        }
+        next = child.next_sibling();
+    }
+    None
+}
+
+/// Esc ends a drag. On X11 GTK does not listen to the keyboard while something is dragged.
+pub fn stop_with_escape(source: &gtk4::DragSource) {
+    let listening: Rc<RefCell<Option<(gtk4::Root, gtk4::EventControllerKey)>>> = Rc::default();
+    let ends = listening.clone();
+    source.connect_drag_begin(move |source, drag| {
+        let Some(root) = source.widget().and_then(|widget| widget.root()) else { return };
+        let keys = gtk4::EventControllerKey::new();
+        keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let drag = drag.downgrade();
+        keys.connect_key_pressed(move |_, key, _, _| {
+            if key != gdk::Key::Escape {
+                return glib::Propagation::Proceed;
+            }
+            if let Some(drag) = drag.upgrade() {
+                // What GTK does itself when it is let go where nothing takes it.
+                drag.emit_by_name::<()>("cancel", &[&gdk::DragCancelReason::UserCancelled]);
+            }
+            glib::Propagation::Stop
+        });
+        root.add_controller(keys.clone());
+        listening.replace(Some((root, keys)));
+    });
+    source.connect_drag_end(move |_, _, _| {
+        let ended = ends.take();
+        if let Some((root, keys)) = ended {
+            root.remove_controller(&keys);
+        }
+    });
+}
+
+/// GTK opens a list with the keyboard at its top, so an arrow key went from there and not from what is chosen.
+pub fn begin_at_chosen(list: &impl IsA<gtk4::Widget>) {
+    let Some(popover) = part_of(list.upcast_ref(), &|part| part.is::<gtk4::Popover>()) else { return };
+    popover.connect_map(|popover| {
+        let popover = popover.clone();
+        // After GTK gave the keyboard to the top.
+        glib::idle_add_local_once(move || {
+            let rows = part_of(&popover, &|part| part.is::<gtk4::ListView>());
+            let chosen = rows.and_then(|rows| part_of(&rows, &|part| part.state_flags().contains(gtk4::StateFlags::SELECTED)));
+            if let Some(chosen) = chosen.filter(|_| popover.is_mapped()) {
+                chosen.grab_focus();
+            }
+        });
+    });
+}
 
 /// Why a window could not be opened, in English.
 #[derive(Clone, Debug)]
@@ -43,7 +105,9 @@ pub fn start(dark: Option<bool>, right_to_left: bool) -> Result<()> {
         adw::init().map_err(Error::new)?;
         let display = gdk::Display::default().ok_or_else(|| Error::new("There is no display."))?;
         let css = gtk4::CssProvider::new();
-        css.load_from_data(&styles::css());
+        // See-through corners and shadows are black where nothing puts the windows together.
+        let flat = if display.is_composited() { "" } else { styles::FLAT };
+        css.load_from_data(&(styles::css() + flat));
         gtk4::style_context_add_provider_for_display(&display, &css, gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION);
         STARTED.set(true);
     }
@@ -264,10 +328,52 @@ pub fn describe(widget: &impl IsA<gtk4::Accessible>, name: &str, help: &str) {
     }
 }
 
-/// Another text for a button that has a name from [`describe`], which GTK would forget.
-pub fn relabel(button: &(impl IsA<gtk4::Button> + IsA<gtk4::Accessible>), text: &str) {
-    button.set_label(text);
-    button.reset_relation(gtk4::AccessibleRelation::LabelledBy);
+/// Another text for a button that has a name from [`describe`]. GTK forgets that name with `set_label`, so only what is
+/// inside changes. False when there is no text in it yet.
+fn write_in(widget: &gtk4::Widget, text: &str) -> bool {
+    if let Some(label) = widget.downcast_ref::<gtk4::Label>() {
+        label.set_label(text);
+        return true;
+    }
+    let mut next = widget.first_child();
+    while let Some(child) = next {
+        if write_in(&child, text) {
+            return true;
+        }
+        next = child.next_sibling();
+    }
+    false
+}
+
+/// A new one gets its text from here too. `name` is what a screen reader says.
+pub fn relabel(button: &impl IsA<gtk4::Button>, text: &str) {
+    let button: &gtk4::Button = button.upcast_ref();
+    if button.child().is_none_or(|child| !write_in(&child, text)) {
+        // Before it has a name.
+        button.set_label(text);
+    }
+}
+
+/// Turns a switch. When that is the answer to a click on it, GTK tells screen readers the new state first and the old one
+/// last, so they get it once more after that.
+pub fn turn(switch: &gtk4::Switch, on: bool) {
+    if switch.is_active() == on {
+        return;
+    }
+    switch.set_active(on);
+    let switch = switch.downgrade();
+    glib::idle_add_local_once(move || {
+        if let Some(switch) = switch.upgrade() {
+            let state = if switch.is_active() { gtk4::AccessibleTristate::True } else { gtk4::AccessibleTristate::False };
+            switch.update_state(&[gtk4::accessible::State::Checked(state)]);
+        }
+    });
+}
+
+pub fn relabel_menu(button: &gtk4::MenuButton, text: &str) {
+    if !write_in(button.upcast_ref(), text) {
+        button.set_label(text);
+    }
 }
 
 pub fn tip(widget: &impl IsA<gtk4::Widget>, text: &str) {

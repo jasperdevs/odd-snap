@@ -9,6 +9,7 @@ import importlib.util
 import math
 import wave
 
+import base
 from base import *
 
 # What other parts of here know, without their checks.
@@ -299,6 +300,12 @@ class Listen:
 
     def __init__(self):
         true("there is a sound server", subprocess.run(["pactl", "info"], capture_output=True, timeout=15).returncode == 0)
+        # When a sound begins, PulseAudio takes back the silence it had ready. What is recorded from a usual speaker misses
+        # the first hundredths of a second then, although they are played.
+        have = subprocess.run(["pactl", "list", "short", "sinks"], capture_output=True, timeout=15).stdout.decode()
+        if "\theard\t" not in have:
+            subprocess.run(["pactl", "load-module", "module-null-sink", "sink_name=heard", "norewinds=1"], check=True, timeout=15, stdout=subprocess.DEVNULL)
+        subprocess.run(["pactl", "set-default-sink", "heard"], check=True, timeout=15)
         subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "100%"], check=True, timeout=15)
         subprocess.run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"], check=True, timeout=15)
         self.data, self.starts = bytearray(), []
@@ -479,7 +486,9 @@ def _(t):
         found = heard.sounds(pick(t))
         same("what was heard", names(found), ["Color"])
         said = t.app.message("Color copied")
-        true(f"the message has the color: {said}", (copied_text() or "?").strip("#") in said)
+        # Letters and numbers are mixed up when they are read.
+        alike = str.maketrans("OQDILSBAZ", "000115842", " ")
+        true(f"the message has the color: {said}", (copied_text() or "?").strip("#").upper().translate(alike) in said.upper().translate(alike))
 
 
 @check("the sound of text that is copied at once", "Text sound plays when text is read", "A sound plays when text is found", "Text: reads the text in the area, with a sound", settings=HEARD | {"OcrAutoCopyToClipboard": True})
@@ -528,7 +537,7 @@ def _(t):
         # That message is only there until the code is read.
         seen = []
         while time.time() < began + 2.5:
-            now = screen((W - 380, H - 130, W, H))
+            now = screen((W - 380, base.H - 130, W, base.H))
             if not seen or not is_like(now, seen[-1], 0):
                 seen.append(now)
         same("the text", wait("the text of the code is copied", copied_text, 20), codes.LONG_TEXT)
@@ -1053,6 +1062,7 @@ def _(t):
 # The sound of a video in the window for editing
 
 @check("the sound of a video that is edited", "Sound plays only at normal speed", settings=F.PLAIN | {"MuteSounds": True})
+@F.with_films
 def _(t):
     F.edited(t, F.made("tone.mp4", 6, sound=True))
     with Listen() as heard:
@@ -1067,11 +1077,12 @@ def _(t):
             time.sleep(5 if is_heard else 2.5)
             long = sum(one[1] for one in tones(heard.samples(began), least=0.03))
             true(f"at {speed or 'normal speed'} the tone is heard for {long:.1f} seconds", long > 2.5 if is_heard else long == 0)
-            wait("it ended", lambda: t.app.find_drawn("Play", window=F.EDITING), 8)
+            wait("it ended", lambda: t.app.find("Play", window=F.EDITING), 8)
             time.sleep(0.5)
 
 
 @check("a video without speakers", "Without speakers it plays silently", settings=F.PLAIN)
+@F.with_films
 def _(t):
     t.app.stop()
     t.app.launch(PULSE_SERVER="unix:/nowhere/pulse")

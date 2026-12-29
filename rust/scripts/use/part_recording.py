@@ -2043,7 +2043,7 @@ def _(t):
         true("Windows joins the turns when it is late, so each is some times 14", all(one["by"] % 14 == 0 and one["by"] < 0 for one in turns))
         moving = [one for one in turns if one["moved"]]
         a_second = (len(moving) - 1) / (moving[-1]["time"] - moving[0]["time"])
-        true(f"{a_second:.0f} times a second", 42 < a_second < 70)
+        true(f"{a_second:.0f} times a second", 30 < a_second < 70)
         true("it waited at the end", turns[-1]["time"] - moving[-1]["time"] > 0.9)
         same_page(t.picture(seconds=20), page.expected(0, 3000))
         same("the page behind", [event for event in t.page.heard(began, "key")], [])

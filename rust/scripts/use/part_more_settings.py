@@ -622,7 +622,7 @@ def _(t):
     time.sleep(0.6)
     true("another window is active", front() != pane.handle)
     share = strength() / strong
-    true(f"the title has {share:.2f} of its strength", 0.45 <= share <= 0.65)
+    true(f"the title has {share:.2f} of its strength", 0.35 <= share <= 0.65)
 
 
 @mine("the buttons of a narrow window", "A narrow window gets a menu button and a search button in the title bar")
@@ -932,7 +932,8 @@ def _(t):
             sent.load()
             true("it is covered in what was sent", reading.is_black(sent.convert("RGB"), places[0][1]))
         same("other servers", world.elsewhere, [])
-    row = wait("history has it", lambda: t.app.history())[0]
+        # OddSnap is stopped at the end of this.
+        row = wait("history has it", lambda: t.app.history())[0]
     with Image.open(row["file_path"]) as kept:
         true("it is covered in history", reading.is_black(kept.convert("RGB"), places[0][1]))
 

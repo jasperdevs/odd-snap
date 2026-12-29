@@ -30,6 +30,8 @@ pub type Error = String;
 /// The narrowest page.
 const PAGE: f64 = 484.0;
 const LOWEST: f64 = 440.0;
+/// How long a slider has to rest before it is saved.
+const SLIDER_RESTS: f64 = 0.25;
 /// How long someone has to stop typing before it is saved.
 const TYPED: f64 = 0.45;
 /// How long the frame around what was looked for is there.
@@ -68,6 +70,9 @@ pub struct Window {
     problem: RefCell<Option<Retained<NSTextField>>>,
     /// Runs while someone types.
     typing: RefCell<Option<Timer>>,
+    /// The slider that moved and is not saved yet, and when it will be.
+    slid: Cell<Option<(usize, At)>>,
+    sliding: RefCell<Option<Timer>>,
     mark: RefCell<Option<(Retained<NSBox>, Timer)>>,
     /// What the button that plays the sound shows.
     pub wave: RefCell<Option<Bars>>,
@@ -252,6 +257,8 @@ impl Window {
             history: RefCell::new(None),
             problem: RefCell::new(None),
             typing: RefCell::new(None),
+            slid: Cell::new(None),
+            sliding: RefCell::new(None),
             mark: RefCell::new(None),
             wave: RefCell::new(None),
             wave_timer: RefCell::new(None),
@@ -458,6 +465,25 @@ impl Window {
         self.typing.replace(Some(Timer::after(TYPED, || with(|window| window.keep_written(false)))));
     }
 
+    /// It is saved, and heard, when it rests. The number follows at once.
+    pub fn moved_slider(&self, p: usize, at: At) {
+        let built = self.built.borrow().get(&p).cloned();
+        if let Some(view) = built.as_ref().and_then(|built| built.control(at)) {
+            if let Some(number) = view.piece.value(&self.shown(view.control)) {
+                view.piece.show(&view.control.kind, &number);
+            }
+        }
+        self.slid.set(Some((p, at)));
+        self.sliding.replace(Some(Timer::after(SLIDER_RESTS, || with(|window| window.keep_slider()))));
+    }
+
+    fn keep_slider(&self) {
+        self.sliding.take();
+        if let Some((p, at)) = self.slid.take() {
+            self.changed(p, at);
+        }
+    }
+
     /// The button that takes a shortcut away.
     pub fn cleared(&self, p: usize, at: At) {
         let setting = self.built.borrow().get(&p).and_then(|built| built.control(at)).map(|view| view.control.setting);
@@ -608,6 +634,7 @@ impl Window {
 
     /// Text is written when the keyboard leaves it, which does not happen when the window or the page goes away.
     fn keep_texts(&self) {
+        self.keep_slider();
         self.keep_written(true);
     }
 
@@ -689,6 +716,8 @@ impl Window {
                     view.piece.set_title(&texts.translate(label));
                 }
             }
+            // Someone still moves it.
+            Kind::Slider { .. } if self.slid.get().is_some() => {}
             _ if has_value(control) => {
                 view.piece.show(&control.kind, &self.shown(control));
                 view.piece.show_example(texts);

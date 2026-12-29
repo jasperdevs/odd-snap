@@ -51,7 +51,9 @@ impl System for SystemSounds {
             if !is_wave {
                 return Err(Error::new("This audio file needs FFmpeg to be read."));
             }
-            let mut sound = Sound::from_wav(&std::fs::read(path).map_err(|error| Error::new(error.to_string()))?)?;
+            let bytes = std::fs::read(path).map_err(|error| Error::new(error.to_string()))?;
+            // FFmpeg knows the other kinds of it.
+            let mut sound = Sound::from_wav(&bytes).map_err(|_| Error::new("This audio file needs FFmpeg to be read."))?;
             let most = longest.as_secs_f64() * f64::from(sound.rate) * f64::from(sound.channels);
             sound.samples.truncate(most as usize);
             return if sound.samples.is_empty() { Err(Error::new(NOTHING)) } else { Ok(sound) };

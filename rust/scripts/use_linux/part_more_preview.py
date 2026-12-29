@@ -31,6 +31,8 @@ def answers(window, wide=96):
 
 class Stickers:
     """The window for changing a sticker."""
+    # Those without words, and how far they begin from the right end.
+    ICONS = {"Fit to window": 160, "Undo": 112, "Redo": 64}
 
     def __init__(self, window):
         self.window = window
@@ -40,6 +42,9 @@ class Stickers:
         if name == "Save":
             area = answers(self.window)
             return Spot(area, is_off=not is_blue(area[0] + 6, area[1] + 16))
+        if name in self.ICONS:
+            start = right - self.ICONS[name]
+            return Spot((start, top + 12, start + 40, top + 44))
         below = name in ("Outline", "Shadow", "Cancel", "Save as new")
         place = find_words(name, words((left + 4, bottom - 58, right - 124, bottom - 14) if below else (left + 4, top + 6, right - 4, top + 50)))
         if place is None:
@@ -128,6 +133,17 @@ NAMES = [
 with more.apart():
     preview = borrow("preview", NAMES, cards=cards, press=press, is_there=is_there, Motion=shown.Nothing, shot=screen, work_area=lambda: (0, 0, W, H),
                      put_away=lambda *_: let_go(), shell_folders=lambda: [], Canvas=Canvas, record=record, previews_page=previews_page, reach=reach)
+_sticker_file = preview.sticker_file
+
+
+def sticker_file(t, *names, source=True, **settings):
+    # The checks before make the same sticker, and what they kept belongs to every file with these bytes.
+    for kept in (DATA / "drawings").glob("*.sticker"):
+        kept.unlink()
+    return _sticker_file(t, *names, source=source, **settings)
+
+
+preview.sticker_file = sticker_file
 CLEAN, EXTRAS, SPOT, PINNED = preview.CLEAN, preview.EXTRAS, preview.SPOT, preview.PINNED
 # Those that are off, each at its own place.
 MORE = preview.MORE
@@ -295,15 +311,12 @@ def _(t):
 @check("the cross of a message", "Text messages have their own X, if the Close button is on", buttons=EXTRAS)
 def _(t):
     def cross(message):
-        """Whether something comes at the right end when the mouse is there."""
+        """Whether there is something at the right end. It is there all the time."""
         left, top, right, bottom = message.area
-        area = right - 40, top + 8, right - 8, top + 40
         move(700, 700)
         time.sleep(0.4)
-        before = screen(area)
-        move((left + right) // 2, top + 20)
-        time.sleep(0.4)
-        return differs(before, screen(area), 20) > 0.02
+        seen = pixels(screen((right - 40, top + 10, right - 10, top + 38))).astype(int)
+        return (abs(seen - seen[0, 0]).max(axis=-1) > 60).sum() > 10
 
     preview.shoot(t)
     t.file()
@@ -344,7 +357,7 @@ def _(t):
     same("what is on the shelf", [name for name in (*preview.OFF_USUALLY, *places) if f"{name}, not on the preview" in names], list(preview.OFF_USUALLY))
     same("free spots", preview.spots(t), [])
     preview.take(t, "Save button")
-    true(f"free spots now: {preview.spots(t)}", "top inner-left spot" in preview.spots(t) and "bottom center spot" in preview.spots(t))
+    wait("the free spots", lambda: {"top inner-left spot", "bottom center spot"} <= set(preview.spots(t)), 5)
     preview.take(t, "top inner-left spot")
     preview.buttons_are(t, SaveSlot=1, ShowSave=True)
     same("free spots after it", preview.spots(t), [])

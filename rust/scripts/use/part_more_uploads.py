@@ -27,7 +27,7 @@ WHERE = {
 }
 # What answers for a name of `World`, also in a browser.
 SITES = ["chatgpt.com", "claude.ai", "gemini.google.com", "lens.google.com", "github.com", "ko-fi.com", "www.paypal.com", "ffmpeg.org", "www.python.org", "getoddsnap.com", "apps.microsoft.com"]
-OTHERS = ["content.dropboxapi.com", "api.dropboxapi.com", "www.googleapis.com", "graph.microsoft.com", "api.github.com", "api.remove.bg", "sdk.photoroom.com", "huggingface.co", "translation.googleapis.com", "*.example.test"]
+OTHERS = ["content.dropboxapi.com", "api.dropboxapi.com", "www.googleapis.com", "graph.microsoft.com", "api.github.com", "api.remove.bg", "sdk.photoroom.com", "huggingface.co", "translation.googleapis.com", "s3.us-east-1.amazonaws.com", "*.example.test"]
 LINK = "https://files.example.test/a%20b.png?x=1&y=2"
 OPENED = "OddSnap opened this"
 HOSTS = Path("C:/Windows/System32/drivers/etc/hosts")
@@ -146,6 +146,8 @@ class World:
                 raise Fail(f"another program has the place of web pages: {why}") from None
             door.listen(16)
             threading.Thread(target=self.let_in, args=(door, lambda one: self.talk(one, "")), daemon=True).start()
+        # A browser that is still open knows where these pages really are.
+        subprocess.run(["taskkill", "/F", "/IM", "msedge.exe"], capture_output=True)
         self.hosts = HOSTS.read_bytes()
         atexit.register(self.close_sites)
         HOSTS.write_bytes(self.hosts + "".join(f"\r\n127.0.0.1 {name}\r\n::1 {name}" for name in self.sites).encode() + b"\r\n")
@@ -225,7 +227,7 @@ class World:
         try:
             return wait(f"the browser opens https://{host}{path or ''}", find, seconds)
         except Fail as why:
-            raise Fail(f"{why}; asked: {[(one.host, one.path) for one in self.asked]}") from None
+            raise Fail(f"{why}; asked: {[(one.host, one.path) for one in self.asked]}; windows: {[(window.title, window.kind) for window in windows_of()][-8:]}") from None
 
 
 def said(**more):
@@ -309,7 +311,18 @@ def _(t):
     page = "https://page.example.test/d/abc"
     with World(t, {WHERE["Gofile"]: (200, said(status="ok", data={"downloadPage": page}))}) as world:
         one = shot("huge.mp4", 60, 3, b"-")
-        ready(t, GOFILE, one, before=lambda: os.truncate(one.path, 1100 * MB))
+
+        def grow():
+            """All of it on the disk, or everything on this machine waits for that while OddSnap starts."""
+            with open(one.path, "r+b") as file:
+                file.truncate(1100 * MB)
+                file.seek(1100 * MB - 1)
+                file.write(b"-")
+                file.flush()
+                os.fsync(file.fileno())
+            time.sleep(3)
+
+        ready(t, GOFILE, one, before=grow)
         open_page(t, VIDEOS)
         do(t, card(t, "huge.mp4", "video"), "Upload now")
         same("the link", link_of(t, one.path, 50), page)
@@ -773,7 +786,7 @@ def _(t):
         t.app.press("Claude", kind="menu item")
         wait("it says so", lambda: any("no longer on disk" in body for _, body in t.app.messages()), 10)
         time.sleep(3)
-        same("pages", world.asked, [])
+        same("pages", [one for one in world.asked if not one.path.endswith("releases.win-x64.json")], [])
 
 
 class NoBrowser:
@@ -1071,7 +1084,7 @@ def _(t):
         same("what the button says", button.letters, "Remove model")
         button.click()
         asks(t, "Remove sticker model")
-        true("which one", "Remove the downloaded U2Netp sticker model?" in t.app.text())
+        true("which one", "Remove the downloaded U2Netp (Fastest, Lowest quality) sticker model?" in t.app.text())
         answer_question(t, "Cancel")
         same("files after Cancel", [file.exists() for file in files], [True] * 3)
         into_view(t, "Download sticker model", "button").click()

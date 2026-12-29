@@ -33,6 +33,14 @@ const OWN: &str = "
 .oddsnap-code { font-family: monospace; }
 ";
 
+/// Menus and tips on a screen without see-through windows.
+#[cfg(target_os = "linux")]
+pub const FLAT: &str = "
+popover > contents, popover.menu > contents { margin: 0; border-radius: 0; box-shadow: none; border: 1px solid @borders; }
+popover > arrow { background: none; border: none; min-width: 0; min-height: 0; }
+tooltip, tooltip.background { margin: 0; border-radius: 0; box-shadow: none; }
+";
+
 /// The class that makes the texts in a window larger or smaller.
 pub fn size_class(percent: i32) -> String {
     format!("oddsnap-size-{percent}")

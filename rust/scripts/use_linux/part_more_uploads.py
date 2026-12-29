@@ -114,16 +114,11 @@ def page_tab(t, name):
     t.pane.go(name)
 
 
-MODEL = ("Download sticker model", "Download model", "Set up model", "Remove model")
-
-
 def into_view(t, name, kind=None):
     """What can be used and has this name, not the title of its row."""
     tests = {"button": [S.BUTTON], "combo box": [S.LIST], None: [S.EDIT, S.SWITCH, S.LIST, S.BUTTON, S.ANY]}[kind]
-    # Its name follows what it does now.
-    names = MODEL if name == MODEL[0] else (name,)
-    found = t.pane.look(lambda: next(((one, test) for test in tests for one in names if t.pane.visible(one, test)), None))
-    return t.pane.see(*(found or (name, tests[-1])))
+    found = t.pane.look(lambda: next((test for test in tests if t.pane.visible(name, test)), None))
+    return t.pane.see(name, found or tests[-1])
 
 
 def fill_in(t, name, text):
@@ -244,6 +239,14 @@ up.Ftp = Ftp
 if not IS_HERE:
     # That file draws a sticker as soon as it is read, also where the checks are only counted.
     base.Image = mock.MagicMock()
+def row_soon(t, file, seconds=4):
+    """What history has of it. That can come after the file."""
+    end = time.time() + seconds
+    while not (row := row_of(t, file)) and time.time() < end:
+        time.sleep(0.1)
+    return row
+
+
 more = H.lend("more_uploads", [
     *(f"a capture goes to {name}" for name in ("Litterbox", "tmpfiles.org", "Uguu", "Gofile", "Catbox", "file.io")), "files over the limit of hosts without setup", "files over the limit of hosts for pictures",
     "files over the limit of accounts", "a file that is too large for every other host goes to Gofile", "the free hosts one after another", "no free host works", "free hosts that never answer", "Imgur",
@@ -252,7 +255,7 @@ more = H.lend("more_uploads", [
     "AI captures skip the editor and the backdrop", "a capture is opened in Google Lens", "Google Lens tries other hosts", "a capture that is gone is not opened in a site", "the test for an AI tool",
     "the test for Google Lens", "no shortcut for AI at first", "a sticker from Remove.bg", "a sticker from Photoroom", "stickers without a key", "a sticker that fails", "stickers upload like screenshots",
     "a sticker without a preview", "removing a sticker model", "removing all sticker models", "a sticker model that cannot be downloaded", "shadow and outline of stickers are saved",
-], behind={"part_history": past, "part_uploads": up}, OF_REMBG=HOME / ".u2net", win32gui=WINDOWS, win32con=SimpleNamespace(**vars(WIN32CON) | {"SW_RESTORE": 9}), **HERE_TOO)
+], behind={"part_history": past, "part_uploads": up}, row_of=row_soon, OF_REMBG=HOME / ".u2net", win32gui=WINDOWS, win32con=SimpleNamespace(**vars(WIN32CON) | {"SW_RESTORE": 9}), **HERE_TOO)
 if not IS_HERE:
     del base.Image
 CLAUDE, LENS, LITTERBOX, WHERE, SITES, ORDER, LINK, ai, for_ai = more.CLAUDE, more.LENS, more.LITTERBOX, more.WHERE, more.SITES, more.ORDER, more.LINK, more.ai, more.for_ai
@@ -619,7 +622,8 @@ def _(t):
         at_top = into_view(t, first, "combo box").top
         into_view(t, last)
         t.pane.scroll(-30)
-        true("it is rolled away", t.pane.look(lambda: (box := t.pane.visible(first, S.LIST)) and box.top < at_top - 40))
+        # The other page fits into the smallest window here, so nothing of it can be rolled.
+        true("it is rolled away", page == "Stickers" or t.pane.look(lambda: (box := t.pane.visible(first, S.LIST)) and box.top < at_top - 40))
         # Once it is this page already, and once another one.
         if what:
             t.pane.go("General")

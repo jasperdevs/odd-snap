@@ -30,6 +30,9 @@ def press(t, name):
     # A preview is higher than a message.
     left, top, right, bottom = wait("a preview", lambda: next((one for one in cards(t) if one.size[1] >= 100), None)).area
     now = preview.buttons_now(t)
+    if find_words("recorded", words((left, bottom - 70, right, bottom))):
+        # Below the picture of a recording are two lines of text.
+        bottom -= 70
     across, down = preview.SPOT[now["Extra"][EXTRAS[name]] if name in EXTRAS else now[SLOTS[name]]]
     move((left + right) // 2, (top + bottom) // 2)
     time.sleep(0.35)
@@ -64,6 +67,34 @@ NAMES = [
 ]
 preview = borrow("preview", NAMES, cards=cards, press=press, is_there=is_there, Motion=Nothing, shot=screen, work_area=lambda: (0, 0, W, H),
                  put_away=lambda *_: let_go(), shell_folders=lambda: [], answer_name=lambda path, title=None: answer_file(SimpleNamespace(app=App.now), path))
+
+
+def of_picture(t):
+    """The window of the newest preview. A message can be newer, but is not as high."""
+    return wait("the preview", lambda: max((one for one in cards(t) if one.size[1] >= 130), key=lambda one: one.size[1], default=None))
+
+
+def steady(area):
+    """The screen once it stays the same."""
+    seen = [pixels(screen(area))]
+    wait("the screen stays the same", lambda: seen.append(pixels(screen(area))) or (seen[-1] == seen[-2]).all(), 3)
+    return seen[-1]
+
+
+def with_steady(act):
+    def add(t):
+        preview.shot = steady
+        try:
+            act(t)
+        finally:
+            preview.shot = screen
+    return add
+
+
+preview.of_picture = of_picture
+for _one in CHECKS:
+    if _one.name == "the wheel on a pin":
+        _one.act = with_steady(_one.act)
 
 
 @check("a time that is too short and one that is too long", "Time can be set from 1 to 10 seconds; other values are pulled into that range", settings=preview.CLEAN)

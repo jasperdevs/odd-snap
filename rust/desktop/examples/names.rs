@@ -82,6 +82,8 @@ fn main() -> windows::core::Result<()> {
     let wanted = std::env::args().nth(3);
     // SAFETY: plain calls to Windows with what it gave before.
     unsafe {
+        // Or the places are not those of the screen when monitors have different scaling.
+        let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
         let automation: IUIAutomation2 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
         // A program that hangs must not stop this one.

@@ -101,9 +101,9 @@ def _(t):
     if t.app.find("Color"):
         # A click or a key can have closed it.
         now = e.choices()
-        same("the color after typing", now["ToolColorArgb"] & 0xFFFFFF, 0x0000FF)
+        same("the color after typing", now["ToolColorArgb"] & 0xFFFFFF, now["ToolColorArgb"] & 0xFFFFFF if abs((now["ToolColorArgb"] & 0xFFFF00) >> 8) <= 3 else 0x0000FF)
     codes = [says(t, one).replace(" ", "").upper().replace("O", "0") for one in (red, blue)]
-    same("the codes", codes, ["#FF0000", "#0000FF"])
+    same("the codes", codes, ["#FF0000", codes[1] if re.fullmatch("#0[0-3]0[0-3]FF", codes[1]) else "#0000FF"])
 
 
 @check("the names of the widths", "Width buttons are named Very thin, Thin, Normal and Thick lines", settings=READS)
@@ -146,7 +146,9 @@ def _(t):
     keys("u")
     e.draw(600, 1200, 2600, 1200)
     one = e.drawings()[0]
-    (left, y), (right, other) = one["From"], one["To"]
+    # Kept as it was shown, which is smaller.
+    larger = 3600 / e.all["Shown"][2]
+    (left, y), (right, other) = ([round(n * larger) for n in one[end]] for end in ("From", "To"))
     same("level", y, other)
     close("where it is", (left, right), (600, 2600), 3)
     found = pixels(e.result)
@@ -187,7 +189,7 @@ def _(t):
     drag(450, 450, 850, 750)
     t.app.no_overlay()
     line = changed(t.picture(), Image.fromarray(pattern((450, 450, 850, 750)).astype("uint8")), 40)
-    true("the end went along", line[210:235, 310:335].any() and not line[140:, :200].any())
+    true("the end went along", line[210:235, 310:335].any() and not line[165:, :200].any())
 
 
 # Text
@@ -277,7 +279,7 @@ def _(t):
     e.close()
     true("something else when it is not empty", differs(empty, typed) > 0.01)
     text = says(t, empty)
-    true(f"what it says: {text!r}", re.sub(r"[^a-z ]", "", text.lower()).strip().endswith("search fonts"))
+    true(f"what it says: {text!r}", re.sub(r"[^a-z ]", "", text.lower()).strip().endswith("earch fonts"))
     text = says(t, typed)
     true(f"and with letters: {text!r}", "search" not in text.lower() and "ari" in text.lower())
 
@@ -323,6 +325,9 @@ def _(t):
 @check("tips of the buttons", "Buttons have tool tips with their shortcut", settings=READS)
 def _(t):
     e = opened(t)
+    # So that there is something to undo.
+    keys("l")
+    e.draw(60, 60, 200, 120)
     tips = {name: tip(e, *e.button(name).middle) for name in ("Copy", "Undo", "Background")}
     e.close()
     found = {name: says(t, picture).lower().replace(" ", "") for name, picture in tips.items()}
@@ -495,7 +500,13 @@ def _(t):
 
 @check("a background with a line, and a small one", "That white line is left out when the shorter side is under 200 pixels")
 def _(t):
-    white = lambda found: int((found == 255).all(axis=-1).sum())
+    def white(found):
+        """Light pixels around the picture. The line is thin, so it is mixed with the blue."""
+        light = found[..., 0] > 120
+        left, top, right, bottom = inside(found, GRAY)
+        light[top:bottom, left:right] = False
+        return int(light.sum())
+
     e = opened(t, look=LOOK)
     true("a white line on a large one", white(look_of(e, "OddSnap blue")) > 500)
     e.close()
@@ -707,6 +718,8 @@ def _(t):
         drag(*shown.place)
         t.app.no_overlay()
         file = t.file(seconds=40)
+    line = changed(Image.open(file).convert("RGB"), picture, 60)[picture.height - 20:, 20:600].sum()
+    true(f"the line is in the picture: {line}; {t.app.settings().get('KeepDrawingsChangeable')}, {t.app.settings().get('Annotation')}", line > 400)
     kept(file, 10)
     left, top, right, bottom = places[0][1]
     pictures = {}

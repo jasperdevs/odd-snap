@@ -73,11 +73,13 @@ ROWS = {
     "Camera placement": ["Camera position", "Camera size"], "Record microphone": ["Microphone input device"], "Record desktop audio": ["Desktop audio output device"], "Show camera in recordings": ["Camera"],
 }
 SWITCHES = {"Copy text right away": "Auto-copy OCR text"}
-BUTTONS_OF_ROWS = {"Change file": "Choose custom capture sound file", "Browse": "Choose save folder", "Check now": "Check for updates", "Test redirect": "Test AI redirect"}
 SHORTCUT = "Keyboard shortcuts: "
 
 
 class Seen(Part):
+    # What is written on a button. Its name can be another one.
+    letters = ""
+
     @property
     def number(self):
         return self.get("Value", "CurrentValue")
@@ -90,10 +92,18 @@ class Seen(Part):
 
 def named(parts):
     """With the names that the same controls have on Windows."""
-    row, lists = None, 0
+    row, lists, button = None, 0, None
     for n, part in enumerate(parts):
+        if isinstance(part, MenuRow):
+            part.first = part.name
+            continue
         part.__class__ = Seen
         part.first = part.name
+        if button is not None and part.depth > button.depth:
+            if TEXT(part) and part.name:
+                button.letters = part.name
+        else:
+            button = part if BUTTON(part) else None
         if part.kind == "list item":
             row, lists = part, 0
             continue
@@ -112,9 +122,7 @@ def named(parts):
         elif SWITCH(part):
             part.name = SWITCHES.get(title, part.name)
         elif part.kind == "button":
-            if part.name == "Reset" and title.startswith("Reset"):
-                part.name = title
-            elif title == "AI Redirect hotkey" and part.name != "Clear shortcut":
+            if title == "AI Redirect hotkey" and part.name != "Clear shortcut":
                 part.name = title
             elif part.name.startswith("More options: "):
                 # The button before it, which says only its keys.
@@ -122,8 +130,6 @@ def named(parts):
                 before = next((one for one in reversed(parts[:n]) if one.kind in ("button", "list item")), None)
                 if before is not None and before.kind == "button" and not before.name.startswith("More options: "):
                     before.name = SHORTCUT + tool
-            else:
-                part.name = BUTTONS_OF_ROWS.get(part.name, part.name)
     return parts
 
 
@@ -208,6 +214,9 @@ class Pane:
         t.app.run("settings")
         self.window = the_window(t)
         wait("the pages are there", lambda: len(self.menu(True)) >= 10 or self.is_there("Open menu"), 15)
+        # It goes to the middle once the window manager has it.
+        places = [self.area]
+        wait("it stays where it is", lambda: places.append(self.area) or places[-3:].count(places[-1]) == 3, 5, 0.15)
         if large:
             make_large(self.handle)
         to_front(self.handle)
@@ -431,6 +440,10 @@ class Layout(first.Layout):
                 time.sleep(0.5)
                 self.pane.read()
 
+    def unused(self):
+        # Each is there twice: the row and the button in it.
+        return list(dict.fromkeys(super().unused()))
+
     def button(self, label):
         self.read()
         return next((part for part in self.pane.all if part.name == f"{label} button" and BUTTON(part) and part.is_shown), None)
@@ -548,7 +561,7 @@ def _(t):
         keys("ctrl+a", "delete")
         wait("nothing is found any more", lambda: not any("Allgemein \u203a" in part.name for part in t.app.parts(title)))
         write(text)
-        wait(f"what {text} finds", lambda: any(part.name == "UI-Skalierung" and part.left < 200 for part in t.app.parts(title)) and any("Allgemein \u203a" in part.name for part in t.app.parts(title)))
+        wait(f"what {text} finds", lambda: any(part.name == "UI-Skalierung" and part.left < part.window.area[0] + 200 for part in t.app.parts(title)) and any("Allgemein \u203a" in part.name for part in t.app.parts(title)))
 
 
 @mine("opening a setting that was found", "Click or Enter opens the chosen result", "Arrow down goes into the results", "Opening a result opens a closed section or the History settings tab", "The box is emptied after opening a result",
@@ -783,7 +796,13 @@ def _(t):
     move(300, 200)
     time.sleep(0.8)
     at_x, at_y = preview_button(preview, "Share")
-    look = lambda: screen((at_x - 13, at_y - 13, at_x + 13, at_y + 13))
+
+    def look():
+        """A pinned one only shows its buttons while the mouse is on it."""
+        left, top, right, bottom = preview.area
+        move((left + right) // 2, (top + bottom) // 2)
+        time.sleep(0.5)
+        return screen((at_x - 13, at_y - 13, at_x + 13, at_y + 13))
     before, picture = look(), screen(preview.area)
     layout = Layout(t, large=False)
     layout.button("Share").click()
@@ -933,7 +952,7 @@ def _(t):
 
 
 @mine("other keys, scrambled with a key in a file", "Scrambled: Google Translate key", "Scrambled: remove.bg and Photoroom keys", "remove.bg API key shows only for Remove.bg", "Photoroom API key shows only for Photoroom",
-      "Local model settings show only for Local model", "Google Translate API key: hidden box, default empty", "On Mac and Linux they are scrambled with a key in secrets.key", "Only the user can read secrets.key")
+      "Local model settings show only for Local model", "Google Translate API key: hidden box, default empty", "On Mac and Linux they are scrambled with a key in secrets.key", "Only the user can read secrets.key", "The file that opens them can be read only by the user")
 def _(t):
     (DATA / "secrets.key").unlink(missing_ok=True)
     begin(t)

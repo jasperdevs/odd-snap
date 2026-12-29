@@ -254,10 +254,12 @@ mod tests {
         let there = std::iter::once("a.png".to_owned()).chain((2..60).map(|i| format!("A ({i}).PNG")));
         there.for_each(|name| std::fs::write(root.join(name), b"1").unwrap());
         // Where large and small letters are the same, 60 is the first that is free. Elsewhere 2 would be too.
-        let next = available_beside(&root, "a", "png", &|path| cfg!(not(windows)) && path.ends_with("a (2).png"));
-        assert_eq!(next, root.join(if cfg!(windows) { "a (60).png" } else { "a (3).png" }));
+        // That depends on the disk: a Mac can have both.
+        let is_same = root.join("A.PNG").exists();
+        let next = available_beside(&root, "a", "png", &|path| !is_same && path.ends_with("a (2).png"));
+        assert_eq!(next, root.join(if is_same { "a (60).png" } else { "a (3).png" }));
         (60..10_000).for_each(|i| std::fs::write(root.join(format!("a ({i}).png")), b"1").unwrap());
-        if cfg!(windows) {
+        if is_same {
             let name = available(&root, "a", "png").file_name().unwrap().to_string_lossy().into_owned();
             assert!(name.len() > "a (9999).png".len(), "{name}");
         }

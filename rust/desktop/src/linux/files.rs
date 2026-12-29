@@ -97,7 +97,10 @@ pub fn ask_where_to_save(owner: Handle, now: Option<&Path>, is_new: bool) -> Opt
 }
 
 pub fn ask_to_save(owner: Handle, name: &str, types: Types, ending: &str) -> Option<PathBuf> {
-    save(owner, name, None, types, ending)
+    // With a folder in it, that is where the dialog begins. The name alone goes in the field.
+    let path = Path::new(name);
+    let own = path.file_name().map_or(name.into(), OsStr::to_string_lossy);
+    save(owner, &own, path.parent(), types, ending)
 }
 
 fn save(owner: Handle, name: &str, folder: Option<&Path>, types: Types, ending: &str) -> Option<PathBuf> {
@@ -125,7 +128,9 @@ pub fn ask_to_open(owner: Handle, title: &str, types: Types) -> Option<PathBuf> 
 }
 
 pub fn open(what: &str) -> bool {
-    programs::start("xdg-open", &[OsStr::new(what)]) || programs::start("gio", &[OsStr::new("open"), OsStr::new(what)])
+    // They end soon when nothing opens this. One that goes on has opened something.
+    let opens = |program, arguments: &[&OsStr]| programs::start_and_look(program, arguments, std::time::Duration::from_secs(1));
+    opens("xdg-open", &[OsStr::new(what)]) || opens("gio", &[OsStr::new("open"), OsStr::new(what)])
 }
 
 pub fn show_in_folder(path: &Path) {

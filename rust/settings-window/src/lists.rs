@@ -446,7 +446,8 @@ impl Window {
             if is_held && !element.cast::<ButtonBase>()?.IsPressed()? {
                 return Ok(());
             }
-            self.moving.set(Some(Moving { button, from: at, to: at, step: Step::Waits }));
+            // From where it was pressed. From where it was before that, a quick click would be a short drag.
+            self.moving.set(is_held.then_some(Moving { button, from: at, to: at, step: Step::Waits }));
             return Ok(());
         };
         let (x, y) = (at.X - moving.from.X, at.Y - moving.from.Y);

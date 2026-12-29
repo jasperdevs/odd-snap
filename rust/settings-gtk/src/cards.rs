@@ -13,8 +13,8 @@ use oddsnap_pages::Picture;
 /// A card with the parts that change.
 pub struct Card {
     pub whole: gtk4::Overlay,
-    /// What is pressed, dragged and has the keyboard. A heading has none.
-    pub card: Option<gtk4::Box>,
+    /// What is pressed, dragged and has the keyboard. A heading has none. Not a box: Tab goes past a box to what is in it.
+    pub card: Option<gtk4::Overlay>,
     /// The round sign of a card that can be selected.
     mark: Option<gtk4::Box>,
     /// The buttons over the card. A screen reader would not find them inside of it.
@@ -67,7 +67,7 @@ impl Card {
     pub fn mark(&self, is_selecting: bool, is_selected: bool) {
         if let (Some(mark), Some(card)) = (&self.mark, &self.card) {
             mark.set_visible(is_selecting);
-            for (widget, class) in [(mark, "oddsnap-on"), (card, "oddsnap-chosen")] {
+            for (widget, class) in [(mark.upcast_ref::<gtk4::Widget>(), "oddsnap-on"), (card.upcast_ref(), "oddsnap-chosen")] {
                 if is_selected {
                     widget.add_css_class(class);
                 } else {
@@ -121,14 +121,15 @@ impl Maker<'_> {
 
     /// `inside` as something that can be pressed, with what is over it.
     fn card(&self, inside: gtk4::Box, says: &Said, buttons: &[&gtk4::Button]) -> Card {
-        inside.add_css_class("oddsnap-capture");
-        inside.set_overflow(gtk4::Overflow::Hidden);
-        inside.set_focusable(true);
-        tip(&inside, &says.tip);
-        // A plain box has no name for a screen reader.
-        inside.set_accessible_role(gtk4::AccessibleRole::Button);
-        describe(&inside, &says.name, &says.help);
-        let whole = gtk4::Overlay::builder().child(&inside).build();
+        let card = gtk4::Overlay::builder().child(&inside).build();
+        card.add_css_class("oddsnap-capture");
+        card.set_overflow(gtk4::Overflow::Hidden);
+        card.set_focusable(true);
+        tip(&card, &says.tip);
+        // Without a role it has no name for a screen reader.
+        card.set_accessible_role(gtk4::AccessibleRole::Button);
+        describe(&card, &says.name, &says.help);
+        let whole = gtk4::Overlay::builder().child(&card).build();
         let mark = gtk4::Box::builder().halign(gtk4::Align::Start).valign(gtk4::Align::Start).can_target(false).visible(false).build();
         mark.add_css_class("oddsnap-mark");
         for set in [gtk4::Box::set_margin_start, gtk4::Box::set_margin_top] {
@@ -145,7 +146,7 @@ impl Maker<'_> {
         whole.add_overlay(&mark);
         Card {
             whole,
-            card: Some(inside),
+            card: Some(card),
             mark: Some(mark),
             beside: Some(beside),
             more: None,
@@ -281,16 +282,25 @@ pub fn file(entry: &Entry, info: &Info, details: &str, size: (f64, f64), texts: 
     card
 }
 
+/// The first lines, for a label that has only so many. Pango would allow that many for each paragraph of the text, so a new
+/// line is one inside of a paragraph here. The space is seen when a part of the text is behind it on the last line.
+fn first_lines(text: &str, most: usize) -> String {
+    let mut lines = text.lines();
+    let first: Vec<_> = lines.by_ref().take(most).collect();
+    first.join(" \u{2028}") + if lines.next().is_some() { "\u{2026}" } else { "" }
+}
+
 pub fn text(one: &Note, is_opened: bool, dates: &dyn Dates, texts: &Texts, scale: Scale) -> Card {
     let maker = Maker { texts, scale };
     let long = long_text(&one.text, texts);
     let is_opened = is_opened && long.is_long;
-    let shown = label(if is_opened { &one.text } else { &long.start }, &["oddsnap-line"]);
+    let most = if long.is_long { 4 } else { 8 };
+    let shown = label(&if is_opened { one.text.clone() } else { first_lines(&long.start, most) }, &["oddsnap-line"]);
     shown.set_vexpand(true);
     shown.set_valign(gtk4::Align::Start);
     if !is_opened {
         shown.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        shown.set_lines(if long.is_long { 4 } else { 8 });
+        shown.set_lines(most as i32);
     }
     if oddsnap_core::read_text::direction(shown.text().as_str()) != Some(true) {
         shown.set_direction(gtk4::TextDirection::Ltr);
@@ -370,19 +380,18 @@ pub fn code(one: &Note, dates: &dyn Dates, texts: &Texts, scale: Scale) -> Card 
     let of_kind = |text: &str| texts.format(text, &[kind.into()]);
     let wide = if code_shape(one) == Some(Code::Wide) { 88 } else { 56 };
     let (has_link, long) = (link_in(&one.text).is_some(), long_text(&one.text, texts));
-    let picture = gtk4::Picture::builder()
-        .can_shrink(true)
-        .width_request(scale.of(wide))
-        .height_request(scale.of(56))
-        .valign(gtk4::Align::Center)
-        .hexpand(false)
-        .build();
+    let picture = gtk4::Picture::builder().can_shrink(true).build();
+    // An Aztec code comes with white sides, and would take more room for them than the others have.
+    let room = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    room.set_size_request(scale.of(wide), scale.of(56));
+    let place = gtk4::Overlay::builder().child(&room).valign(gtk4::Align::Center).hexpand(false).build();
+    place.add_overlay(&picture);
     describe(&picture, &of_kind("{0} preview"), &of_kind("Preview image for this {0} history item."));
-    let title = label(&long.start, &["oddsnap-line"]);
+    let title = label(&first_lines(&long.start, 2), &["oddsnap-line"]);
     title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     title.set_lines(2);
     let below = maker.line(&format!("{kind} \u{b7} {}", ago(one.captured_at, dates, texts)), &["oddsnap-line", "dim-label"]);
-    let inside = beside_picture(&picture, &title, &below, if has_link { 180 } else { 90 }, scale);
+    let inside = beside_picture(&place, &title, &below, if has_link { 180 } else { 90 }, scale);
 
     let open = has_link.then(|| maker.button("Open", &maker.said("Open this code URL", "Open code URL", "Open this QR/barcode URL in your default browser.")));
     let copy = maker.button("Copy", &maker.said("Copy this QR/barcode text", "Copy code text", "Copy this QR/barcode text to the clipboard."));

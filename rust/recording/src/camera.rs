@@ -136,7 +136,7 @@ pub fn device_input(device: &str, mac: bool) -> Args {
 }
 
 /// Some cameras need a few seconds to wake up.
-const FIRST_PICTURE: Duration = Duration::from_secs(15);
+pub(crate) const FIRST_PICTURE: Duration = Duration::from_secs(15);
 
 impl FfmpegCamera {
     /// Waits for the first picture, for FFmpeg also starts when it cannot open the camera.

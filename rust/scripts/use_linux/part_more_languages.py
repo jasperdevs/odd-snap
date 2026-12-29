@@ -39,10 +39,14 @@ def pages_in(t):
     parts = S.named(t.app.parts(window.title))
     size = saved(t, "UiScale") or 1
     lines = [part for part in parts if part.kind == "label" and part.is_shown and part.top > top + 60 * size and part.bottom - part.top < 40 * size]
-    # Ten in one column, with the same start.
-    from_left = [part for part in lines if part.right < left + 222 * size and part.left > left + 25 * size]
-    from_right = [part for part in lines if part.left > right - 222 * size and part.right < right - 25 * size]
-    side, found = ("left", from_left) if len(from_left) >= len(from_right) else ("right", from_right)
+    # Ten in one column, all as wide. What the page beside it has there has other edges.
+    columns = {}
+    for part in lines:
+        if part.right < left + 240 * size:
+            columns.setdefault(("left", part.left, part.right), []).append(part)
+        elif part.left > right - 240 * size:
+            columns.setdefault(("right", part.left, part.right), []).append(part)
+    (side, *_), found = max(columns.items(), key=lambda one: len(one[1]), default=(("left",), []))
     # The name of the app and its version are below.
     return [part.name for part in sorted(found, key=lambda part: part.top) if part.name != "OddSnap" and not re.fullmatch(r"v\d+\..*", part.name)], side, parts
 

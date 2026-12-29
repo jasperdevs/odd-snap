@@ -171,8 +171,10 @@ impl VideoRecorder {
         // In the background: pictures show the camera as soon as it is ready.
         let camera_options = sources.camera.map(|(open, options)| {
             let shared = shared.clone();
+            let began = std::time::Instant::now();
             std::thread::spawn(move || match open() {
                 Ok(camera) => {
+                    (shared.report)(Event::Log("recording.webcam-ready", &format!("{} ms", began.elapsed().as_millis())));
                     let mut place = shared.camera.lock().unwrap();
                     if !shared.stop.load(Ordering::Relaxed) {
                         *place = Some(camera);

@@ -1,6 +1,6 @@
 //! The tools with their shortcuts. Where the buttons of a preview are is in `buttons.rs`.
 
-use crate::look::{describe, empty, glyph, label, own_icon, soon, tip, to_middle};
+use crate::look::{describe, empty, glyph, label, own_icon, soon, stop_with_escape, tip, to_middle, turn};
 use crate::menus::{self, Line};
 use crate::page::At;
 use crate::window::{mark, with, Window};
@@ -71,7 +71,7 @@ impl Window {
         });
         for (row, tool) in rows.iter().zip(&shown.tools) {
             if let (Some(on), Some(switch)) = (row.on, &tool.switch) {
-                switch.set_active(on);
+                turn(switch, on);
                 if on {
                     tool.title.remove_css_class("dim-label");
                 } else {
@@ -308,6 +308,7 @@ fn drag_from(row: &gtk4::ListBoxRow, id: &'static str) {
             row.set_opacity(1.0);
         }
     });
+    stop_with_escape(&drag);
     row.add_controller(drag);
 }
 

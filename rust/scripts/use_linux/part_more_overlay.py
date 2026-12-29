@@ -352,7 +352,7 @@ def begin(t, **settings):
        "Tools turned off are nowhere on the bar or in More", "Fullscreen, Active window, Scrolling and Record can't be turned off, only moved", "Tools a new version adds go to the end of a changed order",
        "New tools Cut out, Blackout and Spotlight are turned on once in an old tool list", settings=QUIET)
 def _(t):
-    before = begin(t, ToolbarToolOrderIds=["sticker", "rect", "select", "blur", "ocr"], EnabledTools=["rect", "ocr", "sticker", "blur", "arrow"], ToolbarPinnedToolIds=["sticker", "blur", "_fullscreen", "ocr"])
+    before = begin(t, ToolbarToolOrderIds=["sticker", "rect", "select", "blur", "ocr"], EnabledTools=["select", "rect", "ocr", "sticker", "blur", "arrow"], ToolbarPinnedToolIds=["sticker", "blur", "_fullscreen", "ocr"])
     ends, places = on_the_top(["select", "sticker", "blur", "ocr", "_fullscreen"])
     bar = box(before, (400, 8, 1520, 61))
     close_to("the bar", bar, (ends[0], 16, ends[1], 60))
@@ -362,7 +362,7 @@ def _(t):
     rows_are(rows, ["Rectangle select", "Active window", "Scroll capture", "Record", "Arrow", "Black out", "Spotlight", "Cut out"])
     keys("esc")
     # Once they were seen, they stay as the user has them.
-    before = begin(t, **SEEN, EnabledTools=["rect", "arrow"], ToolbarPinnedToolIds=["rect"])
+    before = begin(t, **SEEN, EnabledTools=["select", "rect", "arrow"], ToolbarPinnedToolIds=["rect"])
     ends, places = on_the_top(["select", "rect"])
     close_to("the bar", box(before, (400, 8, 1520, 61)), (ends[0], 16, ends[1], 60))
     click(places["More tools"], 38)
@@ -375,7 +375,7 @@ def _(t):
 def _(t):
     ids = ["select", "rect", "_fullscreen", "_activeWindow", "_scrollCapture", "_record", "arrow"]
     # Without a tool that captures nothing could be captured any more.
-    before = begin(t, **SEEN, EnabledTools=["arrow"], ToolbarPinnedToolIds=ids)
+    before = begin(t, **SEEN, EnabledTools=["select", "arrow"], ToolbarPinnedToolIds=ids)
     ends, places = on_the_top(ids, has_more=False)
     close_to("the bar", box(before, (400, 8, 1520, 61)), (ends[0], 16, ends[1], 60))
     tips_are(before, places, ["Rectangle select", "Record", "Arrow", "Color", "Close"])
@@ -531,7 +531,7 @@ def _(t):
     _, places = on_the_top(ids)
     same("at first", chosen_in(places), ["Rectangle select"])
     for letter in "abcdefghijklmnopqrstuvwxyz":
-        if letter.upper() not in more.LETTERS and letter != "v":
+        if letter.upper() not in more.LETTERS and letter not in "vk":
             keys(letter, pause=0.03)
     time.sleep(0.2)
     same("after all letters that no drawing tool has", chosen_in(places), ["Rectangle select"])
@@ -556,7 +556,7 @@ def _(t):
         time.sleep(0.25)
         same(f"after {key}", chosen_in(places), [name])
     keys("esc")
-    begin(t, **SEEN, EnabledTools=["rect", "arrow"], ToolbarPinnedToolIds=["rect", "arrow"])
+    begin(t, **SEEN, EnabledTools=["select", "rect", "arrow"], ToolbarPinnedToolIds=["rect", "arrow"])
     _, places = on_the_top(["select", "rect", "arrow"])
     keys("2"), time.sleep(0.25)
     same("2 is Arrow, which is on", chosen_in(places), ["Arrow"])
@@ -644,14 +644,9 @@ def _(t):
             t.app.no_overlay()
         else:
             t.take((900, 500, 1000, 560))
-        wait(f"the setting for {name}", lambda: t.app.settings().get("DefaultCaptureMode") == number, 4)
+        wait(f"the setting for {name}", lambda: t.app.settings().get("LastCaptureMode") == number, 4)
+        same("the one to begin with is another setting", t.app.settings().get("DefaultCaptureMode"), 0)
         t.app.calm()
-        t.app.capture()
-        time.sleep(0.2)
-        place = "More tools" if name == "Center select" else name
-        true(f"the next one starts with {name}", is_blue(BAR[place] - 14, 38))
-        keys("esc")
-        t.app.no_overlay()
 
 
 @check("what was on the screen when it was frozen", "The screen is frozen before the capture screen shows, so open menus stay in the picture", "It is not in the taskbar (Capture", "It is not in Alt+Tab",
@@ -661,8 +656,10 @@ def _(t):
     with Panel(40), Page("plain", "A menu", "#c83c14", "240x160+600+400", "free"):
         t.app.capture()
         overlay = t.app.overlay()
-        for name in ("_NET_CLIENT_LIST", "_NET_CLIENT_LIST_STACKING"):
-            true(f"it is not in {name}, from which panels and Alt+Tab have their windows", overlay.handle not in numbers(root(), name))
+        # The window manager lists all it knows. These say what panels and Alt+Tab leave out.
+        state = numbers(object_of(overlay.handle), "_NET_WM_STATE")
+        for name in ("_NET_WM_STATE_SKIP_TASKBAR", "_NET_WM_STATE_SKIP_PAGER"):
+            true(f"it has {name}", atom(name) in state)
         same("it covers the panel too", overlay.area, (0, 0, W, H))
     # Both are closed now.
     t.take((500, 300, 940, 660))
@@ -720,13 +717,16 @@ def _(t):
         same("the size of the window", t.picture(count=2, seconds=10).size, (400, 300))
         true("it waited", time.time() - began > 2.7)
         t.app.calm()
+    # Openbox gives the keyboard back only to a window with a title bar.
+    with Windows({"has_title": True}) as windows:
         to_front(windows.handles[0])
         keys("alt+shift+s")
         wait("the capture screen", t.app.overlay, 7)
         time.sleep(0.4)
         began = time.time()
         tool("Active window")
-        same("the size from the bar", t.picture(count=3, seconds=10).size, (400, 300))
+        wide, high = t.picture(count=3, seconds=10).size
+        true(f"the size from the bar: {wide}, {high}", 400 <= wide < 440 and 300 <= high < 360)
         true(f"it waited again: {time.time() - began:.1f} s", time.time() - began > 2.7)
 
 
@@ -746,7 +746,10 @@ def _(t):
         shutil.rmtree(CAPTURES, ignore_errors=True)
         t.app.capture()
         t.take((400, 300, 1919, 900))
-        left, top, right, bottom = place_of(t.picture())
+        # The title bar of the page is not of its picture.
+        picture = t.picture()
+        left, top, right, bottom = place_of(picture.crop((0, 40, picture.width, picture.height)))
+        top -= 40
         true(f"{across}:{down} at the edge is {(left, top, right, bottom)}", left >= 0 and top >= 0 and abs((right - left) / (bottom - top) - across / down) < 0.02)
         close_to("it still grows around the same point", ((left + right) / 2, (top + bottom) / 2), (400, 300), 1)
         true("as large as there is room", left <= 2 or top <= 2)
@@ -778,7 +781,8 @@ def outline(*points):
 def _(t):
     before = screen()
     t.app.capture()
-    t.take(FREE)
+    drag(*FREE)
+    time.sleep(0.4)
     keys("enter")
     t.app.no_overlay()
     same("a rectangle first", place_of(t.picture()), FREE)
@@ -952,12 +956,26 @@ def _(t):
 # Changing an area before it is captured
 
 def small_bar(t):
-    """The bar beside the area."""
-    return wait("the bar beside the area", lambda: next((one for one in t.app.small_ones() if 36 <= one.size[1] <= 44 and one.size[0] > 80), None), 4)
+    """The bar beside the area. It is drawn into the capture screen."""
+    _, (_, top, _, bottom), button, _ = wait("the bar beside the area", t.app.area_bar, 4)
+    seen = pixels(screen((0, top, W, bottom))).astype(int)
+    back = seen[2, button[0]]
+
+    def end(at, by):
+        # Above the button nothing is written, and in the middle the corners are not round.
+        for row in (2, 20):
+            while 0 <= at + by < W and abs(seen[row, at + by] - back).max() <= 6:
+                at += by
+        return at
+
+    area = end(button[0] - 2, -1), top, end(button[2] + 2, 1) + 1, bottom
+    return SimpleNamespace(area=area, size=(area[2] - area[0], bottom - top), button=button)
 
 
 def size_on(t):
-    return re.findall(r"\d+", " ".join(word for word, _ in t.app.said(small_bar(t))))[:2]
+    bar = small_bar(t)
+    left, top, _, bottom = bar.area
+    return re.findall(r"\d+", " ".join(word for word, _ in words((left + 4, top + 2, bar.button[0] - 2, bottom - 2))))[:2]
 
 
 @check("grabbing and stretching an area", "Handles can be grabbed within 11 px of the edge", "It can't get smaller than 16 px, unless it already was", "It stays inside the capture screen", "Other keys do nothing", "The size on the bar updates while dragging",
@@ -1081,12 +1099,9 @@ def _(t):
     same("its width with other numbers", small_bar(t).size[0], right - left)
     left, top, right, bottom = small_bar(t).area
     # Cancel is at its right end, Capture is left of it.
-    known = {one.handle for one in t.app.windows()}
     move(right - 21, top + 20), move(right - 20, top + 20)
-    tip = wait("a tip", lambda: next((one for one in t.app.windows() if one.handle not in known), None), 3)
-    time.sleep(0.2)
-    said = " ".join(word for word, _ in words(tip.area))
-    true(f"it is the name with its key: {said!r}", bare("Cancel (Esc)") == bare(said) or difflib.SequenceMatcher(None, bare(said), bare("Cancel (Esc)")).ratio() > 0.8)
+    around = (right - 120, top - 60, right + 100, top - 2), (right - 120, bottom + 2, right + 100, bottom + 60)
+    wait("the tip Cancel (Esc)", lambda: any(find_words("Cancel (Esc)", words(place)) for place in around), 4)
     for at in (right - 20, right - 70):
         move(at, top + 20), mouse_down()
         move(at, top + 200), mouse_up()
@@ -1231,7 +1246,10 @@ def _(t):
     quick = Quick(t)
     true("the toolbar covers the page", differs(screen(quick.window.area), page_picture(quick.window.area)) > 0.5)
     quick.click(USUAL_ACTIONS.index("Fullscreen capture"))
-    same("the page, also where the toolbar was", place_of(t.picture()), (0, 0, W, H))
+    picture = t.picture()
+    same("all of the screen", picture.size, (W, H))
+    # The title bar has another color while something else has the keyboard.
+    same("the page, also where the toolbar was", place_of(picture.crop((0, 24, W, H))), (0, 24, W, H))
 
 
 # Afterwards

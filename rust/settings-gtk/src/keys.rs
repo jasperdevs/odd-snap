@@ -81,6 +81,23 @@ pub fn listen(button: &gtk4::Button, heard: impl Fn(Heard) -> bool + 'static) {
     button.add_controller(events);
 }
 
+/// Calls `stop` with the button once the user has left it. The system takes the keyboard from the window for a moment when
+/// a shortcut of the app is pressed, and that can be the new one for this button, which `takes_shortcut` tells about.
+pub fn when_gone(button: &gtk4::Button, stop: impl Fn(&gtk4::Button) + Clone + 'static) {
+    let focus = gtk4::EventControllerFocus::new();
+    focus.connect_leave(move |focus| {
+        let Some(button) = focus.widget().and_downcast::<gtk4::Button>() else { return };
+        let stop = stop.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(150), move || {
+            let is_in_front = button.root().and_downcast::<gtk4::Window>().is_some_and(|window| window.is_active());
+            if !(is_in_front && button.has_focus()) {
+                stop(&button);
+            }
+        });
+    });
+    button.add_controller(focus);
+}
+
 /// For a shortcut that the app has taken from the system, so the window does not hear its keys.
 pub fn takes_shortcut(modifiers: u32, key: u32) -> bool {
     let mut mine = false;
@@ -107,9 +124,14 @@ impl Window {
             with(|window| mine = window.heard(what));
             mine
         });
-        let focus = gtk4::EventControllerFocus::new();
-        focus.connect_leave(|_| with(Window::stop_hearing));
-        button.add_controller(focus);
+        when_gone(button, |button| {
+            with(|window| {
+                // Another one can wait for keys by now.
+                if window.hearing.borrow().as_ref().is_some_and(|hearing| hearing.button == *button) {
+                    window.stop_hearing();
+                }
+            });
+        });
     }
 
     pub fn hear(&self, tool: &'static str, button: &gtk4::Button) {

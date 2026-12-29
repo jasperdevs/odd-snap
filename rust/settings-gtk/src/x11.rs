@@ -55,6 +55,26 @@ pub fn keep_above(window: &gtk4::Window) {
     let _ = send();
 }
 
+/// Once the window manager has the window, and has put it somewhere. Before that it would forget another place.
+pub fn when_managed(window: &gtk4::Window, run: impl Fn(&gtk4::Window) + 'static) {
+    let (window, tries) = (window.clone(), std::cell::Cell::new(0));
+    let is_managed = |number: u32| {
+        let (server, _) = x11rb::connect(None).ok()?;
+        let state = server.get_property(false, number, atom(&server, "WM_STATE")?, AtomEnum::ANY, 0, 1).ok()?.reply().ok()?;
+        (state.type_ != 0).then_some(())
+    };
+    gtk4::glib::timeout_add_local(std::time::Duration::from_millis(30), move || {
+        tries.set(tries.get() + 1);
+        let number = number(&window) as u32;
+        // Some managers do not say it.
+        if number != 0 && is_managed(number).is_none() && tries.get() < 50 {
+            return gtk4::glib::ControlFlow::Continue;
+        }
+        run(&window);
+        gtk4::glib::ControlFlow::Break
+    });
+}
+
 /// In the middle of the monitor with the mouse, as far as the panels of the desktop leave it free.
 pub fn to_middle(window: &gtk4::Window) {
     let number = number(window) as u32;

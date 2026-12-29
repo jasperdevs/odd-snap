@@ -7,7 +7,7 @@ use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
 use crate::image::Image;
 use crate::labels;
-use crate::readable::Readable;
+use crate::readable::{Readable, Role};
 use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
 use crate::text::{Fonts, Style};
 
@@ -244,7 +244,11 @@ impl Controls {
             has_focus: self.focused == Some(i),
             ..Readable::default()
         };
-        self.buttons.iter().enumerate().map(one).collect()
+        // After the buttons, which are chosen by their number.
+        let end = self.buttons.first().map_or(self.area.right(), |(_, place)| place.x);
+        let words = Rect::new(self.status_x() - corner.x, self.area.y - corner.y, end - self.status_x(), self.area.h);
+        let status = (!self.status.is_empty()).then(|| Readable::new(Role::Text, &self.status, "", words));
+        self.buttons.iter().enumerate().map(one).chain(status).collect()
     }
 
     /// Where the user put it, if they did.
@@ -396,6 +400,8 @@ mod tests {
         let buttons = c.readable(Point { x: c.area.x, y: c.area.y });
         assert_eq!((buttons[0].name.as_str(), buttons[0].shortcut.as_str(), buttons[0].has_focus, buttons[1].has_focus), ("take", "Esc", true, false));
         assert!(buttons.iter().all(|button| Rect::new(0, 0, c.area.w, c.area.h).contains(button.middle())));
+        let words: Vec<_> = buttons.iter().filter(|part| part.role == Role::Text).map(|part| part.name.as_str()).collect();
+        assert_eq!(words, [c.status.as_str()]);
         c.pointer_pressed(Point { x: 0, y: 0 });
         assert!(!c.lose_keyboard());
         c.step(false);

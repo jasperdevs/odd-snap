@@ -62,17 +62,21 @@ def _(t):
 @check("a capture while the settings are open", "Settings and other windows are in screenshots by default", "With that setting off, they are left out")
 def _(t):
     t.app.run("settings")
-    at_x, at_y = t.app.window(SETTINGS, 12).middle
+    t.app.window(SETTINGS, 12)
+    # The window manager puts it in its place first.
     time.sleep(0.8)
+    at_x, at_y = t.app.window(SETTINGS).middle
     area = (at_x - 60, at_y - 40, at_x + 60, at_y + 40)
     was = screen(area)
     t.app.capture()
     t.take(area)
-    true("the settings are in the picture", differs(t.picture(), was) < 0.02 and differs(t.picture(), page_picture(area)) > 0.5)
+    to_screen, to_page = differs(t.picture(), was), differs(t.picture(), page_picture(area))
+    true(f"the settings at {area} are in the picture: {to_screen:.2f} is not as on the screen, {to_page:.2f} not as the page", to_screen < 0.02 and to_page > 0.5)
     t.app.start({"ShowOddSnapUiInScreenshots": False})
     t.app.run("settings")
-    at_x, at_y = t.app.window(SETTINGS, 12).middle
+    t.app.window(SETTINGS, 12)
     time.sleep(0.8)
+    at_x, at_y = t.app.window(SETTINGS).middle
     t.app.capture()
     area = (at_x - 60, at_y - 40, at_x + 60, at_y + 40)
     t.take(area)
@@ -83,8 +87,8 @@ def _(t):
 @check("a capture while an editor asks about its changes")
 def _(t):
     file = WORK / "asked.png"
-    plain((700, 460), "white", file)
-    editor = Editor(t, file, (255, 255, 255))
+    plain((700, 460), (60, 120, 200), file)
+    editor = Editor(t, file, (60, 120, 200))
     editor.tool("Rectangle")
     editor.drag(100, 100, 300, 240)
     editor.window.close()
@@ -102,8 +106,9 @@ def _(t):
 @check("the file of an open editor is deleted, and then saved")
 def _(t):
     file = WORK / "gone.png"
-    plain((700, 460), "white", file)
-    editor = Editor(t, file, (255, 255, 255))
+    # Not white, as the bar above it is.
+    plain((700, 460), (60, 120, 200), file)
+    editor = Editor(t, file, (60, 120, 200))
     editor.tool("Black out")
     editor.drag(290, 190, 410, 270)
     file.unlink()

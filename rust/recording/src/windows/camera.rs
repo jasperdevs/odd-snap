@@ -1,9 +1,10 @@
 //! Reads a camera with the part of Windows that shares it with other apps.
 
-use crate::camera::Camera;
+use crate::camera::{Camera, FIRST_PICTURE};
 use crate::windows::sound::Device;
 use crate::{Error, Result, Size};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use windows::core::{Interface, HSTRING};
 use windows::Devices::Enumeration::{DeviceClass, DeviceInformation};
 use windows::Foundation::TypedEventHandler;
@@ -84,9 +85,18 @@ impl WindowsCamera {
         }))?;
         let camera = Self { capture, reader, arrived, newest };
         match camera.reader.StartAsync()?.join()? {
-            MediaFrameReaderStartStatus::Success => Ok(camera),
-            status => Err(Error::new(format!("The camera could not start ({}).", status.0))),
+            MediaFrameReaderStartStatus::Success => {}
+            status => return Err(Error::new(format!("The camera could not start ({}).", status.0))),
         }
+        // Windows also says yes for one that then never gives a picture.
+        let end = Instant::now() + FIRST_PICTURE;
+        while camera.newest.lock().unwrap().1.is_empty() {
+            if Instant::now() > end {
+                return Err(Error::new("The camera gave no picture."));
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Ok(camera)
     }
 }
 

@@ -431,11 +431,12 @@ def _(t):
         true("it goes on", copy.is_running() and copy.windows("Edit picture"))
         user32.ShowWindow(editor.handle, 9)
         setup.bring(editor.handle)
-        # The first one lets go of the rectangle.
-        keys("esc")
-        time.sleep(0.4)
-        if not copy.windows(title):
+        # The first ones let go of the rectangle and of its tool.
+        for _ in range(4):
             keys("esc")
+            time.sleep(0.5)
+            if copy.windows(title):
+                break
         copy.window(title)
         setup.press(tools, "Discard", title)
         copy.no_window("Edit picture")
@@ -616,7 +617,7 @@ def _(t):
 @check("the demo without animations from the About page", "With animations off each demo step is a still picture", "The demo shows your real capture shortcut")
 def _(t):
     with World(t):
-        t.app.start(QUIET_START | editor.READS | {"HotkeyModifiers": 3, "HotkeyKey": 0x4B})
+        t.app.start(QUIET_START | reading.READ | {"HotkeyModifiers": 3, "HotkeyKey": 0x4B})
         setup.open_about(t)
         t.app.press("How it works", window=SETTINGS)
         setup.bring(t.app.window(setup.HOW).handle)
@@ -706,9 +707,14 @@ class Programs:
         self.t.app.stop()
         self.end_stands()
         self.folder = Path(self.t.app.program).parent
-        shutil.rmtree(STANDS, ignore_errors=True)
-        (STANDS / "temp").mkdir(parents=True)
-        (STANDS / "bin").mkdir()
+        # A program that was stopped just now still has its file for a moment.
+        for _ in range(40):
+            shutil.rmtree(STANDS, ignore_errors=True)
+            if not STANDS.exists():
+                break
+            time.sleep(0.25)
+        (STANDS / "temp").mkdir(parents=True, exist_ok=True)
+        (STANDS / "bin").mkdir(exist_ok=True)
         self.line = socket.create_server(("127.0.0.1", 0))
         port = WORK / "stands.port"
         port.write_text(str(self.line.getsockname()[1]))
@@ -942,7 +948,7 @@ def _(t):
         open_page(t, programs)
         page_says(t, "Not installed")
         button = row_label(t, "FFmpeg", "Install")
-        same("Python too", row_label(t, "Python", "Install").name, "Install")
+        row_label(t, "Python", "Install")
         # A double click is not an install that is cancelled at once.
         button.click(times=2)
         says(t, "Installing FFmpeg", "This can take a minute. You can keep working.")
@@ -1436,7 +1442,7 @@ def _(t):
         has_label(t, ARGOS_BUTTON, "Install")
 
 
-@check("Google Translate", "Google's own error text is shown", "To: the app language by default", "From: Auto-detect by default", settings=reading.READ | {"TranslationModel": 1, "GoogleTranslateApiKey": "my key"})
+@check("Google Translate", "Google's own error text is shown", "To: the app language by default", "From: Auto-detect by default", errors=True, settings=reading.READ | {"TranslationModel": 1, "GoogleTranslateApiKey": "my key"})
 def _(t):
     host = "translation.googleapis.com"
     with World(t, {host: (200, said(data={"translations": [{"translatedText": "Bonjour"}]}))}) as world:
