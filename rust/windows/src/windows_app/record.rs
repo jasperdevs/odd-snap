@@ -403,6 +403,9 @@ pub(super) fn is_writing(app: &App) -> bool {
 
 /// `end`, and waits until everything is written.
 pub(super) fn leave(app: &App) {
+    // A recording that is still edited only goes into history. Its threads draw until its window is closed.
+    app.leaving.set(true);
+    super::edit::close_all(app);
     end(app);
     if app.hurries.get() {
         return;

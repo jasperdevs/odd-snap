@@ -111,7 +111,7 @@ jobs:
         if: success() || failure()
         run: scripts/looks.ps1 -New (Get-Item "$env:GITHUB_WORKSPACE/packages/*-Portable-*.zip").FullName -Pictures "$env:GITHUB_WORKSPACE/pictures/looks"
       - name: The same steps in 0.11.4 and here
-        timeout-minutes: 15
+        timeout-minutes: 25
         if: success() || failure()
         run: |
           $new = (Get-Item "$env:GITHUB_WORKSPACE/packages/*-Portable-*.zip").FullName

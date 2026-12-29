@@ -89,6 +89,13 @@ $list = [System.Windows.Forms.ListBox]@{ Dock = 'Fill'; Font = [System.Drawing.F
 $form.Controls.Add($list)
 $form.ShowDialog()
 '@ | Set-Content $page
+Add-Type -AssemblyName System.Drawing
+$picture = [System.Drawing.Bitmap]::new(1000, 600)
+$graphics = [System.Drawing.Graphics]::FromImage($picture)
+$graphics.Clear([System.Drawing.Color]::FromArgb(238, 243, 250))
+foreach ($n in 0..14) { $graphics.DrawString("Row $n of a picture with words that can be blurred, blacked out or read", [System.Drawing.Font]::new('Segoe UI', 14), [System.Drawing.Brushes]::DimGray, 20, 10 + 39 * $n) }
+$picture.Save("$work\picture.png")
+$graphics.Dispose(); $picture.Dispose()
 $behind = Start-Process pwsh -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', $page -PassThru
 Start-Sleep 5
 
@@ -234,6 +241,62 @@ foreach ($version in 'old', 'new') {
         Save-Look '25-long-page-done' 3
         $pin = Find-Part 'Pin on top'
         if ($pin) { Click-At @pin; Save-Look '26-pinned' 1.5; Click-At 750 420 -Right; Save-Look '27-menu-of-pin' }
+    }
+    Step 'every tool of the editor' {
+        Copy-Item "$work\picture.png" "$work\$version-picture.png"
+        $before = (Get-FileHash "$work\$version-picture.png").Hash
+        $began = Get-Date
+        Start-Process $program -ArgumentList 'edit', "`"$work\$version-picture.png`"" -Wait
+        Start-Sleep 2.5
+        $at = 540
+        # Rectangle, circle, line, arrow, curved arrow, draw.
+        foreach ($tool in 'R', 'O', 'L', 'A', 'J', 'D') { Press ([byte][char] $tool); Start-Sleep -Milliseconds 150; Drag $at 300 ($at + 100) 370; $at += 145; Start-Sleep -Milliseconds 150 }
+        $at = 540
+        # Highlight, black out, blur, eraser, ruler.
+        foreach ($tool in 'H', 'X', 'B', 'E', 'U') { Press ([byte][char] $tool); Start-Sleep -Milliseconds 150; Drag $at 430 ($at + 100) 490; $at += 145; Start-Sleep -Milliseconds 150 }
+        Save-Look '30-tools'
+        Press ([byte][char] 'N'); foreach ($x in 560, 620, 680) { Click-At $x 580; Start-Sleep -Milliseconds 700 }
+        Press ([byte][char] 'G'); Click-At 800 580; Start-Sleep -Milliseconds 300
+        Press ([byte][char] 'T'); Click-At 950 570; Start-Sleep -Milliseconds 400
+        foreach ($key in 'HELLO'.ToCharArray()) { Press ([byte] $key); Start-Sleep -Milliseconds 40 }
+        Save-Look '31-typing'
+        Press 0x1B
+        Press ([byte][char] 'V')
+        Click-At 1350 700
+        Save-Look '32-steps-and-text'
+        foreach ($n in 1..3) { Press 0x11, 0x5A; Start-Sleep -Milliseconds 100 }
+        Save-Look '33-undone'
+        foreach ($n in 1..3) { Press 0x11, 0x59; Start-Sleep -Milliseconds 100 }
+        # The rectangle: 20 to the right with the keys, then a copy, which is turned around.
+        Click-At 540 335; Start-Sleep -Milliseconds 300
+        foreach ($n in 1..2) { Press 0x10, 0x27; Start-Sleep -Milliseconds 100 }
+        Press 0x11, 0x44
+        Save-Look '34-moved-and-copied'
+        Press 0x2E
+        Press ([byte][char] 'M'); Save-Look '35-emoji' 1.5; Write-Parts '35-emoji'; Press 0x1B
+        Press ([byte][char] 'S'); Drag 900 640 1200 740; Save-Look '36-spotlight'
+        Press 0x11, 0x5A
+        foreach ($what in @('37-turn', 'Rotate or flip'), @('38-size', 'Resize'), @('39-add', 'Add a picture')) {
+            $button = Find-Part $what[1]
+            if ($button) { Click-At @button; Save-Look $what[0] 1.5; Write-Parts $what[0]; Press 0x1B; Start-Sleep -Milliseconds 400 }
+        }
+        Press 0x11, 0x42; Save-Look '40-background' 2; Write-Parts '40-background'; Press 0x1B; Start-Sleep -Milliseconds 500
+        Press ([byte][char] 'C'); Start-Sleep -Milliseconds 300; Drag 560 280 1300 700; Save-Look '41-crop'; Press 0x0D; Save-Look '42-cropped'
+        Press 0x11, 0x5A
+        foreach ($n in 1..3) { Press 0x11, 0xBB; Start-Sleep -Milliseconds 100 }
+        Save-Look '43-larger'
+        Press 0x11, 0x30
+        Press 0x11, 0x53
+        Save-Look '44-saved' 2.5
+        $made = Get-ChildItem $HOME -Filter *.png -Recurse -ErrorAction Ignore | Where-Object LastWriteTime -gt $began | Where-Object FullName -notmatch 'AppData|thumb' | Sort-Object LastWriteTime | Select-Object -Last 1
+        Write-Host "$version saved the edited picture as a new file: $([bool] $made). The picture itself is the same: $($before -eq (Get-FileHash "$work\$version-picture.png").Hash)."
+        if ($made) {
+            Copy-Item $made.FullName (Join-Path $Pictures "45-file-$version.png")
+            Start-Process $program -ArgumentList 'edit', "`"$($made.FullName)`"" -Wait
+            Start-Sleep 2.5
+            Press ([byte][char] 'V'); Click-At 700 300
+            Save-Look '46-opened-again'
+        }
     }
     Stop-All
     Get-ChildItem $folder -Filter *.log -Recurse | Get-Content | Select-String 'WARN|ERROR|perf' | ForEach-Object { "$version $($_.Line)" }

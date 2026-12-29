@@ -300,9 +300,6 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         small::close_all();
         recent::close();
         quick_bar::close();
-        // A recording that is still edited only goes into history.
-        app.leaving.set(true);
-        edit::close_all(&app);
         app.updates.stop();
         app.stop.cancel();
         upload::stop_test(&app);

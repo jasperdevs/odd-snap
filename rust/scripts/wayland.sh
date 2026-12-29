@@ -67,14 +67,8 @@ look() {
 }
 drag() { timeout 20 "$here/desktop.py" drag "$@"; }
 escape() { timeout 20 "$here/desktop.py" keys 1; sleep 1; }
-# Alt+Shift+S, as the desktop itself passes it on.
-shortcut() {
-    if [ "$desktop" = gnome ]; then
-        timeout 20 "$here/desktop.py" keys 56 42 31
-    else
-        gdbus call --session --dest org.kde.kglobalaccel --object-path /component/oddsnap --method org.kde.kglobalaccel.Component.invokeShortcut rect
-    fi
-}
+# Alt+Shift+S
+shortcut() { timeout 20 "$here/desktop.py" keys 56 42 31; }
 
 gsettings set org.gnome.desktop.interface toolkit-accessibility true || true
 if [ "$desktop" = gnome ]; then
@@ -86,7 +80,7 @@ look 0-desktop 2
 mkdir -p "$XDG_DATA_HOME/applications" "$XDG_RUNTIME_DIR/app"
 cp "$program" "$XDG_RUNTIME_DIR/app/oddsnap"
 program="$XDG_RUNTIME_DIR/app/oddsnap"
-printf '[Desktop Entry]\nType=Application\nName=OddSnap\nExec="%s"\n' "$program" > "$XDG_DATA_HOME/applications/com.jasperdevs.oddsnap.desktop"
+printf '[Desktop Entry]\nType=Application\nName=OddSnap\nExec="%s"\nIcon=com.jasperdevs.oddsnap\n' "$program" > "$XDG_DATA_HOME/applications/com.jasperdevs.oddsnap.desktop"
 data="$XDG_CONFIG_HOME/OddSnap Rust test"
 mkdir -p "$data"
 echo '{"HasCompletedSetup":true,"WriteDiagnosticLogs":true,"AdjustRecordingArea":false,"RecordingCountdownSeconds":0}' > "$data/settings.json"
@@ -107,6 +101,10 @@ timeout 30 "$here/desktop.py" push Allow; look 4-allowed 4
 escape
 "$program" fullscreen; look 5-whole-screen 4
 sleep 5
+if [ "$desktop" = kde ]; then
+    echo "KDE knows these shortcuts:"
+    gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel --method org.kde.KGlobalAccel.allActionsForComponent "['oddsnap', '', '', '']" | cut -c1-600
+fi
 shortcut; look 6-capture 4
 drag 300 250 900 650; look 7-captured 3
 sleep 6
