@@ -1517,15 +1517,15 @@ def _(t):
     true(f"the list of the C# app: {wanted[:3]}", len(wanted) >= 40)
     t.app.press("Translate from", window=reading.WINDOW, kind="button")
     seen, same_again = [], 0
-    for _ in range(40):
+    for _ in range(90):
         # A list that is closed tells its own choice too.
         now = [part.name for part in t.app.parts() if part.kind == "list item" and part.is_shown and part.name != "Local model"]
         new = [name for name in now if name not in seen]
         seen += new
         same_again = 0 if new else same_again + 1
-        if same_again > 2 and seen:
+        if same_again > 4 and seen:
             break
-        keys(*["down"] * 6, pause=0.03)
+        keys("down", "down", "down", pause=0.03)
         time.sleep(0.15)
     same("the languages", sorted(seen), sorted({name for _, name in wanted} | {"Auto-detect"}))
     same("the first one", seen[0], "Auto-detect")

@@ -439,6 +439,8 @@ def borrow(part, names, without=(), **other):
         new, CHECKS[before:] = {one.name: one for one in CHECKS[before:]}, []
         module.__dict__.update(SAME_HERE)
         _taken[name] = module, new
+        if hasattr(module, "Editor"):
+            module.Editor.K = round(scale()) if sys.platform == "darwin" else 1
     module.__dict__.update(other)
     lines = features()
     for one_name in names:

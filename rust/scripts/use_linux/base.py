@@ -1590,6 +1590,10 @@ class App:
                     click(*window.middle)
                     keys("esc")
                 elif window.title == "Discard changes?":
+                    # It can be behind the page after a random click.
+                    if front() != window.handle:
+                        ask_window(window.handle, "_NET_ACTIVE_WINDOW", 2, X.CurrentTime, 0)
+                        time.sleep(0.3)
                     keys("enter")
                 elif window.kind == "managed":
                     window.close()

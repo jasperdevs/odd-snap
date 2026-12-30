@@ -333,7 +333,7 @@ class Pane:
             self.see(name, LIST).click()
             time.sleep(0.4)
             if n == 0 and not is_long:
-                labels = [one[0] for one in sorted(choices, key=lambda one: one[2])]
+                labels = list(dict.fromkeys(one[0] for one in sorted(choices, key=lambda one: one[2])))
                 found = [part.name for part in self.t.app.parts(SETTINGS) if part.kind == "label" and part.path not in before and part.name in labels]
                 same(f"the list of {name}", found, labels)
             keys("home", *["down"] * place, "enter", pause=0.04)

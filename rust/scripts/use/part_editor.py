@@ -139,6 +139,8 @@ def editors(t):
 class Editor:
     """The editor with this picture. Places are counted in pixels of the picture."""
     saved_at = 0
+    # How many pixels of the screen are one in the small menus: 2 on a sharp Mac screen.
+    K = 1
 
     def __init__(self, t, picture, start):
         self.t, self.picture = t, picture
@@ -266,22 +268,25 @@ class Editor:
     def colors(self):
         """Opens the colors. Where they are: left, top."""
         button = self.press("Color")
-        x, _, w, _ = self.client
-        self.popup = min(max(button.middle[0] - 128, x + 8), x + w - 8 - 256), button.bottom + 12
+        x, y, w, h = self.client
+        # In a low window it goes over the button, to stay above the bar at the bottom.
+        top = min(button.bottom + 12 * self.K, y + h - 388 * self.K)
+        self.popup = min(max(button.middle[0] - 128 * self.K, x + 8 * self.K), x + w - 264 * self.K), top
         return self.popup
 
     def below_text_button(self, name, wide, high):
         """Opens what belongs to this button of the bar for text: under the bar, or above it when there is no room. Where it is."""
         button = self.press(name)
         x, y, w, h = self.client
-        top = button.bottom + 16
-        if top + high > y + h - 64 - 8:
-            top = max(y + 8, button.top - 16 - high)
-        self.popup = max(x + 8, min(button.left, x + w - wide - 8)), top
+        wide, high, k = wide * self.K, high * self.K, self.K
+        top = button.bottom + 16 * k
+        if top + high > y + h - 72 * k:
+            top = max(y + 8 * k, button.top - 16 * k - high)
+        self.popup = max(x + 8 * k, min(button.left, x + w - wide - 8 * k)), top
         return self.popup
 
     def in_popup(self, x, y, button="left"):
-        click(self.popup[0] + x, self.popup[1] + y, button)
+        click(self.popup[0] + x * self.K, self.popup[1] + y * self.K, button)
         time.sleep(0.12)
 
     def hue(self, degrees):
@@ -556,11 +561,11 @@ def _(t):
     dot = e.button("Color").middle
     x, y = e.colors()
     close("the dot starts red", at(screen((*dot, dot[0] + 1, dot[1] + 1)), 0, 0), RED, 3)
-    drag(x + 20, y + 182, x + 12 + 155, y + 182, release=False)
+    drag(x + 20 * e.K, y + 182 * e.K, x + 167 * e.K, y + 182 * e.K, release=False)
     time.sleep(0.2)
     close("the dot is blue while dragging", at(screen((*dot, dot[0] + 1, dot[1] + 1)), 0, 0), BLUE, 8)
     mouse_up()
-    drag(x + 200, y + 40, x + 243, y + 12 + 76, release=False)
+    drag(x + 200 * e.K, y + 40 * e.K, x + 243 * e.K, y + 88 * e.K, release=False)
     time.sleep(0.2)
     close("and darker in the square", at(screen((*dot, dot[0] + 1, dot[1] + 1)), 0, 0), (0, 0, 128), 8)
     mouse_up()
@@ -605,7 +610,7 @@ def _(t):
     e.draw(60, 160, 260, 160)
     e.pick(150, 100)
     x, y = e.colors()
-    drag(x + 20, y + 182, x + 12 + 155, y + 182)
+    drag(x + 20 * e.K, y + 182 * e.K, x + 167 * e.K, y + 182 * e.K)
     keys("esc")
     time.sleep(0.2)
     close("it is blue", at(e.seen(), 150, 100), BLUE, 8)
@@ -1383,7 +1388,7 @@ def emojis(e):
     """Opens the list. Left and top of it."""
     button = e.press("Emoji")
     x, _, w, _ = e.client
-    e.popup = x + w // 2 - 166, button.bottom + 12
+    e.popup = x + w // 2 - 166 * e.K, button.bottom + 12 * e.K
     return e.popup
 
 
@@ -1393,8 +1398,8 @@ def _(t):
     e.press("Line")
     move(*e.at(10, 390))
     time.sleep(0.2)
-    inside = lambda: screen((e.popup[0] + 60, e.popup[1] + 60, e.popup[0] + 260, e.popup[1] + 190))
-    e.popup = e.client[0] + e.client[2] // 2 - 166, e.button("Emoji").bottom + 12
+    inside = lambda: screen((e.popup[0] + 60 * e.K, e.popup[1] + 60 * e.K, e.popup[0] + 260 * e.K, e.popup[1] + 190 * e.K))
+    e.popup = e.client[0] + e.client[2] // 2 - 166 * e.K, e.button("Emoji").bottom + 12 * e.K
     before = inside()
     emojis(e)
     move(*e.at(10, 390))
@@ -1421,7 +1426,7 @@ def _(t):
 def _(t):
     e = opened(t)
     emojis(e)
-    move(e.popup[0] + 24, e.popup[1] + 64)
+    move(e.popup[0] + 24 * e.K, e.popup[1] + 64 * e.K)
     wheel(-1)
     time.sleep(0.2)
     e.in_popup(24, 64)
@@ -1738,7 +1743,7 @@ def _(t):
     e = opened(t, choices={"FavoriteFonts": ["Verdana"]})
     typing(e, "abc")
     fonts(e)
-    move(e.popup[0] + 80, e.popup[1] + 64)
+    move(e.popup[0] + 80 * e.K, e.popup[1] + 64 * e.K)
     wheel(40)
     e.in_popup(80, 64)
     keys("enter")
@@ -1770,7 +1775,7 @@ def _(t):
 
     def row(n, down=None):
         def act(e):
-            move(e.popup[0] + 80, e.popup[1] + 64)
+            move(e.popup[0] + 80 * e.K, e.popup[1] + 64 * e.K)
             wheel(120)
             time.sleep(0.15)
             if down:

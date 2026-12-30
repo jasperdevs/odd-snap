@@ -1501,8 +1501,8 @@ Not counted above. Copy them only on purpose.
 - [x] It fades in: 140 ms, or 100 ms when only its text is swapped (UI/ToastWindow.xaml.cs:2269; W/M/L) seen: W
 - [x] Fade-out can be turned on; it is off by default (Models/AppSettings.cs:295; W/M/L) seen: W
 - [x] Fade-out length is 1 to 10 seconds, 1 by default (UI/ToastWindow.Static.cs:33; W/M/L) seen: W/L
-- [x] Without fade-out it slides away in 150 ms (UI/ToastWindow.xaml.cs:2377; W/M/L) seen: W/L
-- [x] It slides off to its own side, or up for the top corners (UI/ToastWindow.xaml.cs:2592; W/M/L) seen: W/L
+- [x] Without fade-out it slides away in 150 ms (UI/ToastWindow.xaml.cs:2377; W/M/L) seen: W/M/L
+- [x] It slides off to its own side, or up for the top corners (UI/ToastWindow.xaml.cs:2592; W/M/L) seen: W/M/L
 - [x] If another screen is in the way it moves only 40 px and fades (UI/ToastWindow.xaml.cs:2430; W/M/L) seen: W
 - [x] It moves to the right spot again when the scaling of the screen changes (UI/ToastWindow.xaml.cs:201; W/M/L) seen: W/L
 - [~] A preview can be made ready while the area is still being chosen, so it shows faster (App/App.Toast.Windows.cs:10; W)
@@ -3506,9 +3506,9 @@ Not counted above. Copy them only on purpose.
 - [x] Not used for stickers (App/App.Capture.Handlers.cs:320; W/M/L) seen: W/L
 - [x] If it fails: "Private info was not hidden", and the picture is not uploaded (App/App.Capture.Handlers.cs:101; W/M/L) seen: L
 - [x] Finds email addresses (Services/PrivateInfoFinder.cs:107; W/M/L) seen: W/M/L
-- [x] Finds known secret keys, such as sk-, ghp_, AKIA (Services/PrivateInfoFinder.cs:110; W/M/L) seen: W/L
+- [x] Finds known secret keys, such as sk-, ghp_, AKIA (Services/PrivateInfoFinder.cs:110; W/M/L) seen: W/M/L
 - [x] Finds what follows words like password, PIN, token, in English, German, Spanish and French (Services/PrivateInfoFinder.cs:113; W/M/L) seen: W/M/L
-- [x] Finds long random codes of 24 letters or more (Services/PrivateInfoFinder.cs:116; W/M/L) seen: W/L
+- [x] Finds long random codes of 24 letters or more (Services/PrivateInfoFinder.cs:116; W/M/L) seen: W/M/L
 - [x] Finds bank account numbers (IBAN) (Services/PrivateInfoFinder.cs:119; W/M/L) seen: W/M/L
 - [x] Finds card numbers that pass the check digit (Services/PrivateInfoFinder.cs:68; W/M/L) seen: W/M/L
 - [x] Finds US social security numbers (Services/PrivateInfoFinder.cs:56; W/M/L) seen: W/M/L
@@ -3522,8 +3522,8 @@ Not counted above. Copy them only on purpose.
 - [x] Own words of 1 or 2 letters only match alone (Services/PrivateInfoHider.cs:257; W/M/L) seen: W/M/L
 - [x] Look-alikes such as 0 and o count as the same (Services/PrivateInfoHider.cs:269; W/M/L) seen: W/M/L
 - [x] A match covers the whole word (Services/PrivateInfoHider.cs:78; W/M/L) seen: W/M/L
-- [x] Cover is solid black; the text is really gone (Services/PrivateInfoHider.cs:70; W/M/L) seen: W/L
-- [x] Cover is a little larger than the text, 20 % of its height (Services/PrivateInfoHider.cs:148; W/M/L) seen: W/L
+- [x] Cover is solid black; the text is really gone (Services/PrivateInfoHider.cs:70; W/M/L) seen: W/M/L
+- [x] Cover is a little larger than the text, 20 % of its height (Services/PrivateInfoHider.cs:148; W/M/L) seen: W/M/L
 - [x] Text is read twice, enlarged 2 and 2.5 times, to miss less (Services/PrivateInfoHider.cs:18; W/M/L) seen: L
 
 ## 7. Mac and Linux
@@ -4045,7 +4045,7 @@ Not counted above. Copy them only on purpose.
 - [-] Files, text and pictures can be dropped on a window (OddSnap.Toolkit/Wpf/DragDrop.cs:106; M/L)
 - [-] Files can be dropped on capture windows too (OddSnap.Toolkit/Forms/Form.cs:878; M/L)
 - [x] The pointer shows where dropping is not possible (OddSnap.Toolkit/Wpf/DragDrop.cs:145; M/L) seen: L
-- [~] A drag starts after 4 pixels (OddSnap.Toolkit/Wpf/Window.cs:587; M/L)
+- [x] A drag starts after 4 pixels (OddSnap.Toolkit/Wpf/Window.cs:587; M/L) seen: M
 
 ### Right to left
 - [x] Arabic and Hebrew turn the whole window around (OddSnap.Toolkit/Wpf/FrameworkElement.cs:340; M/L) seen: L

@@ -22,6 +22,23 @@ def what_stays(process):
     return "; ".join(f"{count[one]} x {one[1]} KB {one[0][-40:]} ({used[one] >> 10} MB used)" for one in sorted(count, key=lambda one: -used[one])[:25])
 
 
+def why_it_stays(t):
+    """Whether OddSnap was not asked to give memory back, or gives none, or the C library keeps what is free."""
+    process = t.app.process.pid
+    now = lambda: f"{t.app.memory()[0] >> 20} MB"
+    print(f"      Fast capture: {t.app.settings().get('FastCapture')}", flush=True)
+    t.app.capture()
+    keys("esc", "esc")
+    time.sleep(40)
+    print(f"      after one more capture and 40 s: {now()}", flush=True)
+    # What is free in the C library, as it says itself, and what is left when it has to let go of it.
+    for what in ("(void)malloc_stats()", "(int)malloc_trim(0)"):
+        told = subprocess.run(["sudo", "-n", "gdb", "-p", str(process), "-batch", "-ex", f"call {what}"], capture_output=True, text=True, timeout=120)
+        print(f"      {what}: {told.returncode} {told.stdout[-300:]} {told.stderr[-300:]}; {now()}", flush=True)
+    print("      " + what_stays(process), flush=True)
+    print(t.app.output.read_text(errors="replace")[-1500:], flush=True)
+
+
 KEYS = ("esc", "enter", "tab", "space", "delete", "left", "down", "a", "r", "t", "x", "n", "ctrl+z", "ctrl+y", "ctrl+c", "ctrl+v", "ctrl+a", "ctrl+s", "ctrl+d", "shift+tab", "home")
 KINDS = ("button", "toggle button", "switch", "check box", "list item", "menu item", "combo box", "tab", "page tab", "radio button")
 NOT = "install|download|upload|web|site|open in|share|print|uninstall|quit|lens|browse|folder|system|update"
@@ -113,6 +130,7 @@ def clicks_anything(t, seed, seconds):
         print(f"      after everything is closed: memory {left[0] >> 20} MB, open files {left[1]}", flush=True)
         if left[0] > before[0] + (100 << 20):
             print("      " + what_stays(t.app.process.pid), flush=True)
+            why_it_stays(t)
         true(f"nothing stays in memory: {before[0] >> 20} MB before, {left[0] >> 20} after", left[0] < before[0] + (300 << 20))
         true(f"files that stay open: {before[1]} before, {left[1]} after", left[1] <= before[1] + 12)
         t.app.quit()
