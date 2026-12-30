@@ -14,6 +14,8 @@ def is_whole_page(picture):
 
 def pin_with(t, w, h, color):
     pin = wait("the pinned picture", lambda: t.app.panel_of(w, h))
+    # The pointer is in pictures of the screen too.
+    move(8, monitor()[1] // 2)
     time.sleep(0.5)
     x, y = pin.middle
     found = screen((x, y, x + 1, y + 1)).getpixel((0, 0))

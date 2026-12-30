@@ -337,6 +337,70 @@ def _(t):
     same("the size", about(saved(t)).size, SIZE)
 
 
+EDITING = "Edit recording"
+IN_EDITOR = PLAIN | {"ToastButtons": {"ShowEdit": True}, "ToastDurationSeconds": 20}
+
+
+def edited(t):
+    """Opens the window with a film of 6 seconds in which every moment is different. The recording gets it as its file."""
+    record(t)
+    time.sleep(1)
+    stop(t)
+    file = saved(t)
+    tell("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=480x320:rate=30", "-t", 6, "-c:v", "libx264", "-pix_fmt", "yuv420p", file)
+    t.app.press("Edit")
+    t.app.window(EDITING, seconds=20)
+    t.app.part("Timeline", window=EDITING, seconds=12)
+    time.sleep(1)
+
+
+def film_in(t):
+    """The middle of the film in the window."""
+    left, top, right, bottom = t.app.window(EDITING).area
+    middle, down = (left + right) // 2, (top + bottom - round(190 * scale())) // 2
+    return screen((middle - 100, down - 60, middle + 100, down + 60))
+
+
+@check("a recording plays in its window", "The editor plays a recording itself", settings=IN_EDITOR)
+def _(t):
+    edited(t)
+    keys("home", "space")
+    t.app.part("Pause", window=EDITING)
+    seen = []
+    for _ in range(4):
+        seen.append(film_in(t))
+        time.sleep(0.35)
+    others = [round(differs(one, other, 60), 3) for one, other in zip(seen, seen[1:])]
+    true(f"the film goes on: {others}", min(others) > 0.02)
+    keys("space")
+    t.app.part("Play", window=EDITING)
+    time.sleep(0.4)
+    still = film_in(t)
+    time.sleep(0.6)
+    true("it stands still", differs(still, film_in(t)) < 0.01)
+
+
+@check("the timeline and the film", "The timeline can be dragged", settings=IN_EDITOR)
+def _(t):
+    edited(t)
+    left, top, right, _ = t.app.part("Timeline", window=EDITING).area
+    side = round(14 * scale())
+    at = lambda seconds: left + side + round((right - left - 2 * side) * seconds / 6)
+    one, four, y = at(1), at(4), top + round(22 * scale())
+    click(one, y)
+    time.sleep(0.8)
+    at_one = film_in(t)
+    drag(one, y, four, y, release=False)
+    wait("the film follows while the button is down", lambda: differs(at_one, film_in(t), 60) > 0.03)
+    time.sleep(0.6)
+    at_four = film_in(t)
+    move((one + four) // 2, y), move(one, y)
+    wait("and goes back", lambda: differs(at_one, film_in(t), 60) < 0.01)
+    move(four, y)
+    mouse_up()
+    wait("it stays where it was let go", lambda: differs(at_four, film_in(t), 60) < 0.01)
+
+
 @check("ten very short recordings", settings=PLAIN | {"RecordingFormat": 0})
 def _(t):
     for n in range(10):

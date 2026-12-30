@@ -119,10 +119,21 @@ fn all() -> Vec<Rc<Own>> {
 /// Every window hears it.
 pub fn tell_all(input: &Input) {
     for own in all() {
-        if matches!(input, Input::ScreensChanged | Input::Scaled(_)) {
+        if matches!(input, Input::Scaled(_)) {
             own.lay_out();
         }
         own.tell(input.clone());
+    }
+}
+
+/// `are_other`: the monitors themselves, and not only the room beside the Dock. What covers a monitor stays as it is then: a
+/// capture does not end because the Dock comes or goes.
+pub fn screens_changed(are_other: bool) {
+    for own in all() {
+        own.lay_out();
+        if are_other || own.start.kind != Kind::Cover {
+            own.tell(Input::ScreensChanged);
+        }
     }
 }
 

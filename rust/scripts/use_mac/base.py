@@ -747,11 +747,16 @@ class App:
 
     def capture(self, *how):
         """Opens the capture screen. Without `how` with the shortcut."""
+        before = self.log().count("overlay-shown")
         if how:
             self.run(*how)
         else:
             keys("option+shift+s")
-        wait("the capture screen", self.overlay)
+        try:
+            wait("the capture screen", self.overlay)
+        except Fail as why:
+            opened = self.log().count("overlay-shown") - before
+            raise Fail(f"{why}; OddSnap wrote down {opened} times that it opened, and has {[(one.title, one.level, one.area) for one in self.windows()]}") from None
         time.sleep(0.3)
 
     def no_overlay(self, seconds=5.0):

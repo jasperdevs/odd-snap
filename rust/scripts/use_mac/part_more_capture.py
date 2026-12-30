@@ -145,6 +145,11 @@ class AppLike:
     def rows(self):
         return [PartLike(part) for part in self.app.rows()]
 
+    def menu(self):
+        """All menus that are open. macOS has one window for them."""
+        found = self.app.menu()
+        return [found] if found else []
+
     def messages(self):
         """Title and text of each small window that can be closed."""
         cards = {}
@@ -520,6 +525,14 @@ def _(t):
     same("history", len(t.app.history("code_entries")), before)
 
 
+@check("English beside another language", "Mac: reads English as second language", settings=READ | {"OcrLanguageTag": "ru-RU", "OcrAutoCopyToClipboard": True})
+def _(t):
+    russian = "\u0411\u043e\u043b\u044c\u0448\u043e\u0439 \u0433\u043e\u0440\u043e\u0434 \u0443 \u0440\u0435\u043a\u0438"
+    found = read_here(LikeWindows(t), reading.text_picture([russian, reading.FOX]))
+    # Read as English alone, the Russian line has no such letters.
+    same("both lines", found.splitlines(), [russian, reading.FOX])
+
+
 @check("the text in its window", "Text opens in a window by default", "Text can be edited", "Shows the number of characters", "\"Copy text\" copies it, with a sound and a message", settings=READ)
 def _(t):
     app, text = AppLike(t.app), reading.FOX
@@ -729,6 +742,40 @@ def _(t):
         t.file(count=n + 1)
     month = datetime.date.today().strftime("%Y-%m")
     same("the files", sorted(str(file.relative_to(CAPTURES)) for file in t.files()), sorted(f"{month}/shot{more}.png" for more in ("", " (2)", " (3)")))
+
+
+@check("the menu of recent captures from right to left", "The capture menu begins at the right")
+def _(t):
+    title, found = preview.RECENT, {}
+    try:
+        for code in ("en", "he"):
+            words = {} if code == "en" else json.loads((HERE.parents[2] / f"src/OddSnap/Localization/{code}.json").read_text(encoding="utf-8-sig"))
+            preview.RECENT = words.get(title, title)
+            shown = preview.recent(LikeWindows(t), [(file, 0) for file in preview.many(3)], InterfaceLanguage=code)
+            x, y = shown.row(0)
+            click(x, y, "right")
+            copy_ = words.get("Copy", "Copy")
+            row = next((row for row in wait("the menu", t.app.rows) if row.is_named(copy_)), None)
+            true(f"the menu has {copy_!r}", row)
+            time.sleep(0.3)
+            left, _, right, _ = t.app.menu().area
+            _, top, _, bottom = row.area
+            seen = pixels(screen((left + 4, top + 2, right - 4, bottom - 2)))
+            columns = numpy.flatnonzero((abs(seen - seen[0, 0]).max(axis=-1) > 60).any(axis=0))
+            true("something is written there", len(columns))
+            # How much is empty at the left and at the right of the word.
+            found[code] = int(columns[0]), seen.shape[1] - 1 - int(columns[-1])
+            if code == "he":
+                true(f"the menu from {left} to {right} goes to the left of {x}", right <= x + 8)
+            else:
+                true(f"the menu from {left} to {right} goes to the right of {x}", left >= x - 8)
+            keys("esc")
+            wait("the menu is gone", lambda: not t.app.menu())
+    finally:
+        preview.RECENT = title
+    (en_left, en_right), (he_left, he_right) = found["en"], found["he"]
+    true(f"English begins at the left: {found}", en_left < en_right - 20)
+    true(f"Hebrew begins as far from the right: {found}", he_right < he_left - 20 and abs(he_right - en_left) <= 8)
 
 
 # History. The page is that of a Mac.

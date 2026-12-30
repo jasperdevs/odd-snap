@@ -5,12 +5,22 @@ import base
 from base import *
 
 _before = len(CHECKS)
-from part_more_capture import WIN32GUI, LikeWindows as like, borrow, element_of, look_now, resize, there  # noqa: E402
+from part_more_capture import WIN32GUI, LikeWindows as like, borrow, element_of, look_now, resize, there, work_area  # noqa: E402
 
 # Its checks belong to the other part. They are there already when that one was asked for too.
 del CHECKS[_before:]
 
 base.KEYS |= {"pad+": 69, "pad-": 78, "pad0": 82}
+
+
+def no_previews(t):
+    """On this small screen the preview of what was saved lies over the editor."""
+    for _ in range(4):
+        cross = t.app.panels() and t.app.find("Close preview")
+        if not cross:
+            return
+        cross.click()
+        time.sleep(0.3)
 
 
 def find_picture(e):
@@ -39,7 +49,11 @@ def find_picture(e):
                     best = min(best, (off, (left - 6 + right, top - 8 + down)))
         return best[1] if best[0] <= 4 else None
 
-    e.left, e.top = wait("the picture in the editor", scaled if e.zoom < 1 else real, 8)
+    def look():
+        no_previews(e.t)
+        return (scaled if e.zoom < 1 else real)()
+
+    e.left, e.top = wait("the picture in the editor", look, 8)
 
 
 first = borrow("editor", [
@@ -55,8 +69,31 @@ first = borrow("editor", [
 ])
 first.Editor.find_picture = find_picture
 first.Editor.is_gone = lambda e: look_now(e.handle) is None
+
+
+def beside(*names):
+    """These look at the whole picture, and the pointer is in pictures of the screen too. So it goes beside it first."""
+    seen = first.Editor.seen
+
+    def without_pointer(e):
+        move(e.left - 40, e.top + 20)
+        time.sleep(0.2)
+        return seen(e)
+
+    for one in CHECKS:
+        if one.name in names:
+            def act(t, act=one.act):
+                first.Editor.seen = without_pointer
+                try:
+                    act(t)
+                finally:
+                    first.Editor.seen = seen
+            one.act = act
+
+
+beside("the same wobble", "undo and redo")
 second = borrow("editor2", [
-    "the editor after each capture", "the same picture again", "a picture from a file window", "a copied picture", "where the window opens", 
+    "the editor after each capture", "the same picture again", "a picture from a file window", "a copied picture",
     "a picture with drawings", "Copy", "PDF", "the keyboard on the buttons", "Save and Save as new",
     "the original with something blacked out", "back to the first file", "no way back after black out", "the wheel", "moving the picture",
     "drawings when the picture is turned", "a picture on top", "a file on top", "a picture beside", "drawings are not kept", "a picture on top after opening again", "files that others changed",
@@ -78,17 +115,51 @@ def smaller(*names):
             one.act = act
 
 
+def nothing_kept(*names):
+    """Drawings are kept by the bytes of their file. An earlier check can have made the same picture, and then they are there."""
+    for one in CHECKS:
+        if one.name in names:
+            def act(t, act=one.act):
+                for file in (DATA / "drawings").glob("*.drawing"):
+                    file.unlink()
+                act(t)
+            one.act = act
+
+
+nothing_kept("drawings are not kept")
 smaller("the frame around a text", "corners", "corners of steps, emojis and glasses", "what can't be turned")
 opened_here, opened_file, close, box, changed, flat, kinds, kept = first.opened, first.opened_file, first.close, first.box, first.changed, first.flat, first.kinds, first.kept
 
 
-@check("own shortcuts for tools", "Shortcuts the user set for a tool work before the letters", settings=first.DEFAULTS | {"ToolHotkeys": {"line": [0, 0x41], "rectShape": [2, 0x42]}})
+@check("where the window opens", "Opens on the screen with the mouse, in the middle", "Opens at most 92% wide and 94% high of the free screen", settings=first.DEFAULTS)
+def _(t):
+    left, top, right, bottom = work_area()
+    for size in ((600, 400), (4000, 3000), (6000, 2000)):
+        e = opened_here(like(t), flat(*size))
+        area = there(e.handle).area
+        close(f"the middle for {size}", ((area[0] + area[2]) / 2, (area[1] + area[3]) / 2), ((left + right) / 2, (top + bottom) / 2), 24)
+        _, _, w, h = e.client
+        # On this small screen the buttons need a little more. Beside the room for Save as new, which is not there, none is left over.
+        spare = e.button("Copy").left - e.button("Zoom in").right
+        is_least = spare <= 140 * scale()
+        true(f"not wider than allowed for {size}: {w}, with {spare} beside the buttons", w <= (right - left) * 0.92 + 2 or is_least)
+        true(f"not higher than allowed for {size}: {h}", area[3] - area[1] <= (bottom - top) * 0.94 + 2)
+        if size[0] == 4000:
+            true(f"but high: {h}", h > (bottom - top) * 0.8)
+            true(f"and as wide as the picture: {w}, shown at {e.zoom:.3f}", is_least or abs(w - 48 - 4000 * e.zoom) < 6)
+        if size[0] == 6000:
+            true(f"but wide: {w}", w > (right - left) * 0.8)
+        e.close()
+
+
+# Not Command and B: that opens the background, whatever the tools have.
+@check("own shortcuts for tools", "Shortcuts the user set for a tool work before the letters", settings=first.DEFAULTS | {"ToolHotkeys": {"line": [0, 0x41], "rectShape": [2, 0x55]}})
 def _(t):
     e = opened_here(like(t))
     keys("v", "a")
     true("A is Line now", e.is_on("Line"))
-    keys("cmd+b")
-    true("Command B is Rectangle", e.is_on("Rectangle"))
+    keys("cmd+u")
+    true("Command U is Rectangle", e.is_on("Rectangle"))
     e.draw(100, 100, 200, 160)
     keys("a")
     e.draw(100, 220, 260, 250)
@@ -277,6 +348,54 @@ def _(t):
     left, top, right, bottom = box(changed(e.result, flat(1200, 600), 60))
     close("the line in the picture", (left, (top + bottom) / 2, right), (200, 200, 600), 4)
     close("twice as thick", first.thick(e.result, 400, 180, 220), 6.4, 0.5)
+
+
+@check("the ruler with the magnifier", "The ruler works at every angle, with the magnifier", settings={"ShowCaptureMagnifier": True, "ShowCrosshairGuides": False, "WindowDetection": 0})
+def _(t):
+    w, h = monitor()
+    lines = (120, 150, 420, 150), (520, 150, 760, 260), (900, 200, 900, 430), (330, 330, 160, 520), (700, 560, 520, 420), (560, 640, 280, 640)
+    t.app.capture()
+    t.app.tool("Ruler")
+    move(600, 330)
+    time.sleep(0.3)
+    before = screen()
+    for line in lines:
+        drag(*line, release=False)
+        time.sleep(0.3)
+        x, y = line[2:]
+        near = max(0, x - 150), max(0, y - 150), min(w, x + 150), min(h, y + 150)
+        true(f"the lens at the end of {line}", differs(before.crop(near), screen(near)) > 0.08)
+        mouse_up()
+        time.sleep(0.2)
+    move(60, 700)
+    time.sleep(0.3)
+    now = screen()
+    for left, top, right, bottom in lines:
+        # A quarter of the way, where neither its label nor the end is.
+        x, y = left + (right - left) // 4, top + (bottom - top) // 4
+        spot = x - 4, y - 4, x + 5, y + 5
+        true(f"the line at {x}, {y}", differs(before.crop(spot), now.crop(spot), 30) > 0.08)
+    keys("esc", "esc")
+
+
+@check("where the magnifier lands", "The magnifier lands where the button is let go", settings=first.DEFAULTS | {"ShowCaptureMagnifier": False})
+def _(t):
+    picture = flat()
+    e = opened_here(like(t), picture)
+    keys("g")
+    move(*e.at(100, 100)), move(*e.at(250, 150))
+    time.sleep(0.3)
+    is_same = lambda one, other: differs(Image.fromarray(numpy.asarray(one, "uint8")), Image.fromarray(numpy.asarray(other, "uint8")), 6) < 0.001
+    true("moving alone puts nothing down", is_same(second.whole(e), pixels(picture)))
+    e.click(250, 150)
+    clicked = second.whole(e)
+    true("a click does", not is_same(clicked, pixels(picture)))
+    keys("cmd+z")
+    time.sleep(0.3)
+    true("it is taken back", is_same(second.whole(e), pixels(picture)))
+    e.draw(80, 60, 250, 150)
+    time.sleep(0.3)
+    true("after dragging it is where the button was let go, and only there", is_same(second.whole(e), clicked))
 
 
 @check("the window of the editor", "Window can be resized, minimised and maximised", "Window can't be made so small that buttons are lost; the picture keeps 240 pixels",

@@ -35,6 +35,7 @@ if __name__ == "__main__":
 
 import ctypes
 import importlib
+import io
 import plistlib
 import threading
 
@@ -162,8 +163,12 @@ def _(t):
         keys(press)
         wait(f"{what} is gone", lambda: not t.app.windows())
     keys("option+shift+r")
-    wait("the screen for a recording", t.app.overlay)
+    # The machine for this part has no FFmpeg, and without it a video cannot start. Then it says so.
+    says = lambda: "Video recording needs FFmpeg" in t.app.text()
+    wait("the screen for a video, or what is missing for it", lambda: t.app.overlay() or says())
     leave(t)
+    true("what it said is gone", t.app.calm())
+    t.page.to_front()
     keys(f"{ALL_THREE}b")
     wait("the screen for a GIF", t.app.overlay)
     time.sleep(0.4)
@@ -455,6 +460,53 @@ def _(t):
     true("the click was there before the keys", next(n for n, one in enumerate(clicks) if one > 120) < next(n for n, one in enumerate(letters) if one > 200))
 
 
+@check("clicks on the bar of a recording", "Clicks on Stop and Pause are not shown",
+       settings={"RecordingFormat": 0, "GifFps": 15, "RecordingCountdownSeconds": 0, "AdjustRecordingArea": False, "OpenEditorAfterRecording": False, "ShowCursor": False,
+                 "ShowClicksInRecordings": True, "ShowKeysInRecordings": False, "TrimRecordings": False})
+def _(t):
+    from PIL import ImageSequence
+    w, h = monitor()
+    # Nearly the whole screen, so that the bar has to be in it too.
+    left, top, right, bottom = area = (10, 50, w - 10, h - 10)
+    keys("option+shift+r")
+    wait("the screen to choose an area", t.app.overlay)
+    time.sleep(0.4)
+    drag(*area)
+    places = [t.app.part("Stop", seconds=12).middle, t.app.part("Pause").middle]
+    true(f"the bar is in what is recorded: {places}", all(left + 40 < x < right - 40 and top + 40 < y < bottom - 40 for x, y in places))
+    on_page = 420, 380
+    true("and not where the page is clicked", all(max(abs(x - on_page[0]), abs(y - on_page[1])) > 100 for x, y in places))
+
+    def press(x, y):
+        move(x, y)
+        time.sleep(0.4)
+        mouse_down()
+        time.sleep(0.4)
+        mouse_up()
+        time.sleep(0.8)
+
+    time.sleep(1)
+    press(*on_page)
+    press(*places[1])
+    t.app.part("Resume")
+    press(*places[1])
+    t.app.part("Pause")
+    press(*places[0])
+    near = {}
+    with Image.open(t.file("gif", seconds=40)) as film:
+        same("the size", film.size, (right - left, bottom - top))
+        for picture in ImageSequence.Iterator(film):
+            for x, y in (on_page, *places):
+                near.setdefault((x, y), []).append(pixels(picture.convert("RGB").crop((x - left - 40, y - top - 40, x - left + 40, y - top + 40))))
+    other = {at: [abs(one - all_[0]).max(axis=-1) > 70 for one in all_] for at, all_ in near.items()}
+    ring = max(other[on_page], key=lambda one: one.sum())
+    true(f"the click on the page can be seen: {ring.sum()}", ring.sum() > 120)
+    # Where the ring would be. The bar itself may be in the film, and Pause changes its picture.
+    for at in places:
+        part = max(float((one & ring).sum() / ring.sum()) for one in other[at])
+        true(f"no ring around the button at {at}: {part:.2f} of it", part < 0.35)
+
+
 # Files and the rest of macOS
 
 @check("OddSnap starts with macOS", "Mac: starts with the system through a login item file", "Mac settings are in Library/Application Support/OddSnap")
@@ -602,9 +654,9 @@ def _(t):
         switch = t.app.control(after, kind="AXCheckBox")
         away(t)
         first, second, third = (t.app.part(name, kind="AXStaticText").area[1] for name in (before, after, further))
-        left = t.app.part(after, kind="AXCheckBox").area[0]
-        # Beside the switches, where only lines are. The mouse is not there.
-        strip = pixels(screen((left - round(12 * scale()), first, left - round(6 * scale()), second))).mean(axis=(1, 2))
+        # Between the texts and the list with its words, where only lines are. The mouse is not there.
+        left = t.app.part(after, kind="AXCheckBox").area[0] - round(110 * scale())
+        strip = pixels(screen((left, first, left + round(6 * scale()), second))).mean(axis=(1, 2))
         is_line = abs(strip - numpy.median(strip)) > 3
         lines = int((is_line[1:] & ~is_line[:-1]).sum())
         true("the switch can be seen", switch.is_enabled)
@@ -773,6 +825,145 @@ def _(t):
         true("and then the one before it", after("shift+tab") == lap[-2])
 
 
+@check("Left and Right from right to left", "Left and Right swap in lists and sliders", settings={"AutoIndexImages": False})
+def _(t):
+    def after_left(code):
+        """What the volume is after Left, from 50."""
+        t.app.start({"InterfaceLanguage": code, "SoundVolume": 50})
+        t.app.run("settings")
+        name = "Sound volume" if code == "en" else of_part("more_pages", "words_of")(code)["Sound volume"]
+        t.app.part(name, kind="AXSlider", seconds=12)
+        for _ in range(60):
+            keys("tab", pause=0.12)
+            focus = ask(t.app.element, "AXFocusedUIElement")
+            if focus is not None and ask(focus, "AXRole") == "AXSlider":
+                break
+        else:
+            raise Fail("Tab never came to the slider")
+        same("it begins at", round(float(ask(focus, "AXValue"))), 50)
+        keys("left", "left")
+        time.sleep(0.6)
+        return float(ask(focus, "AXValue"))
+
+    with for_every_program(t, "AppleKeyboardUIMode", 2):
+        found = {code: after_left(code) for code in ("en", "ar")}
+    true(f"Left is less in English and more in Arabic: {found}", found["en"] < 50 < found["ar"])
+
+    def copied():
+        copy()
+        keys("cmd+c")
+        time.sleep(0.5)
+        picture = copied_picture()
+        return picture and picture.convert("RGB").getpixel((9, 9))
+
+    red, green = (200, 40, 40), (40, 160, 60)
+    for code, there, back in (("en", "right", "left"), ("ar", "left", "right")):
+        past.begin(like(t), past.shot("one.png", 60, color=red), past.shot("two.png", 70, color=green), more={"InterfaceLanguage": code})
+        t.app.run("history")
+        wait("the window", lambda: [window for window in t.app.windows() if window.size[0] > 500], 12)
+        time.sleep(1.5)
+        for _ in range(20):
+            if copied() == red:
+                break
+            keys("tab")
+        else:
+            raise Fail(f"in {code}, Tab never came to the first capture")
+        keys(there)
+        same(f"after {there} in {code}", copied(), green)
+        keys(back)
+        same(f"after {back} in {code}", copied(), red)
+
+
+@check("the wheel in the settings", "5 wheel notches scroll 150 to 1500 pixels")
+def _(t):
+    t.app.open_settings("General")
+    left, top, right, bottom = t.app.window("General").area
+    part = t.app.part("UI scale", kind="AXPopUpButton")
+    before = frame(part.element)[1]
+    move((left * 2 + right * 3) // 5, (top + bottom) // 2)
+    # On a Mac a notch is many small steps. Together these are as far as five notches.
+    for _ in range(50):
+        wheel(-10)
+    time.sleep(0.8)
+    moved = before - frame(part.element)[1]
+    true(f"it went {moved} up", 150 * scale() <= moved <= 1500 * scale())
+
+
+@check("where a drag begins", "A drag starts after 4 pixels")
+def _(t):
+    t.app.open_settings("Previews")
+    part = t.app.control("Copy button", kind="AXButton")
+    part.into_view()
+    time.sleep(0.4)
+    x, y = part.middle
+    spots = lambda: [one.name for one in t.app.parts() if one.name.endswith(" spot")]
+
+    def pull(points):
+        """Presses the button, goes that far, and lets go while still on it."""
+        move(x, y)
+        mouse_down()
+        for n in range(1, points + 1):
+            move(x + n * scale(), y)
+            time.sleep(0.03)
+        mouse_up()
+        time.sleep(1)
+
+    same("spots at first", spots(), [])
+    pull(3)
+    true("after 3 pixels it was a click, and the free spots are shown", spots())
+    click(x, y)
+    wait("the next click puts it back", lambda: not spots(), 3)
+    pull(8)
+    same("after 8 pixels it was a drag, and no click", spots(), [])
+    same("where the button is", frame(t.app.part("Copy button", kind="AXButton").element), part.area)
+
+
+@check("the icons of the pages", "General has a gear icon")
+def _(t):
+    from AppKit import NSBitmapImageRep, NSGraphicsContext, NSImage, NSImageSymbolConfiguration
+
+    def shape(mask):
+        """What is drawn, cut out and as large as all others."""
+        rows, columns = numpy.flatnonzero(mask.max(axis=1) > 90), numpy.flatnonzero(mask.max(axis=0) > 90)
+        true("something is drawn", len(rows) and len(columns))
+        cut = mask[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1]
+        w, h = cut.shape[1], cut.shape[0]
+        by = 40 / max(w, h)
+        whole = Image.new("L", (40, 40))
+        small = Image.fromarray(cut.clip(0, 255).astype("uint8")).resize((max(1, round(w * by)), max(1, round(h * by))))
+        whole.paste(small, ((40 - small.width) // 2, (40 - small.height) // 2))
+        found = pixels(whole.convert("RGB"))[..., 0].astype(float)
+        return found - found.mean()
+
+    def symbol(name):
+        image = NSImage.imageWithSystemSymbolName_accessibilityDescription_(name, None)
+        image = image.imageWithSymbolConfiguration_(NSImageSymbolConfiguration.configurationWithPointSize_weight_(15, 0))
+        w, h = (round(one) + 4 for one in (image.size().width, image.size().height))
+        rep = NSBitmapImageRep.alloc().initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel_(
+            None, w, h, 8, 4, True, False, "NSDeviceRGBColorSpace", w * 4, 32)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.setCurrentContext_(NSGraphicsContext.graphicsContextWithBitmapImageRep_(rep))
+        image.drawInRect_(((2, 2), (w - 4, h - 4)))
+        NSGraphicsContext.restoreGraphicsState()
+        with Image.open(io.BytesIO(bytes(rep.TIFFRepresentation()))) as picture:
+            return shape(numpy.asarray(picture.convert("RGBA"))[..., 3].astype(int))
+
+    names = ("gearshape", "slider.horizontal.3", "display", "camera", "video", "clock.arrow.circlepath", "arrow.up.to.line", "info.circle", "wrench", "circle")
+    drawn = {name: symbol(name) for name in names}
+    # Another page is open, so neither row has the color of the chosen one.
+    t.app.open_settings("OCR")
+    away(t)
+    for page, wanted in (("General", "gearshape"), ("Capture", "camera")):
+        text = t.app.part(page, kind="AXStaticText")
+        left, top, _, bottom = text.area
+        middle = (top + bottom) // 2
+        seen = pixels(screen((left - round(30 * scale()), middle - round(12 * scale()), left - round(5 * scale()), middle + round(12 * scale()))))
+        far = abs(seen - seen[0, 0]).max(axis=-1)
+        icon = shape(far * 255 // max(1, int(far.max())))
+        alike = {name: round(float((icon * one).sum() / ((icon ** 2).sum() * (one ** 2).sum()) ** 0.5), 2) for name, one in drawn.items()}
+        same(f"what the icon of {page} is most like, of {alike}", max(alike, key=alike.get), wanted)
+
+
 @check("Control and a click", "Mac: Control+click is a right click")
 def _(t):
     t.app.open_settings("Tools")
@@ -823,12 +1014,23 @@ def field(t, text):
     return part
 
 
-def chosen():
-    """What is selected, or None."""
+def is_chosen(part, what, wanted):
+    """What is selected, by what the field says and by what Command+C copies."""
+    said = lambda: str(part.now("AXSelectedText") or "")
+    try:
+        wait(what, lambda: said().strip() == wanted, 3)
+    except Fail as why:
+        focus = ask(ask(AX.AXUIElementCreateSystemWide(), "AXFocusedApplication") or part.element, "AXFocusedUIElement")
+        has_it = focus is not None and ask(focus, "AXDescription")
+        raise Fail(f"{why}: {said()!r} is selected, not {wanted!r}; {part.now()!r} is in it, at {frame(part.element)} and before at {part.area}; "
+                   f"the pointer is at {pointer()}, and the keys go to {has_it!r}") from None
     copy()
     keys("cmd+c")
-    time.sleep(0.2)
-    return copied_text()
+    if wanted:
+        wait(f"{what} is copied", lambda: (copied_text() or "").strip() == wanted, 3)
+    else:
+        time.sleep(0.4)
+        same(f"{what}: what is copied", copied_text(), None)
 
 
 @check("selecting in a field", "Double click selects a word (OddSnap.Toolkit", "Triple click selects the line", "Shift+click selects up to there", "Dragging selects (OddSnap.Toolkit", "Tab into a field of one line selects all")
@@ -844,30 +1046,31 @@ def _(t):
 
     pause()
     click(left + round(12 * scale()), y, times=2)
-    same("two clicks", (chosen() or "").strip(), "first")
+    is_chosen(part, "two clicks", "first")
     pause()
     click(left + round(12 * scale()), y, times=3)
-    same("three clicks", chosen(), text)
+    is_chosen(part, "three clicks", text)
     pause()
     click(start, y)
-    same("one click", chosen(), None)
+    is_chosen(part, "one click", "")
     pause()
     key_down("shift")
     click(end, y)
     key_up("shift")
-    same("a click with Shift", chosen(), text)
+    is_chosen(part, "a click with Shift", text)
     pause()
     click(end, y)
     pause()
     drag(end, y, left + round(60 * scale()), y)
-    found = chosen()
-    true(f"dragging: {found!r}", found and text.endswith(found) and 3 < len(found) < len(text))
+    found = wait("dragging selects", lambda: part.now("AXSelectedText"), 3)
+    true(f"dragging: {found!r}", text.endswith(found) and 3 < len(found) < len(text))
+    is_chosen(part, "dragging", found.strip())
     keys("cmd+right")
-    same("at the end", chosen(), None)
+    is_chosen(part, "at the end", "")
     keys("shift+tab")
     time.sleep(0.3)
     keys("tab")
-    same("Tab goes into it", chosen(), text)
+    is_chosen(part, "Tab goes into it", text)
 
 
 @check("Command in a field", "Command with Left or Right goes to the end of the line", "Command with Up or Down goes to the start or end of the text", "Command+Backspace deletes to the start of the line")

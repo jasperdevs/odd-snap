@@ -7,7 +7,7 @@ use objc2::rc::{autoreleasepool, Retained};
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, sel, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
-use objc2_core_foundation::{kCFRunLoopCommonModes, CFRetained, CFRunLoop, CFRunLoopSource, CFRunLoopSourceContext, CGPoint};
+use objc2_core_foundation::{kCFRunLoopCommonModes, CFRetained, CFRunLoop, CFRunLoopSource, CFRunLoopSourceContext, CGPoint, CGRect};
 use objc2_core_graphics::CGMainDisplayID;
 use objc2_foundation::{ns_string, NSArray, NSDate, NSDefaultRunLoopMode, NSDistributedNotificationCenter, NSNotification, NSNotificationCenter, NSURL};
 use std::cell::{Cell, RefCell};
@@ -37,8 +37,14 @@ thread_local! {
     static HAPPENED: Cell<Option<fn(Event)>> = const { Cell::new(None) };
     static TIMERS: RefCell<BTreeMap<usize, Timer>> = const { RefCell::new(BTreeMap::new()) };
     static LISTENER: RefCell<Option<Retained<AppListener>>> = const { RefCell::new(None) };
+    static MONITORS: RefCell<Vec<(CGRect, f64)>> = const { RefCell::new(Vec::new()) };
     static ENDS: Cell<bool> = const { Cell::new(false) };
     static IS_READY: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Where they are, and how many pixels a point has there.
+fn monitors() -> Vec<(CGRect, f64)> {
+    NSScreen::screens(main_thread()).iter().map(|screen| (screen.frame(), screen.backingScaleFactor())).collect()
 }
 
 pub fn happen(event: Event) {
@@ -131,7 +137,10 @@ define_class!(
                 if now.factor != before.factor {
                     surface::tell_all(&Input::Scaled(now.factor as f32));
                 }
-                surface::tell_all(&Input::ScreensChanged);
+                // macOS says this too when only the Dock comes, goes or grows.
+                let monitors = monitors();
+                let are_other = MONITORS.replace(monitors.clone()) != monitors;
+                surface::screens_changed(are_other);
                 happen(Event::ScreensChanged);
             });
         }
@@ -180,6 +189,7 @@ pub fn start(happened: fn(Event)) -> Result<(), String> {
     app.setDelegate(Some(ProtocolObject::from_ref(&*listener)));
     LISTENER.set(Some(listener));
     look_at_screens();
+    MONITORS.set(monitors());
     oddsnap_core::icons::use_system(super::symbols::cover);
     wake_here().ok_or("macOS gave no loop for the main thread.")?;
     Ok(())

@@ -346,10 +346,13 @@ def no_preview(t, seconds=5):
     wait("the preview is gone", lambda: not t.app.find("Toast preview image"), seconds)
 
 
-@check("the preview does not disturb, and goes away", "Pointing at it pauses the clock", settings={"ToastDurationSeconds": 2})
+@check("the preview does not disturb, and goes away", "Pointing at it pauses the clock", "Tray popups do not take the keyboard", settings={"ToastDurationSeconds": 2})
 def _(t):
     shoot(t)
     same("the program with the keyboard", front(), t.page.process.pid)
+    began = time.time()
+    keys("j")
+    wait("the page hears the keys", lambda: t.page.heard(began, "key"), 1.5)
     no_preview(t)
     t.app.capture()
     t.app.take()
