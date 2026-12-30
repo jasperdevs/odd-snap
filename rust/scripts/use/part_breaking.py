@@ -497,7 +497,7 @@ def _(t):
 
 # Anything, in any order
 
-@check("six minutes of clicking and typing anything")
+@check("six minutes of clicking and typing anything", errors=True)
 def _(t):
     clicks_anything(t, int(time.time()))
 
@@ -579,7 +579,14 @@ def clicks_anything(t, seed, seconds=360):
             break
     else:
         others = [(window.title, window.kind) for window in windows_of() if window.kind in ("OperationStatusWindow", "#32770")]
-        raise Fail(f"its windows do not close: {t.app.windows()}; others ask: {others}; it does this: {crash.now(t.app.process.pid)}")
+        # Many editors that ask are no problem. Standing still is one.
+        shots = len(t.files())
+        t.app.run("fullscreen", wait_for=False)
+        if not wait_or_not(lambda: len(t.files()) > shots, 15):
+            raise Fail(f"its windows do not close: {t.app.windows()}; others ask: {others}; it does this: {crash.now(t.app.process.pid)}")
+        print("      too many windows to close, but it goes on")
+        t.app.stop()
+        t.app.launch()
     # The clicks can have made the page small, or closed it.
     other = None if t.page.window else Page("pattern")
     page = other or t.page
@@ -592,3 +599,6 @@ def clicks_anything(t, seed, seconds=360):
     finally:
         if other:
             other.close()
+    # A dialog for files can be given a folder or a program, and then OddSnap is right to say no.
+    bad = [line for line in t.new_log().splitlines() if "[ERROR]" in line and "Edit failed" not in line]
+    true(f"no errors: {bad[:5]}", not bad)

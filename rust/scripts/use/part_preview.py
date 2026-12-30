@@ -15,7 +15,6 @@ import pythoncom
 import win32com.client
 import win32com.server.util
 import win32print
-from win32com.shell import shell, shellcon
 from PIL import BmpImagePlugin
 
 from base import *
@@ -1212,6 +1211,7 @@ def _(t):
 
 @seen("a drop that Explorer asks about", "Dragging more than 5 px takes the file out into another app, as a copy")
 def _(t):
+    from win32com.shell import shell, shellcon
     # The desktop has a file with that name already. OddSnap goes on while Explorer asks what to do.
     window = shoot(t)
     file = t.file()
@@ -1219,10 +1219,17 @@ def _(t):
     there.write_bytes(b"the older one")
     asks = lambda: next((one for one in windows_of() if one.kind == "OperationStatusWindow"), None)
     try:
-        win32gui.ShowWindow(t.page.window, win32con.SW_MINIMIZE)
-        time.sleep(1)
+        # Also the one of the machine itself, which lies on the desktop.
+        for one in windows_of():
+            if one.handle != window.handle and one.title and one.kind not in ("Progman", "WorkerW", "Shell_TrayWnd"):
+                win32gui.ShowWindow(one.handle, win32con.SW_MINIMIZE)
+        time.sleep(1.5)
         drag(*window.middle, 900, 480, steps=20)
-        question = wait("Explorer asks", asks, 15)
+        try:
+            question = wait("Explorer asks", asks, 15)
+        except Fail:
+            t.snap("nothing-asks")
+            raise Fail(f"nothing asks; the file is {there.read_bytes()[:20]}, windows: {[(one.title, one.kind) for one in windows_of()]}") from None
         time.sleep(1)
         t.app.capture()
         keys("esc")
@@ -2327,8 +2334,9 @@ def _(t):
     t.app.window(EDITOR, 12)
     time.sleep(0.5)
     editor_button(t, "Save as PDF")
-    question = dialog()
-    wait("the window has a name for the file", lambda: name_in(question), 20)
+    dialog()
+    # Windows can put another one in its place while it opens.
+    question = wait("the window has a name for the file", lambda: (now := dialog()) and name_in(now) and now, 20)
     true(f"the name {name_in(question)!r}", name_in(question).lower() in ("tall one.pdf", "tall one"))
     # With the folder of the capture, so Enter alone is enough.
     keys("enter")

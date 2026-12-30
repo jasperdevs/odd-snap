@@ -1366,8 +1366,9 @@ def _(t):
                 time.sleep(0.6)
         keys("esc")
         time.sleep(0.3)
-    search(t, "29")
-    card(t, "29.png")
+    # Which ones are left depends on what the keys said yes to.
+    open_page(t)
+    true("the page is still right", cards(t))
 
 
 @check("deleting one from the menu and with the key", "Menu: Delete, which asks \"Delete capture?\"", "Delete deletes it after asking, or the selected ones in select mode", settings={"AutoIndexImages": False})

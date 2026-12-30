@@ -1068,7 +1068,10 @@ def service(t, number):
         if now() == number:
             time.sleep(0.4)
             return
+        before = now()
         keys("down")
+        # A slow computer writes it down later, and the next key would go past it.
+        wait_or_not(lambda: now() != before, 1)
     raise Fail(f"service {number} is not in the list")
 
 
