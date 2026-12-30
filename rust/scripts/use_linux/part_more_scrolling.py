@@ -327,9 +327,14 @@ def _(t):
 @check("the keys of the small bar", "Tab and arrows choose a button, with a ring around it", "Enter or Space presses the chosen button", settings=PLAIN)
 def _(t):
     # Another program has Esc for itself. Then OddSnap cannot take its keys from the page, and its bar has the keyboard.
-    code = code_of("esc")
-    root().grab_key(code, X.AnyModifier, True, X.GrabModeAsync, X.GrabModeAsync)
-    x().sync()
+    from Xlib import error as xerror
+    code, with_locks = code_of("esc"), (0, X.LockMask, X.Mod2Mask, X.LockMask | X.Mod2Mask)
+    # Not with every key that can be held: openbox has Alt+Esc, and then X gives nothing at all.
+    for held in with_locks:
+        refused = xerror.CatchError(xerror.BadAccess)
+        root().grab_key(code, held, True, X.GrabModeAsync, X.GrabModeAsync, onerror=refused)
+        x().sync()
+        true(f"this has Esc with {held} for itself: {refused.get_error()}", not refused.get_error())
 
     def ringed(before):
         """The middle of what looks different now."""
@@ -369,7 +374,8 @@ def _(t):
         keys("tab", "space")
         same("Space pressed Finish", t.picture(seconds=20).size, (240, 160))
     finally:
-        root().ungrab_key(code, X.AnyModifier)
+        for held in with_locks:
+            root().ungrab_key(code, held)
         x().sync()
 
 

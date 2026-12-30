@@ -726,6 +726,14 @@ pub fn activate(window: Handle) {
     }
 }
 
+/// The user does something in this window or menu now, so one that asked for the keyboard before does not ask again. A pin
+/// that had just come took it from a menu that was opened after it, and the menu closed.
+pub fn keep_keys_for(window: Handle) {
+    if WANTS_KEYS.get() != window {
+        WANTS_KEYS.set(NO_WINDOW);
+    }
+}
+
 /// False when it is not shown.
 fn ask_for_keys(x: &X, window: Handle) -> bool {
     let shown = with(window, |own| (own.start.kind == Kind::Float, own.is_shown));
@@ -1203,6 +1211,9 @@ fn button_of(detail: u8) -> Option<MouseButton> {
 
 fn pressed(x: &X, event: &ButtonPressEvent) {
     let window = handle_of(event.event);
+    if !matches!(event.detail, 4 | 5) {
+        keep_keys_for(window);
+    }
     if let Some(child) = child_of(window) {
         activate(child);
         return;
@@ -1251,6 +1262,7 @@ fn is_pen(x: &X) -> bool {
 
 fn key_pressed(x: &X, event: &KeyPressEvent) {
     let window = handle_of(event.event);
+    keep_keys_for(window);
     let repeats = !KEYS.with_borrow_mut(|held| held.insert(event.detail));
     if let Some(child) = child_of(window) {
         activate(child);

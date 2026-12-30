@@ -3,7 +3,7 @@
 use super::x::{self, X};
 use super::{events, screen, surface};
 use crate::drawn_menu::{DrawnMenu, End};
-use crate::events::Handle;
+use crate::events::{Handle, NO_WINDOW};
 use crate::menu::{Corner, Row};
 use crate::surface::{InCaptures, Kind, Start};
 use gtk4::glib::{self, SourceId};
@@ -41,6 +41,7 @@ thread_local! {
 pub fn show(_owner: Handle, rows: &[Row], at: Point, corner: Corner, right_to_left: bool, look: &Look) -> Option<usize> {
     let x = x::main()?;
     close_all();
+    surface::keep_keys_for(NO_WINDOW);
     let monitors = screen::monitors();
     let room = monitors.iter().find(|monitor| monitor.area.contains(at)).or(monitors.first())?.area;
     let menu = TOOLS.with_borrow_mut(|tools| DrawnMenu::new(rows, at, corner, right_to_left, &look.of_gnome_menu(), room, &mut tools.fonts));

@@ -3,7 +3,7 @@
 
 use crate::cards::{self, Card, Part};
 use crate::dates::SystemDates;
-use crate::look::{begin_at_chosen, describe, heading, label, relabel, stop_with_escape, tip, without_arrow, Scale};
+use crate::look::{begin_at_chosen, describe, heading, label, relabel, show_dragged, stop_with_escape, tip, without_arrow, Scale};
 use crate::menus::{self, Line};
 use crate::sizes::{around, mirrored};
 use crate::window::{with, Window};
@@ -1134,7 +1134,7 @@ fn listen_to(shown: &Card, key: &str) {
         // GTK gives it to other programs as the address of a file, which is what they expect.
         file.map(|file| gdk::ContentProvider::for_value(&file.to_value()))
     });
-    drag.connect_drag_begin(|drag, _| drag.set_icon(Some(&gtk4::WidgetPaintable::new(drag.widget().as_ref())), 16, 16));
+    drag.connect_drag_begin(|source, drag| show_dragged(source, drag, (16, 16)));
     stop_with_escape(&drag);
     card.add_controller(drag);
 }

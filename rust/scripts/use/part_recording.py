@@ -369,8 +369,10 @@ def _(t):
 
 @check("history has it, or not", "Recording is added to History when History is on", settings=PLAIN)
 def _(t):
+    # The checks before this one made a file with the same name, and its row is there until the new one is written.
+    old = {(row["file_path"], row["captured_at_ticks"]) for row in t.app.history()}
     file = short(t)
-    row = wait("a row in history", lambda: [row for row in t.app.history() if row["file_path"].lower() == str(file).lower()])[0]
+    row = wait("a new row in history", lambda: [row for row in t.app.history() if row["file_path"].lower() == str(file).lower() and (row["file_path"], row["captured_at_ticks"]) not in old])[0]
     same("its size", row["file_size_bytes"], file.stat().st_size)
     t.app.start(PLAIN | {"SaveHistory": False, "FileNameTemplate": "not kept"})
     file = short(t)

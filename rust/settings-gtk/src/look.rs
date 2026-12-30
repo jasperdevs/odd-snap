@@ -3,12 +3,14 @@
 use crate::{glyphs, sizes, styles};
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
+use libadwaita::prelude::ActionRowExt;
 use libadwaita as adw;
 use oddsnap_core::image::Image;
 use oddsnap_pages::{Icon, Picture};
 use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::Rc;
+use std::time::Duration;
 
 /// The first part inside of it, also of what GTK made, that is right.
 fn part_of(widget: &gtk4::Widget, is_right: &dyn Fn(&gtk4::Widget) -> bool) -> Option<gtk4::Widget> {
@@ -30,6 +32,57 @@ pub fn without_arrow(popover: &gtk4::Popover) {
     if !popover.display().is_composited() {
         popover.set_has_arrow(false);
     }
+}
+
+/// GTK looks for the smallest width at which the words of a row still fit into its height, and for Arabic it can find the one
+/// at which they are all on one line. Then the row is wider than the window. Words with a most of lines can always be smaller.
+/// None has this many.
+pub fn keep_inside(row: &impl IsA<adw::ActionRow>) {
+    const MANY: i32 = 40;
+    row.set_title_lines(MANY);
+    row.set_subtitle_lines(MANY);
+}
+
+/// What is dragged, under the pointer at this place in it. GTK has the same pointer whether it can be dropped or not, so a sign
+/// beside the pointer says where that is not possible.
+pub fn show_dragged(source: &gtk4::DragSource, drag: &gdk::Drag, (x, y): (i32, i32)) {
+    const SIGN: i32 = 20;
+    let Some(widget) = source.widget() else { return };
+    let picture = gtk4::Picture::for_paintable(&gtk4::WidgetPaintable::new(Some(&widget)));
+    picture.set_can_shrink(false);
+    let sign = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+    let cross = glyph(glyphs::CLEAR, 12);
+    cross.set_hexpand(true);
+    sign.append(&cross);
+    sign.add_css_class("oddsnap-no-drop");
+    sign.set_size_request(SIGN, SIGN);
+    sign.set_halign(gtk4::Align::Start);
+    sign.set_valign(gtk4::Align::Start);
+    // Right of the pointer, and never outside of what is dragged.
+    sign.set_margin_start((x + 14).min(widget.width() - SIGN).max(0));
+    sign.set_margin_top((y + 4).min(widget.height() - SIGN).max(0));
+    sign.set_visible(false);
+    let whole = gtk4::Overlay::new();
+    // The place is counted from the left in every language.
+    whole.set_direction(gtk4::TextDirection::Ltr);
+    whole.set_child(Some(&picture));
+    whole.add_overlay(&sign);
+    drag.set_hotspot(x, y);
+    gtk4::DragIcon::for_drag(drag).set_child(Some(&whole));
+    let over = sign.downgrade();
+    let show = move |drag: &gdk::Drag| {
+        if let Some(sign) = over.upgrade() {
+            sign.set_visible(drag.selected_action().is_empty());
+        }
+    };
+    drag.connect_selected_action_notify(show.clone());
+    // Nothing changes when it starts where nothing takes it. Whether that is so is not known at once.
+    let drag = drag.downgrade();
+    glib::timeout_add_local_once(Duration::from_millis(200), move || {
+        if let Some(drag) = drag.upgrade() {
+            show(&drag);
+        }
+    });
 }
 
 /// Esc ends a drag. On X11 GTK does not listen to the keyboard while something is dragged.

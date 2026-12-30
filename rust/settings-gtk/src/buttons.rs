@@ -1,6 +1,6 @@
 //! Where the buttons of a preview are, on a small picture of one.
 
-use crate::look::{describe, label, own_icon, soon, stop_with_escape, tip};
+use crate::look::{describe, label, own_icon, show_dragged, soon, stop_with_escape, tip};
 use crate::sizes::nearest;
 use crate::window::{with, Window};
 use gtk4::prelude::*;
@@ -43,9 +43,7 @@ fn listen(element: &gtk4::Button, button: Button) {
     element.connect_clicked(move |_| with(|window| window.pick(button)));
     let drag = gtk4::DragSource::builder().actions(gdk::DragAction::MOVE).build();
     drag.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&Dragged(number_of(button) as u32).to_value())));
-    drag.connect_drag_begin(|drag, _| {
-        drag.set_icon(Some(&gtk4::WidgetPaintable::new(drag.widget().as_ref())), 16, 16);
-    });
+    drag.connect_drag_begin(|source, drag| show_dragged(source, drag, (16, 16)));
     stop_with_escape(&drag);
     element.add_controller(drag);
 }

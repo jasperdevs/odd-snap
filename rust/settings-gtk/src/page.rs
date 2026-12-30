@@ -1,6 +1,6 @@
 //! Makes the widgets of a page. `window.rs` fills them, shows and hides them later.
 
-use crate::look::{begin_at_chosen, describe, glyph, heading, icon, label, leave_wheel, logo, picture, quoted, relabel_menu, tip, without_arrow, Scale};
+use crate::look::{begin_at_chosen, describe, glyph, heading, icon, keep_inside, label, leave_wheel, logo, picture, quoted, relabel_menu, tip, without_arrow, Scale};
 use crate::{glyphs, sizes};
 use gtk4::prelude::*;
 use libadwaita as adw;
@@ -295,6 +295,7 @@ impl Writer<'_> {
     fn fold(&self, title: &str) -> Fold {
         let title = self.text(title);
         let row = adw::ActionRow::builder().activatable(true).build();
+        keep_inside(&row);
         row.set_title(&quoted(&row, &title));
         let arrow = gtk4::Image::new();
         row.add_suffix(&arrow);
@@ -358,6 +359,7 @@ impl Writer<'_> {
         // A list alone is the whole row, as in the settings of GNOME.
         let is_list = matches!(&row.controls[..], [Control { kind: Kind::Choice { filter: false, .. }, .. }]);
         let line = if is_list { adw::ComboRow::new().upcast() } else { adw::ActionRow::new() };
+        keep_inside(&line);
         line.set_title(&quoted(&line, &title));
         if let Some(one) = row.icon {
             line.add_prefix(&icon(one, self.scale.of(20)));

@@ -79,8 +79,6 @@ pub struct Window {
     /// Only the last timer after someone wrote counts.
     writes: Cell<u32>,
     slides: Cell<u32>,
-    /// How often the window got another width.
-    widths: Cell<u32>,
     /// The slider that moved and is not saved yet.
     slid: Cell<Option<(usize, At, &'static Control)>>,
     /// The bars of the sound: how high each is, and how much of it was heard.
@@ -150,7 +148,6 @@ pub fn open(start: Start) -> Result<()> {
         found: RefCell::default(),
         writes: Cell::new(0),
         slides: Cell::new(0),
-        widths: Cell::new(0),
         slid: Cell::new(None),
         wave: RefCell::default(),
         wave_waits: Cell::new(false),
@@ -161,8 +158,6 @@ pub fn open(start: Start) -> Result<()> {
     made.fill(page);
     let follows = adw::StyleManager::default().connect_dark_notify(|_| with(|window| window.fill_later(window.scale())));
     made.follows_theme.replace(Some(follows));
-    window.connect_default_width_notify(|_| with(Window::measure_soon));
-    window.connect_maximized_notify(|_| with(Window::measure_soon));
     window.connect_map(|window| {
         x11::when_managed(window.upcast_ref(), x11::to_middle);
     });
@@ -214,31 +209,6 @@ impl Window {
 
     pub fn ask(&self, questions: Vec<[String; 4]>, danger: bool, then: impl FnOnce(&Window) + 'static) {
         dialogs::ask(self.window.upcast_ref(), questions, danger, move || with(then));
-    }
-
-    /// After another width a row can keep the room that its words had on one line, and then its switch is outside of the
-    /// window. GTK remembers how wide words are for a height, also when they are on more lines now.
-    fn measure_soon(&self) {
-        fn each(part: &gtk4::Widget) {
-            if part.downcast_ref::<gtk4::Label>().is_some_and(|label| label.wraps()) {
-                part.queue_resize();
-            }
-            let mut inside = part.first_child();
-            while let Some(one) = inside {
-                each(&one);
-                inside = one.next_sibling();
-            }
-        }
-        let now = self.widths.get() + 1;
-        self.widths.set(now);
-        // Once, when the user is done with the edge.
-        glib::timeout_add_local_once(Duration::from_millis(120), move || {
-            with(|window| {
-                if window.widths.get() == now {
-                    each(window.shell().host.upcast_ref());
-                }
-            });
-        });
     }
 
     /// Everything, in the language and the size that are set now.

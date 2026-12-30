@@ -1190,6 +1190,13 @@ def two_monitors(right_high=base.H):
         time.sleep(1.2)
 
 
+def is_page(picture):
+    try:
+        return bool(place_of(picture))
+    except Fail:
+        return False
+
+
 @check("monitors of different heights", "X11: parts outside the monitors are black", "A monitor that is added or removed is noticed", "The capture screen can cover all monitors", settings=O.QUIET | {"OverlayCaptureAllMonitors": True})
 def _(t):
     t.app.run("fullscreen")
@@ -1219,6 +1226,11 @@ def _(t):
         t.app.calm()
     ask_window(page, "_NET_WM_STATE", 1, *states, 2)
     time.sleep(1)
+    # First the page itself, so what is wrong in the capture then is from OddSnap.
+    try:
+        wait("the page is drawn again", lambda: is_page(screen((0, top, W, base.H))), 6)
+    except Fail as why:
+        raise Fail(f"{why}, and that is not OddSnap; its window: {look_now(page)}") from None
     t.app.run("fullscreen")
     same("everything is there again", place_of(t.picture(count=4).crop((0, top, W, base.H))), (0, top, W, base.H))
 

@@ -390,9 +390,13 @@ def _(t):
             # Twice the time for its size in all, because it can be sent again.
             true(f"all together for a large one: {why!r}", "timed out after 110 seconds" in why)
             true(f"each for a large one: {why!r}", "Litterbox: timed out after 35 seconds." in why)
-            for one, long in (("small.png", 25), ("large.png", 35)):
+            for one, long, all_of_it in (("small.png", 25, 90), ("large.png", 35, 110)):
                 times = [asked.at for asked in of(one)]
-                same(f"who was asked for {one}", [asked.host for asked in of(one)], ORDER[:4])
+                # Each host can take a little longer than its time. What is left for a fourth one says whether it is asked: 15
+                # seconds for the small one, but only 5 for the large one.
+                left = all_of_it - (times[2] - times[0]) - long if len(times) > 2 else 0
+                asked = [asked.host for asked in of(one)]
+                true(f"who was asked for {one}, with {left:.1f} seconds left for a fourth: {asked}", asked in [ORDER[:n] for n in (3, 4)] and (len(asked) == 4 or left < 4))
                 between = [after - before for before, after in zip(times, times[1:])]
                 true(f"seconds between the hosts for {one}: {between}", all(long - 1.5 < one < long + 3 for one in between))
         finally:

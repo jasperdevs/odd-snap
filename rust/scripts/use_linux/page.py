@@ -37,17 +37,27 @@ if kind == "pattern":
     canvas.pack(fill="both", expand=True)
     root.update()
 
+    drawn = None
+
     def draw(_=None):
-        w, h, left, top = canvas.winfo_width(), canvas.winfo_height(), canvas.winfo_rootx(), canvas.winfo_rooty()
+        global drawn
+        place = w, h, left, top = canvas.winfo_width(), canvas.winfo_height(), canvas.winfo_rootx(), canvas.winfo_rooty()
+        if place == drawn:
+            return
+        drawn = place
         y, x = numpy.mgrid[top:top + h, left:left + w].clip(0)
         pixels = numpy.stack([x & 255, y & 255, (x >> 8) | (y >> 8) << 3], axis=-1).astype(numpy.uint8)
         canvas.picture = ImageTk.PhotoImage(Image.fromarray(pixels))
         canvas.delete("all")
         canvas.create_image(0, 0, anchor="nw", image=canvas.picture)
 
-    canvas.bind("<Configure>", draw)
-    draw()
-    root.after(700, draw)
+    def follow():
+        draw()
+        root.after(200, follow)
+
+    # Also when only its place is another one: a window that is made as large as the screen can get its size first and move after.
+    root.bind("<Configure>", draw)
+    follow()
 elif kind == "long":
     root.geometry("900x700+200+120")
     canvas = tkinter.Canvas(root, background="white", highlightthickness=0, scrollregion=(0, 0, 860, 400 * 40), yscrollincrement=40)

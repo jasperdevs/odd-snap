@@ -454,17 +454,20 @@ def sftp_server():
     folder, port = WORK / "sshd", 2222
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
-    run = lambda *what, **how: subprocess.run(["sudo", *map(str, what)], check=True, capture_output=True, timeout=30, **how)
+    run = lambda *what, **how: subprocess.run(["sudo", *map(str, what)], **{"check": True, "capture_output": True, "timeout": 120} | how)
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(folder / "key")], check=True, timeout=30)
     print_of_key = hashlib.sha256(base64.b64decode((folder / "key.pub").read_text().split()[1])).hexdigest()
     (folder / "config").write_text(f"Port {port}\nListenAddress 127.0.0.1\nHostKey {folder / 'key'}\nPidFile {folder / 'pid'}\nPasswordAuthentication yes\nKbdInteractiveAuthentication no\n"
                                    f"UsePAM no\nStrictModes no\nAllowUsers {USER}\nSubsystem sftp internal-sftp\n")
     run("mkdir", "-p", "/run/sshd")
-    run("useradd", "-m", "-s", "/bin/bash", USER)
+    made = run("useradd", "-m", "-s", "/bin/bash", USER, check=False)
+    # 9: it is there from a time before.
+    true(f"a user for SFTP: {made.stderr.decode(errors='replace')}", made.returncode in (0, 9))
     server = None
     try:
         run("chpasswd", input=f"{USER}:{PASSWORD}".encode())
-        run("mkdir", FOLDER)
+        run("rm", "-rf", FOLDER)
+        run("mkdir", "-p", FOLDER)
         run("chown", USER, FOLDER)
         with open(folder / "said.txt", "wb") as said:
             server = subprocess.Popen(["sudo", "/usr/sbin/sshd", "-D", "-e", "-f", str(folder / "config")], stdout=said, stderr=said)
@@ -481,7 +484,7 @@ def sftp_server():
         if server and server.poll() is None:
             subprocess.run(["sudo", "kill", (folder / "pid").read_text().strip()], timeout=20)
             server.wait(10)
-        subprocess.run(["sudo", "userdel", "-r", "-f", USER], capture_output=True, timeout=30)
+        subprocess.run(["sudo", "userdel", "-r", "-f", USER], capture_output=True, timeout=120)
 
 
 def on_server(name):

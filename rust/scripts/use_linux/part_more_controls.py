@@ -426,10 +426,16 @@ def _(t):
     from Xlib.ext import xfixes
     xfixes.query_version(x())
     S.begin(t)
-    rows, shapes = S.Rows(t), []
+    rows, shapes, signs = S.Rows(t), [], []
 
     def look():
         time.sleep(0.3)
+        # What is dragged is at the pointer, with a red sign where nothing takes it. GTK itself has one pointer for both unless
+        # the theme has more, and that of Ubuntu has not.
+        at = root().query_pointer()
+        near = screen((at.root_x + 4, at.root_y - 26, at.root_x + 44, at.root_y + 34))
+        near.save(t.out / f"beside-pointer-{len(shapes) + 1}.png")
+        signs.append(int((abs(pixels(near) - (0xC0, 0x1C, 0x28)) < 24).all(axis=-1).sum()))
         found = xfixes.get_cursor_image(x(), root())
         shapes.append((found.width, found.height, tuple(found.cursor_image)))
         picture = numpy.array(found.cursor_image, dtype=numpy.uint32).astype("<u4").tobytes()
@@ -441,7 +447,8 @@ def _(t):
     for to in ((text.left + 6, other.middle[1] - 8), (left + 80, bottom - 120)):
         S.pull(text.left + 6, text.middle[1], *to, lambda: (look(), keys("esc", pause=0.4)))
         time.sleep(0.4)
-    true(f"another pointer over the menu than over the list: {[(shape[0], shape[1], hash(shape[2])) for shape in shapes]}", shapes[0] != shapes[1])
+    print("     ", "another pointer:", shapes[0] != shapes[1], "red dots beside it:", signs)
+    true(f"a sign beside the pointer over the menu and none over the list; red dots there: {signs}", signs[0] == 0 and signs[1] > 60)
     same("the order is as before", S.saved(t, "ToolbarToolOrderIds"), None)
 
 

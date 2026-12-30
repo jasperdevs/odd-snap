@@ -30,6 +30,7 @@ const OWN: &str = "
 .oddsnap-mark.oddsnap-on { color: @accent_fg_color; background: @accent_bg_color; }
 .oddsnap-sign { padding: 1px 6px; border-radius: 4px; color: white; background: rgba(0, 0, 0, .7); }
 .oddsnap-play { min-width: 36px; min-height: 36px; border-radius: 18px; color: white; background: rgba(0, 0, 0, .6); }
+.oddsnap-no-drop { border-radius: 10px; color: white; background: #c01c28; }
 .oddsnap-code { font-family: monospace; }
 ";
 

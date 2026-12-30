@@ -1,6 +1,6 @@
 //! The tools with their shortcuts. Where the buttons of a preview are is in `buttons.rs`.
 
-use crate::look::{describe, empty, glyph, label, own_icon, soon, stop_with_escape, tip, to_middle, turn};
+use crate::look::{describe, empty, glyph, label, own_icon, show_dragged, soon, stop_with_escape, tip, to_middle, turn};
 use crate::menus::{self, Line};
 use crate::page::At;
 use crate::window::{mark, with, Window};
@@ -281,10 +281,10 @@ fn drag_from(row: &gtk4::ListBoxRow, id: &'static str) {
         Some(gdk::ContentProvider::for_value(&Dragged(id).to_value()))
     });
     let ends = is_over.clone();
-    drag.connect_drag_begin(move |drag, _| {
+    drag.connect_drag_begin(move |source, drag| {
         let (x, y) = from.get();
-        drag.set_icon(Some(&gtk4::WidgetPaintable::new(drag.widget().as_ref())), x as i32, y as i32);
-        if let Some(row) = drag.widget() {
+        show_dragged(source, drag, (x as i32, y as i32));
+        if let Some(row) = source.widget() {
             row.set_opacity(0.4);
         }
         // Until it is let go.
