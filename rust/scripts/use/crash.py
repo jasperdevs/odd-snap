@@ -69,7 +69,7 @@ class Names:
             return None
         symbol, off = Symbol(size=88, most=999), ctypes.c_ulonglong()
         if not self.help.SymFromAddrW(self.process, address - 1, ctypes.byref(off), ctypes.byref(symbol)):
-            return None
+            return f"{pathlib.PureWindowsPath(module[1]).name}+{address - module[0]:x}"
         name, short = symbol.name, pathlib.PureWindowsPath(module[1]).name
         line, more = Line(size=ctypes.sizeof(Line)), ctypes.c_ulong()
         if self.help.SymGetLineFromAddrW64(self.process, address - 1, ctypes.byref(more), ctypes.byref(line)) and line.file:

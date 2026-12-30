@@ -1333,6 +1333,40 @@ def _(t):
     same("they are all still listed", len(t.app.history()), len(actions) + 2)
 
 
+@check("the keyboard while a question comes and goes", settings={"AutoIndexImages": False})
+def _(t):
+    # Nothing on the page can have the keyboard then, and OddSnap once gave it back without an end until it was gone.
+    # Some of these keys say yes, so there are more than enough.
+    begin(t, *(shot(f"{n}.png", 60 + n) for n in range(30)))
+    open_page(t)
+    window = t.app.window(SETTINGS)
+    for n, (pause, pressed) in enumerate([(p, k) for p in (0, 0.05, 0.15) for k in (
+            ("enter", "tab"), ("esc", "tab", "tab"), ("tab", "tab", "tab", "tab"), ("esc", "shift+tab", "shift+tab"), ("enter", "down", "enter"), ("tab", "enter", "tab", "space"))]):
+        do(t, wait("a card", lambda: cards(t))[0], "Delete")
+        if n % 2:
+            asks(t, "Delete capture?")
+        for key in pressed:
+            keys(key)
+            time.sleep(pause)
+        # Also when another program had the keyboard in between, with the question still there.
+        if n % 3 == 0 and window.handle:
+            t.page.to_front()
+            time.sleep(0.1)
+            user32.SetForegroundWindow(window.handle)
+            click((window.area[0] + window.area[2]) // 2, window.area[1] + 12)
+            keys("down", "enter", "tab")
+        time.sleep(0.5)
+        true(f"it is still there after {pressed}: {'' if t.app.is_running() else t.app.how_it_ended()}", t.app.is_running())
+        for _ in range(3):
+            if any(part.name == "Cancel" and part.kind == "button" and part.is_shown for part in t.app.parts(SETTINGS)):
+                keys("esc")
+                time.sleep(0.6)
+        keys("esc")
+        time.sleep(0.3)
+    search(t, "29")
+    card(t, "29.png")
+
+
 @check("deleting one from the menu and with the key", "Menu: Delete, which asks \"Delete capture?\"", "Delete deletes it after asking, or the selected ones in select mode", settings={"AutoIndexImages": False})
 def _(t):
     begin(t, *(shot(f"{n}.png", 60 + n) for n in range(6)))

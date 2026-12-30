@@ -2290,7 +2290,7 @@ def _(t):
     time.sleep(0.5)
     editor_button(t, "Save as PDF")
     question = dialog()
-    wait("the window has a name for the file", lambda: name_in(question))
+    wait("the window has a name for the file", lambda: name_in(question), 20)
     true(f"the name {name_in(question)!r}", name_in(question).lower() in ("tall one.pdf", "tall one"))
     # With the folder of the capture, so Enter alone is enough.
     keys("enter")

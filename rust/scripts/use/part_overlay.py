@@ -326,7 +326,8 @@ def _(t):
         point_at(700, 410)
         true("first the window", is_lit(before, AREA))
         step(1)
-        true("then the left half", is_lit(before, LEFT))
+        # Another program is asked for its parts, which can take longer.
+        true("then the left half", wait_or_not(lambda: is_lit(before, LEFT), 6))
         point_at(900, 520, 0.9)
         true("the right half when the pointer goes there", is_lit(before, RIGHT))
         point_at(700, 410, 0.9)

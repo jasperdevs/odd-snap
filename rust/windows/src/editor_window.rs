@@ -216,7 +216,9 @@ impl Editors {
     }
 
     fn picture(&self, path: &Path) -> Option<Image> {
-        open::file(path).map_err(|why| self.host.tell_error("Edit failed", "OddSnap could not open this image.", &why)).ok()
+        // The log has its name, or nobody could find out which one it was.
+        let named = |why: String| format!("{why} ({})", path.file_name().unwrap_or_default().to_string_lossy());
+        open::file(path).map_err(|why| self.host.tell_error("Edit failed", "OddSnap could not open this image.", &named(why))).ok()
     }
 
     fn pasted(&self) -> Option<Image> {

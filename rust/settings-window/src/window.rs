@@ -445,11 +445,19 @@ pub fn host(handle: HWND) -> Result<(HWND, DesktopWindowXamlSource, Hosted)> {
         hosted.attach(handle).ok()?;
         hosted.window(&mut inside).ok()?;
     }
-    // After the last control comes the first one again.
+    thread_local! {
+        static GIVES_BACK: Cell<bool> = const { Cell::new(false) };
+    }
+    // After the last control comes the first one again. When there is none that can have the keyboard, such as while a question
+    // closes, Windows asks again at once, before this is done. Without an end to that the stack is full and OddSnap is gone.
     source.TakeFocusRequested(&TypedEventHandler::new(
         |source: windows_core::Ref<DesktopWindowXamlSource>, asked: windows_core::Ref<DesktopWindowXamlSourceTakeFocusRequestedEventArgs>| {
-            source.ok()?.NavigateFocus(&asked.ok()?.Request()?)?;
-            Ok(())
+            if GIVES_BACK.replace(true) {
+                return Ok(());
+            }
+            let given = source.ok().and_then(|source| source.NavigateFocus(&asked.ok()?.Request()?));
+            GIVES_BACK.set(false);
+            given.map(|_| ())
         },
     ))?;
     Ok((inside, source, hosted))

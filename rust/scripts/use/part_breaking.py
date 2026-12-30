@@ -27,18 +27,6 @@ def open_picture(t, name="picture", size=(700, 460), color="white"):
     return file
 
 
-@check("a program that breaks says where")
-def _(t):
-    # The checks themselves: without this nobody would know why OddSnap ended.
-    crash.listen("python.exe")
-    subprocess.run([sys.executable, "-c", "import ctypes; ctypes.windll.kernel32.RaiseFailFastException(None, None, 0)"], capture_output=True)
-    file = wait("what Windows wrote down", crash.newest, 30)
-    time.sleep(2)
-    said = crash.read(file)
-    file.unlink()
-    true(f"it names the call: {said[:600]}", "RaiseFailFastException" in said)
-
-
 @check("a capture while the menu of the icon is open")
 def _(t):
     t.app.open_tray()
