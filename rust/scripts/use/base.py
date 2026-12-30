@@ -3,6 +3,7 @@
 A check does something and looks at what came of it: a picture, a file, the clipboard, a setting. It names the lines of
 FEATURES.md that it saw working.
 """
+import contextlib
 import ctypes
 import io
 import json
@@ -539,7 +540,21 @@ class App:
     # What it wrote
 
     def settings(self):
+        for _ in range(20):
+            try:
+                return json.loads((DATA / "settings.json").read_text(encoding="utf-8-sig"))
+            except PermissionError:
+                # It is written just now.
+                time.sleep(0.05)
         return json.loads((DATA / "settings.json").read_text(encoding="utf-8-sig"))
+
+    def what_it_does(self):
+        """For when something is wrong that a picture does not show."""
+        process = kernel32.OpenProcess(0x400, False, self.process.pid)
+        counts = [user32.GetGuiResources(process, kind) for kind in (0, 1, 2, 4)]
+        kernel32.CloseHandle(process)
+        others = [(window.title, window.kind) for window in windows_of() if window.kind in ("OperationStatusWindow", "#32770")]
+        return f"things of GDI and USER now and at most: {counts}; dialogs: {others}; its windows: {self.windows()}; {crash.now(self.process.pid)}"
 
     def log(self):
         return "".join(file.read_text(encoding="utf-8", errors="replace") for file in sorted((DATA / "logs").glob("*.log")))
@@ -787,6 +802,63 @@ class Tools(SimpleNamespace):
 
     def new_log(self):
         return self.app.log()[self.log_start:]
+
+
+@contextlib.contextmanager
+def explorer_asks(t, name, begins, own=()):
+    """The desktop has a file with this name already, and `begins` drags the new one to it. `own`: windows that stay as they are."""
+    from win32com.shell import shell, shellcon
+    there = Path(shell.SHGetKnownFolderPath(shellcon.FOLDERID_Desktop)) / name
+    there.write_bytes(b"the older one")
+    asks = lambda: next((one for one in windows_of() if one.kind == "OperationStatusWindow"), None)
+    try:
+        # Also the one of the machine itself, which lies on the desktop.
+        for one in windows_of():
+            if one.handle not in own and one.title and one.kind not in ("Progman", "WorkerW", "Shell_TrayWnd"):
+                win32gui.ShowWindow(one.handle, win32con.SW_MINIMIZE)
+        time.sleep(1.5)
+        begins()
+        try:
+            wait("Explorer asks", asks, 15)
+        except Fail:
+            t.snap("nothing-asks")
+            raise Fail(f"nothing asks; the file is {there.read_bytes()[:20]}, windows: {[(one.title, one.kind) for one in windows_of()]}") from None
+        time.sleep(0.6)
+
+        def answer(new):
+            true("it still asks", asks())
+            user32.SetForegroundWindow(asks().handle)
+            time.sleep(0.5)
+            keys("enter")
+            wait("the new one took its place", lambda: there.read_bytes() == new, 10)
+
+        yield answer
+    finally:
+        for _ in range(3):
+            if asks():
+                win32gui.PostMessage(asks().handle, win32con.WM_CLOSE, 0, 0)
+                time.sleep(0.5)
+        there.unlink(missing_ok=True)
+        win32gui.ShowWindow(t.page.window, win32con.SW_SHOWMAXIMIZED)
+        t.page.to_front()
+
+
+def settings_open(t, rounds, at_once=1):
+    """Opens and closes them. They have to come every time."""
+    for n in range(rounds):
+        for _ in range(at_once):
+            subprocess.Popen([t.app.program, "settings"])
+        try:
+            window = t.app.window("Settings", 12)
+        except Fail as why:
+            raise Fail(f"{why}, time {n + 1}; {t.new_log()[-600:]}; {t.app.what_it_does()}") from None
+        time.sleep(0.5)
+        # Those that came late open it once more.
+        for _ in range(5):
+            for window in t.app.windows("Settings"):
+                win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
+            time.sleep(0.3)
+        t.app.no_window("Settings")
 
 
 def promote_icon():

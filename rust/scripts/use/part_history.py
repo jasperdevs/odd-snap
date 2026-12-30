@@ -1498,6 +1498,22 @@ def _(t):
         win32gui.PostMessage(folder.handle, win32con.WM_CLOSE, 0, 0)
 
 
+@check("a card that Explorer asks about", settings={"AutoIndexImages": False})
+def _(t):
+    one = shot("dragged.png")
+    begin(t, one)
+    t.page.to_front()
+    window = open_page(t, size=(1000, 640))
+    with explorer_asks(t, "dragged.png", lambda: drag(*card(t, "dragged.png").middle, 1500, 760, steps=30), own=(window.handle,)) as answer:
+        # The page it came from closes while it is still being given.
+        close_settings(t)
+        settings_open(t, 3, at_once=2)
+        answer(one.data)
+        settings_open(t, 2)
+        open_page(t)
+        card(t, "dragged.png")
+
+
 # Select and delete
 
 @check("selecting", "Select turns on ticking of cards; it becomes Done", "Leaving select mode forgets the selection", "What a search or filter hides is no longer selected", "\"Delete selected (3)\" takes the place of \"Clear all\"",

@@ -561,6 +561,12 @@ def clicks_anything(t, seed, seconds=360):
             print(f"      no answer for {took:.0f} s from {[(window.title, window.kind) for window in slow]} after {done[-4:]}")
             if t.app.is_running() and took > 10:
                 raise Fail(f"it hangs for {took:.0f} s, {slow}, after {done[-25:]}")
+        if t.app.is_running() and "Settings failed to open" in t.new_log():
+            said = t.app.what_it_does()
+            (t.out / f"{t.number:03}-whole-log.txt").write_text("\n".join(done[-150:]) + "\n\n" + t.new_log(), encoding="utf-8")
+            for n, picture in before:
+                picture.save(t.out / f"{t.number:03}-before-{len(done) - n:02}.jpg", quality=80)
+            raise Fail(f"settings do not open after {len(done)} things, the last ones {done[-25:]}; {said}")
         if not t.app.is_running():
             for n, picture in before:
                 picture.save(t.out / f"{t.number:03}-before-{len(done) - n:02}.jpg", quality=80)

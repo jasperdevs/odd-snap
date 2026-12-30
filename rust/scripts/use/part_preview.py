@@ -1262,6 +1262,37 @@ def _(t):
         t.page.to_front()
 
 
+@seen("settings for the first time while Explorer asks")
+def _(t):
+    t.app.restart()
+    t.page.to_front()
+    window = shoot(t)
+    file = t.file()
+    with explorer_asks(t, file.name, lambda: drag(*window.middle, 900, 480, steps=20), own=(window.handle,)) as answer:
+        settings_open(t, 4, at_once=3)
+        answer(file.read_bytes())
+        settings_open(t, 2)
+
+
+@seen("settings again while Explorer asks, and other things meanwhile")
+def _(t):
+    t.app.restart()
+    t.page.to_front()
+    settings_open(t, 1)
+    t.page.to_front()
+    window = shoot(t)
+    file = t.file()
+    with explorer_asks(t, file.name, lambda: drag(*window.middle, 900, 480, steps=20), own=(window.handle,)) as answer:
+        for word in ("fullscreen", "history", "capture", "settings", "recent", "color", "settings", "toolbar"):
+            t.app.run(word, wait_for=False)
+            time.sleep(0.4)
+            keys("esc")
+        t.app.calm()
+        settings_open(t, 3, at_once=2)
+        answer(file.read_bytes())
+        settings_open(t, 2)
+
+
 @seen("dragging one that is no file", "An unsaved picture is dragged as a temporary PNG", "The temporary file is deleted when the preview closes", settings={"SaveToFile": False, "SaveHistory": False})
 def _(t):
     folder = Path(tempfile.gettempdir())

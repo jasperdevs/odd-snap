@@ -1835,7 +1835,7 @@ def _(t):
     window = "Make smaller"
     t.app.window(window)
     megabytes = f"{size / 1e6:.1f}".removesuffix(".0")
-    true(f"it says {megabytes} MB", f"It is {megabytes} MB now." in t.app.text(window))
+    wait(f"it says {megabytes} MB", lambda: f"It is {megabytes} MB now." in t.app.text(window))
     fits = [n for n in (1, 5, 10, 25, 50, 100, 500) if n * 1_000_000 < size]
     offered = [int(part.name.split()[0]) for part in t.app.parts(window) if part.kind == "button" and re.fullmatch(r"\d+ MB", part.name)]
     same("the sizes", offered, fits)
