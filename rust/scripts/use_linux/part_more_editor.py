@@ -677,14 +677,14 @@ def _(t):
     keys("t")
     e.click(60, 100)
     for letter, symbol in older.items():
-        base.write_large(letter, symbol)
+        write_large(letter, symbol)
     keys("enter")
     same("what was typed", e.drawings()[0]["Text"], "".join(older))
     e = first.opened(t)
     keys("t")
     e.click(60, 100)
     for letter in older:
-        base.write_large(letter)
+        write_large(letter)
     keys("enter")
     same("the same letters as Unicode", e.drawings()[0]["Text"], "".join(older))
 
