@@ -669,6 +669,51 @@ def _(t):
     keys("esc", "esc")
 
 
+@check("letters of other fonts, and the order of mixed text", "Letters the font lacks come from another installed font", "Mixed text is put in the right order")
+def _(t):
+    def ink(text):
+        """The letters alone, as they are in the finished picture."""
+        e = first.opened(t, choices={"TextFontFamily": "DejaVu Sans Mono", "TextStroke": False, "TextShadow": False, "TextBackground": False, "TextBold": False})
+        first.typing(e, text)
+        keys("enter")
+        time.sleep(0.2)
+        found = abs(second.whole(e).astype(int) - pixels(first.flat()).astype(int)).max(axis=-1) > 60
+        e.close()
+        true(f"{text!r} is drawn", found.any())
+        rows, columns = numpy.flatnonzero(found.any(axis=1)), numpy.flatnonzero(found.any(axis=0))
+        return found[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1]
+
+    def alike(one, other):
+        """How much of two pictures of letters is the same, at the best place."""
+        high, wide = max(one.shape[0], other.shape[0]) + 4, max(one.shape[1], other.shape[1]) + 4
+        best = 0
+        for down in range(4):
+            for right in range(4):
+                a, b = numpy.zeros((2, high, wide), bool)
+                a[2:2 + one.shape[0], 2:2 + one.shape[1]] = one
+                b[down:down + other.shape[0], right:right + other.shape[1]] = other
+                best = max(best, (a & b).sum() / (a | b).sum())
+        return best
+
+    # DejaVu Sans Mono has none of these. A letter that no font has is a box, the same one for all.
+    thai = [ink(letter) for letter in "\u0e01\u0e2d\u0e21"]
+    pairs = [alike(thai[0], thai[1]), alike(thai[0], thai[2]), alike(thai[1], thai[2])]
+    true(f"three letters of Thai are not the same box: {pairs}", max(pairs) < 0.8)
+    # Hebrew goes from right to left, also behind a Latin letter.
+    latin, begin_, end_ = ink("W"), ink("\u05d0"), ink("\u05dc")
+    row = ink("W\u05d0\u05d1\u05dc")
+    true("three letters more are wider", row.shape[1] > latin.shape[1] * 2)
+
+    def cut(picture, wanted, at_right):
+        part = picture[:, -wanted.shape[1]:] if at_right else picture[:, :wanted.shape[1]]
+        rows = numpy.flatnonzero(part.any(axis=1))
+        return part[rows[0]:rows[-1] + 1]
+    ends = {"W at the left": alike(cut(row, latin, False), latin), "the first Hebrew letter at the right": alike(cut(row, begin_, True), begin_)}
+    others = {"the last Hebrew letter at the right": alike(cut(row, end_, True), end_)}
+    print(f"      {ends} {others}", flush=True)
+    true(f"the order: {ends}, and not {others}", min(ends.values()) > 0.75 and max(others.values()) < min(ends.values()))
+
+
 @check("fonts are found and get a star", "Font search finds fonts that hold every typed word", "Clicking the star adds or removes a favourite", "A star marks favourite fonts, which come first")
 def _(t):
     def done():

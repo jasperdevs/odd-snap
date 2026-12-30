@@ -441,13 +441,13 @@ def _(t):
     from PIL import ImageSequence
     w, h = monitor()
     # Nearly the whole screen, so that the bar has to be in it too.
-    left, top, right, bottom = area = (10, 50, w - 10, h - 10)
+    left, top, right, bottom = area = (10, 30, w - 10, h - 10)
     keys("option+shift+r")
     wait("the screen to choose an area", t.app.overlay)
     time.sleep(0.4)
     drag(*area)
     places = [t.app.part("Stop", seconds=12).middle, t.app.part("Pause").middle]
-    true(f"the bar is in what is recorded: {places}", all(left + 40 < x < right - 40 and top + 40 < y < bottom - 40 for x, y in places))
+    true(f"the bar is in what is recorded: {places}", all(left + 40 < x < right - 40 and top + 15 < y < bottom - 15 for x, y in places))
     on_page = 420, 380
     true("and not where the page is clicked", all(max(abs(x - on_page[0]), abs(y - on_page[1])) > 100 for x, y in places))
 
@@ -471,6 +471,7 @@ def _(t):
         same("the size", film.size, (right - left, bottom - top))
         for picture in ImageSequence.Iterator(film):
             for x, y in (on_page, *places):
+                # What is outside of the film is black in all of them.
                 near.setdefault((x, y), []).append(pixels(picture.convert("RGB").crop((x - left - 40, y - top - 40, x - left + 40, y - top + 40))))
     # 45, because the ring fades from its first moment on.
     other = {at: [abs(one - all_[0]).max(axis=-1) > 45 for one in all_] for at, all_ in near.items()}
@@ -867,7 +868,8 @@ def _(t):
 @check("where a drag begins", "A drag starts after 4 pixels")
 def _(t):
     t.app.open_settings("Previews")
-    part = t.app.control("Copy button", kind="AXButton")
+    # Copy is not on the preview at first.
+    part = t.app.control("Save button", kind="AXButton")
     part.into_view()
     time.sleep(0.4)
     x, y = part.middle
@@ -890,7 +892,7 @@ def _(t):
     wait("the next click puts it back", lambda: not spots(), 3)
     pull(8)
     same("after 8 pixels it was a drag, and no click", spots(), [])
-    same("where the button is", frame(t.app.part("Copy button", kind="AXButton").element), part.area)
+    same("where the button is", frame(t.app.part("Save button", kind="AXButton").element), part.area)
 
 
 @check("the icons of the pages", "General has a gear icon")

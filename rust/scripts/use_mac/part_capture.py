@@ -591,10 +591,16 @@ def _(t):
 @check("another program takes the keyboard during a capture", "Escape works even when another program has the keyboard", "Escape cancels while another program has the keyboard")
 def _(t):
     t.app.capture()
-    with Page("notes") as notes:
-        wait("the other program has the keyboard", lambda: front() == notes.process.pid, 5)
+    # macOS gives the keyboard to a program that the user opens, and not to one that only starts.
+    subprocess.run(["open", "-a", "Calculator"], check=True)
+    pid = lambda: subprocess.run(["pgrep", "-x", "Calculator"], capture_output=True, text=True).stdout.split()
+    try:
+        wait("the other program has the keyboard", lambda: str(front()) in pid(), 10)
         keys("esc")
         t.app.no_overlay()
+    finally:
+        for one in pid():
+            subprocess.run(["kill", one])
 
 
 @check("100 quick captures: speed, memory and files", settings={"ToastDurationSeconds": 1})

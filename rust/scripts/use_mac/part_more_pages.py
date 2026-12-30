@@ -138,8 +138,11 @@ def everything_else_on(page):
         go_to(t, page)
         for name, key, at_first, _ in switches:
             same(f"{name} after a restart", t.app.control(name, kind="AXCheckBox").is_on, not at_first)
-        for name, key, _, _, chosen, value, _ in lists:
+        for name, key, _, at_first, chosen, value, _ in reversed(lists):
             same(f"{name} after a restart", (shown_in(t, name), value_of(t, key)), (chosen, value))
+            if name == "Sticker provider":
+                # The model for the CPU is only there for the one of this Mac.
+                t.app.pick(name, at_first)
 
 
 for _page in TABLES:
