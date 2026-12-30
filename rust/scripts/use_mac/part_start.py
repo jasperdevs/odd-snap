@@ -40,7 +40,7 @@ def _(t):
     print("     ", names)
     same("the rows", names, ["Rectangle select", "Center select", "Freeform select", "Fullscreen capture", "Active window", "Scroll capture", "Record", "OCR",
                              "Color picker", "QR/Barcode", "Sticker", "Open image...", "Settings", "Recent captures", "History", "Quit"])
-    icon, menu = t.app.icon(), t.app.menu().area
+    icon, menu = t.app.icon(), t.app.menu_area()
     true(f"the menu {menu} is below the icon {icon}", menu[0] <= icon[2] and menu[2] >= icon[0] and icon[3] - 6 <= menu[1] <= icon[3] + 14)
 
 
@@ -117,7 +117,7 @@ def _(t):
     wait("the capture screen", t.app.overlay)
     click(300, 400)
     t.app.no_overlay()
-    wait(f"{wanted} is copied", lambda: (copied_text() or "").upper() == wanted)
+    wait(f"{wanted} is copied", lambda: is_color(copied_text(), wanted))
 
 
 @check("menu: OCR and QR/Barcode open the capture screen, and Scroll capture its own")
@@ -303,7 +303,7 @@ def _(t):
         t.app.capture(word)
         click(*at)
         t.app.no_overlay()
-        wait(f"{wanted} is copied", lambda: (copied_text() or "").upper() == wanted)
+        wait(f"{wanted} is copied", lambda: is_color(copied_text(), wanted))
         t.app.calm()
 
 
@@ -390,7 +390,8 @@ def _(t):
         t.app.process = next(one for one in both if one is not ended)
         wait("the other one has its icon", t.app.icon, 15)
         stays("the other one runs", t.app.is_running, 2)
-        same("icons in the menu bar", len([one for one in windows_of(t.app.process.pid) if one.level == ICONS]), 1)
+        # Since macOS 27 they are no windows of the program any more.
+        same("icons in the menu bar", len(ask(ask(t.app.element, "AXExtrasMenuBar"), "AXChildren") or ()), 1)
     finally:
         for one in both:
             if one is not t.app.process and one.poll() is None:
@@ -482,7 +483,7 @@ def _(t):
     time.sleep(0.4)
     click(500, 500)
     t.app.no_overlay()
-    wait(f"{wanted} is copied", lambda: (copied_text() or "").upper() == wanted)
+    wait(f"{wanted} is copied", lambda: is_color(copied_text(), wanted))
 
 
 # Quitting

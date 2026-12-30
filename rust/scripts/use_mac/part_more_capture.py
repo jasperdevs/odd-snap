@@ -460,7 +460,12 @@ class Shown:
     left as it has to be to fit."""
 
     def __init__(self, t, picture, at=(300, 200)):
-        self.app, self.page, self.picture = t.app, t.page, picture.convert("RGB")
+        picture, step = picture.convert("RGB"), round(scale())
+        # On a sharp screen a window has a whole number of points, or it is moved by a pixel.
+        whole = Image.new("RGB", tuple(-(-side // step) * step for side in picture.size), picture.getpixel((picture.width - 1, picture.height - 1)))
+        whole.paste(picture)
+        self.app, self.page, self.picture = t.app, t.page, whole
+        picture, at = whole, (at[0], max(at[1], round(34 * scale())))
         w, h = monitor()
         true(f"a picture of {picture.size} fits", picture.width <= w - 40 and picture.height <= h - 140)
         x, y = min(at[0], w - 20 - picture.width), min(at[1], h - 80 - picture.height)
@@ -611,8 +616,9 @@ def _(t):
         t.app.capture("color")
         click(x, y)
         t.app.no_overlay()
-        same(f"at {x}, {y}", wait("a color is copied", copied_text).upper(), wanted)
-        wait("history has it", lambda: wanted in colors())
+        found = wait("a color is copied", copied_text).upper()
+        true(f"at {x}, {y}: {found} is about {wanted}", is_color(found, wanted))
+        wait("history has it", lambda: found in colors())
 
 
 # The capture screen

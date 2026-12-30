@@ -358,7 +358,8 @@ def film_in(t):
     """The middle of the film in the window."""
     left, top, right, bottom = t.app.window(EDITING).area
     middle, down = (left + right) // 2, (top + bottom - round(190 * scale())) // 2
-    return screen((middle - 100, down - 60, middle + 100, down + 60))
+    wide, high = round(100 * scale()), round(60 * scale())
+    return screen((middle - wide, down - high, middle + wide, down + high))
 
 
 @check("a recording plays in its window", "The editor plays a recording itself", settings=IN_EDITOR)
@@ -602,7 +603,11 @@ def _(t):
     card(t, "shot.mp4", "Video")
     t.app.pick("History category", "Colors")
     copy()
-    t.app.press(f"Color history item #{wanted}")
+    first = "Color history item #"
+    found = wait("the color in the list", lambda: next((name for part in t.app.parts() for name in part.names if name.startswith(first)), None)).removeprefix(first)
+    true(f"it is the color there: {found} is about {wanted}", is_color(found, wanted))
+    wanted = found
+    t.app.press(first + found)
     wait("the code is copied", lambda: (copied_text() or "").strip("#").upper() == wanted)
     same("editors", t.app.windows(EDITOR), [])
 

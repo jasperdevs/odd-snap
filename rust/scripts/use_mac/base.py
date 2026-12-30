@@ -148,13 +148,15 @@ def keys(*presses, pause=0.1):
         parts = press.split("+") if press != "+" else ["+"]
         if press.endswith("++"):
             parts = [*press[:-2].split("+"), "+"]
+        closes_a_menu = press == "esc" and any(window.level == MENUS for window in windows_of())
         for part in parts:
             key_down(part)
             time.sleep(0.012)
         for part in reversed(parts):
             key_up(part)
             time.sleep(0.012)
-        time.sleep(pause)
+        # macOS takes every click of the first 0.2 seconds after a menu for itself, in all programs.
+        time.sleep(max(pause, 0.4) if closes_a_menu else pause)
 
 
 def write(text, pause=0.02):
@@ -333,6 +335,12 @@ def hex_at(x, y):
     return f"{r:02X}{g:02X}{b:02X}"
 
 
+def is_color(text, wanted):
+    """A monitor with colors of its own changes every picture by a step here and there, each time another one."""
+    text = (text or "").strip().lstrip("#")
+    return bool(re.fullmatch("[0-9A-Fa-f]{6}", text)) and all(abs(one - other) <= 2 for one, other in zip(bytes.fromhex(text), bytes.fromhex(wanted)))
+
+
 # The clipboard
 
 def board():
@@ -428,7 +436,9 @@ def front():
         # Not every program tells who it is. The Dock always knows.
         name = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True).stdout.strip()
         told = subprocess.run(["lsappinfo", "info", "-only", "pid", name], capture_output=True, text=True).stdout if name else ""
-        return int(told.split("=")[1]) if "=" in told else None
+        # While a menu is open nobody has it, and then macOS 27 writes something else there.
+        number = re.search(r"=\s*(\d+)", told)
+        return int(number[1]) if number else None
     error, process = AX.AXUIElementGetPid(found, None)
     return None if error else process
 
@@ -830,6 +840,11 @@ class App:
     def menu(self):
         return next((window for window in windows_of(self.process.pid) if window.level == MENUS), None)
 
+    def menu_area(self):
+        """What can be seen of the open menu. In macOS 27 its window is larger, for a wide shadow."""
+        rows = self.rows()
+        return rows and frame(ask(rows[0].element, "AXParent")) or self.menu().area
+
     def rows(self):
         """The rows of the open menu."""
         window = self.menu()
@@ -1057,6 +1072,9 @@ def may_look(app, page):
         return [f"the screen is {w} × {h}, and the checks need 1000 × 740 to 4096 × 4096"]
     try:
         area = (40, 100, 900, 640)
+        # The pointer is in the picture too.
+        move(8, monitor()[1] - 200)
+        time.sleep(0.3)
         seen, off = pixels(screen(area)), None
         off = abs(seen - pattern(area)).max()
         true(f"the page is on the screen in its own colors (off by up to {off})", off <= 4)

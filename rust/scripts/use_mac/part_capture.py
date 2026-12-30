@@ -284,8 +284,8 @@ def _(t):
     true("a lens is shown", differs(screen(around), page_at(around)) > 0.03)
     click(600, 455)
     t.app.no_overlay()
-    wait(f"{wanted} is copied", lambda: (copied_text() or "").upper() == wanted)
-    wait("the message", lambda: any(wanted.lower() in text.lower() for text in t.app.messages()))
+    wait(f"{wanted} is copied", lambda: is_color(copied_text(), wanted))
+    wait("the message", lambda: any(copied_text().lower() in text.lower() for text in t.app.messages()))
     wait("the history has it", lambda: len(t.app.history("color_entries")) == before + 1)
 
 

@@ -1,10 +1,27 @@
 """Anything, in any order, for minutes: clicks, drags, keys, commands and the icon. Each on a machine of its own, every time with other dice."""
 import random
+from collections import Counter
 
 from base import *
 
 # Like the ones of Windows. Nothing here ends OddSnap, uploads or installs.
 WORDS = ("capture", "fullscreen", "window", "last", "copy", "text", "color", "scan", "scroll", "gif", "pin", "toolbar", "recent", "history", "paste", "pin-copied", "settings")
+def what_stays(process):
+    """The large parts of its memory, by size. A picture has one of its own, so the size says which picture it is."""
+    parts, name, size = [], "", 0
+    for line in Path(f"/proc/{process}/smaps").read_text().splitlines():
+        words = line.split()
+        if "-" in words[0] and not words[0].endswith(":"):
+            name = " ".join(words[5:]) or "own"
+        elif words[0] == "Size:":
+            size = int(words[1])
+        elif words[0] == "Rss:" and int(words[1]) > 1024:
+            parts.append((name, size, int(words[1])))
+    count = Counter((name, size) for name, size, _ in parts)
+    used = {one: sum(rss for name, size, rss in parts if (name, size) == one) for one in count}
+    return "; ".join(f"{count[one]} x {one[1]} KB {one[0][-40:]} ({used[one] >> 10} MB used)" for one in sorted(count, key=lambda one: -used[one])[:25])
+
+
 KEYS = ("esc", "enter", "tab", "space", "delete", "left", "down", "a", "r", "t", "x", "n", "ctrl+z", "ctrl+y", "ctrl+c", "ctrl+v", "ctrl+a", "ctrl+s", "ctrl+d", "shift+tab", "home")
 KINDS = ("button", "toggle button", "switch", "check box", "list item", "menu item", "combo box", "tab", "page tab", "radio button")
 NOT = "install|download|upload|web|site|open in|share|print|uninstall|quit|lens|browse|folder|system|update"
@@ -94,6 +111,8 @@ def clicks_anything(t, seed, seconds):
         wait_or_not(lambda: t.app.memory()[0] < before[0] + (100 << 20), 60)
         left = t.app.memory()
         print(f"      after everything is closed: memory {left[0] >> 20} MB, open files {left[1]}", flush=True)
+        if left[0] > before[0] + (100 << 20):
+            print("      " + what_stays(t.app.process.pid), flush=True)
         true(f"nothing stays in memory: {before[0] >> 20} MB before, {left[0] >> 20} after", left[0] < before[0] + (300 << 20))
         true(f"files that stay open: {before[1]} before, {left[1]} after", left[1] <= before[1] + 12)
         t.app.quit()

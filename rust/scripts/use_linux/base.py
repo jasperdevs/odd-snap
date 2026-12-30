@@ -208,8 +208,9 @@ def write(text, pause=0.015):
 
 
 def is_large(letter):
-    """A capital that this keyboard has not. xdotool gives it a key of its own but no Shift, and a program gets the small one."""
-    return ord(letter) > 127 and letter != letter.lower()
+    """A capital that this keyboard has not. xdotool gives it a key of its own but no Shift, and a program gets the small one.
+    Letters of Thai did not arrive at all."""
+    return ord(letter) > 127 and letter != letter.lower() or "\u0e00" <= letter <= "\u0e7f"
 
 
 def write_large(letter):
