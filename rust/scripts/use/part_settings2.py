@@ -802,7 +802,7 @@ def pick_language(t, parts, now, text):
     true(f"{name} is on the page", button)
     button.click()
     # The field above the list. On a busy computer it takes a while until it has the keyboard, and then until the list is short.
-    field = lambda: next((part for part in t.app.parts() if EDIT(part) and part.is_shown and part.has("keyboard")), None)
+    field = lambda: next((part for part in t.app.parts() if part.kind == "edit" and part.is_shown and part.has("keyboard")), None)
     wait_or_not(field, 5)
     time.sleep(0.2)
     write(text, 0.004)
