@@ -42,6 +42,35 @@ define_class!(
         fn constrain(&self, frame: NSRect, _: Option<&NSScreen>) -> NSRect {
             frame
         }
+
+        /// Nobody changes its size by hand.
+        #[unsafe(method(isResizable))]
+        fn is_resizable(&self) -> bool {
+            false
+        }
+
+        /// macOS 27 takes a press in the outermost points as the start of changing the size, also without a frame, and tells
+        /// nobody about it. At the end of the screen that is where people start a drag, so the view gets these at once.
+        #[unsafe(method(sendEvent:))]
+        fn send_event(&self, event: &NSEvent) {
+            let kind = event.r#type();
+            let is_left = matches!(kind, NSEventType::LeftMouseDown | NSEventType::LeftMouseDragged | NSEventType::LeftMouseUp);
+            let own = is_left.then(|| find(Handle(u64::try_from(self.windowNumber()).unwrap_or_default()))).flatten();
+            let Some(own) = own else {
+                // SAFETY: the same method of the class it is built on.
+                return unsafe { msg_send![super(self), sendEvent: event] };
+            };
+            match kind {
+                NSEventType::LeftMouseDown => {
+                    if self.ivars().get() && !self.isKeyWindow() {
+                        self.makeKeyWindow();
+                    }
+                    own.view.mouseDown(event);
+                }
+                NSEventType::LeftMouseDragged => own.view.mouseDragged(event),
+                _ => own.view.mouseUp(event),
+            }
+        }
     }
 );
 

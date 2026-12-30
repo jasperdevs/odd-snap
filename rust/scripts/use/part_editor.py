@@ -392,7 +392,7 @@ def _(t):
        settings={"ToolbarToolOrderIds": ["text", "arrow", "rect", "ocr", "select"]})
 def _(t):
     t.app.capture()
-    bar = {part.name.split(" (")[0]: part.left for part in t.app.parts("OddSnap") if part.kind == "button" and part.top < 100}
+    bar = {part.name.split(" (")[0]: part.left for part in t.app.parts("OddSnap") if part.kind == "button"}
     true(f"Text is before Rectangle select: {bar}", bar["Text"] < bar["Rectangle select"])
     same("the first of the capture screen", min(bar, key=bar.get), "Select")
     keys("esc")

@@ -623,6 +623,18 @@ def _(t):
 
 # The capture screen
 
+@check("a drag from every end of the screen")
+def _(t):
+    w, h = monitor()
+    for begins, ends in (((0, 300), (400, 700)), ((w - 1, 900), (w - 500, 1300)), ((900, h - 1), (1300, h - 400)), ((900, 0), (1300, 400)), ((w - 1, h - 1), (w - 700, h - 600))):
+        t.app.capture()
+        drag(*begins, *ends)
+        picture = t.picture()
+        wanted = tuple(abs(one - other) for one, other in zip(begins, ends))
+        true(f"from {begins} to {ends}: {picture.size} is about {wanted}", all(abs(one - other) <= 2 * scale() for one, other in zip(picture.size, wanted)))
+        t.app.calm()
+
+
 def darkness(before):
     """How much is left of a pixel outside of the area."""
     area = (100, 600, 250, 740)
