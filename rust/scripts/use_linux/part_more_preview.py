@@ -734,8 +734,11 @@ def _(t):
     dialog = file_dialog(t)
     field = wait("the field for a name", lambda: next((part for part in t.app.parts(dialog.title) if part.kind in ALSO["edit"] and part.is_shown), None))
     same("the name", field.text, "tall one.pdf")
-    keys("enter")
-    # In the folder of the capture, so that is enough.
+    # In the folder of the capture, so that is enough. A window of the system can miss a key right after it came.
+    for _ in range(3):
+        keys("enter")
+        if wait_or_not(lambda: not any(window.title == dialog.title for window in t.app.windows()), 4):
+            break
     wait("the PDF beside the capture", file.with_suffix(".pdf").exists, 60)
     t.app.message("Saved", 20)
     pdf = preview.Pdf(file.with_suffix(".pdf"))

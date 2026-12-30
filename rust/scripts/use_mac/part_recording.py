@@ -371,8 +371,10 @@ def _(t):
         seen.append(film_in(t))
         time.sleep(0.35)
     others = [round(differs(one, other, 60), 3) for one, other in zip(seen, seen[1:])]
-    true(f"the film goes on: {others}", min(others) > 0.02)
-    keys("space")
+    # It is 6 seconds long, and a slow computer can be at its end before the last picture.
+    true(f"the film goes on: {others}", min(others[:2]) > 0.02)
+    if t.app.find("Pause", window=EDITING):
+        keys("space")
     t.app.part("Play", window=EDITING)
     time.sleep(0.4)
     still = film_in(t)
