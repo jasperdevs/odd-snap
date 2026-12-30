@@ -21,6 +21,7 @@ pub mod log;
 pub mod look;
 pub mod message;
 pub mod parts;
+pub mod patient;
 pub mod prompt;
 pub mod preview;
 pub mod quick_bar;

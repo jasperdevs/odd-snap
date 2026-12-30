@@ -38,7 +38,7 @@ pub(crate) fn is_needed(database: &Path) -> bool {
 pub(crate) fn finish(database: &Path) -> Result<(), Error> {
     let repaired = with_end(database, ".repaired");
     if !database.exists() && repaired.exists() {
-        std::fs::rename(repaired, database)?;
+        oddsnap_core::patient::rename(repaired, database)?;
         remove(&marker(database))?;
     }
     Ok(())
@@ -66,10 +66,10 @@ pub(crate) fn run(database: &Path) -> Result<bool, Error> {
     for end in ["-wal", "-shm", ""] {
         let from = with_end(database, end);
         if from.exists() {
-            std::fs::rename(from, with_end(&damaged, end))?;
+            oddsnap_core::patient::rename(from, with_end(&damaged, end))?;
         }
     }
-    std::fs::rename(&repaired, database)?;
+    oddsnap_core::patient::rename(&repaired, database)?;
     delete(&repaired)?;
     if complete {
         delete(&damaged)?;

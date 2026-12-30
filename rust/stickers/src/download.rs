@@ -133,7 +133,7 @@ impl Maker<'_> {
         if hash::<Sha256>(File::open(&partial.0)?)? != part.sha256 {
             return Err(damaged());
         }
-        fs::rename(&partial.0, &path)?;
+        oddsnap_core::patient::rename(&partial.0, &path)?;
         Ok(path)
     }
 
@@ -160,7 +160,7 @@ impl Maker<'_> {
         if !is_whole {
             return Err(Error::new("The sticker model did not arrive complete. Try downloading it again."));
         }
-        Ok(fs::rename(&partial.0, path)?)
+        Ok(oddsnap_core::patient::rename(&partial.0, path)?)
     }
 }
 

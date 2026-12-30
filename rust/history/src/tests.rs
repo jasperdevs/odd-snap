@@ -661,6 +661,24 @@ fn a_damaged_database_is_repaired_and_the_rest_is_kept() {
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn a_repair_waits_for_a_program_that_reads_the_file() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let folder = Folder::new();
+    folder.file("history/history.db", &"this is no database".repeat(200));
+    let held = std::fs::File::options().read(true).share_mode(3).open(folder.database()).unwrap();
+    let other = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        drop(held);
+    });
+    let history = folder.history();
+    other.join().unwrap();
+    track(&history, &folder.file("new.png", ""));
+    history.flush().unwrap();
+    assert_eq!(value(&folder.database(), "SELECT count(*) FROM history_entries"), "1");
+}
+
 #[test]
 fn damage_found_while_running_is_repaired_the_next_time() {
     let folder = Folder::new();

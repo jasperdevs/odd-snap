@@ -187,7 +187,7 @@ pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     temporary.push(".tmp");
     let written = std::fs::write(&temporary, bytes);
     let is_written = written.is_ok();
-    let result = written.and_then(|()| std::fs::rename(&temporary, path));
+    let result = written.and_then(|()| crate::patient::rename(&temporary, path));
     if result.is_err() {
         let _ = std::fs::remove_file(&temporary);
     }

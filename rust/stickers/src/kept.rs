@@ -22,7 +22,7 @@ pub fn save(folder: &Path, sticker: &Path, document: &Document) -> Result<()> {
     document.write(&mut file, Some(&sticker.to_string_lossy()))?;
     file.flush()?;
     drop(file);
-    Ok(fs::rename(temporary, path)?)
+    Ok(oddsnap_core::patient::rename(temporary, path)?)
 }
 
 /// `None` when it is not known what a sticker was cut from. An error is only for the log: the sticker itself can still

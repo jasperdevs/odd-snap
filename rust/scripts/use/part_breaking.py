@@ -349,7 +349,13 @@ def _(t):
         more.unlink()
     t.app.launch()
     still_works(t)
-    wait("the new one is in history", lambda: any("shot" in str(row.get("file_path", "")) for row in t.app.history()), 8)
+
+    def is_there():
+        try:
+            return any("shot" in str(row.get("file_path", "")) for row in t.app.history())
+        except sqlite3.DatabaseError:
+            return False  # not made again yet
+    wait("the new one is in history", is_there, 8)
 
 
 @check("the history is locked by another program", errors=True)
@@ -700,7 +706,14 @@ def clicks_anything(t, seed, seconds=360):
         t.app.press("Rectangle select")
         keys("esc"), keys("esc")
         t.app.no_overlay()
-        still_works(t)
+        # A click in the settings can also have chosen that every capture starts from its middle.
+        t.app.calm()
+        before = len(t.files())
+        t.app.capture()
+        t.app.press("Rectangle select")
+        drag(*FREE)
+        t.app.no_overlay()
+        same("a capture afterwards", place_of(t.picture(count=before + 1)), FREE)
     finally:
         if other:
             other.close()

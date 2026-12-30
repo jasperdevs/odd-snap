@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 # What a button of the settings shows.
+oddsnap-core = { path = "../core" }
 oddsnap-pages = { path = "../pages" }
 # Finding FFmpeg, and the rules for captions.
 oddsnap-recording = { path = "../recording" }

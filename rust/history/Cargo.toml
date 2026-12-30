@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+oddsnap-core = { path = "../core" }
 # SQLite itself is built in, with the full text index the C# app also uses.
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde_json = "1.0.157"

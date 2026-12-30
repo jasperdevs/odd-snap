@@ -92,7 +92,7 @@ fn save(path: &Path, mut download: impl Read, bytes: u64, hash: &str, progress: 
         }
         Ok(())
     };
-    let result = copy().and_then(|()| Ok(std::fs::rename(&temporary, path)?));
+    let result = copy().and_then(|()| Ok(oddsnap_core::patient::rename(&temporary, path)?));
     let _ = std::fs::remove_file(&temporary);
     result
 }

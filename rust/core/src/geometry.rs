@@ -88,9 +88,25 @@ impl Rect {
     }
 }
 
+/// Where the top of a menu goes on a Mac, so that all of it is on its screen and nothing has to be scrolled to. Counted
+/// upwards, as macOS does. One that is taller than the screen begins at its top.
+pub fn menu_top(top: f64, height: f64, (screen_bottom, screen_top): (f64, f64)) -> f64 {
+    const EDGE: f64 = 6.0;
+    top.max((screen_bottom + EDGE + height).min(screen_top))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_menu_near_the_bottom_moves_up() {
+        let screen = (0.0, 768.0);
+        assert_eq!(menu_top(400.0, 120.0, screen), 400.0);
+        assert_eq!(menu_top(95.0, 120.0, screen), 126.0);
+        assert_eq!(menu_top(95.0, 900.0, screen), 768.0);
+        assert_eq!(menu_top(-700.0, 120.0, (-768.0, 0.0)), -642.0);
+    }
 
     #[test]
     fn around_covers_everything_but_the_hole_once() {

@@ -348,7 +348,7 @@ impl VideoRecorder {
             if !result.is_good() || !is_good(made) {
                 return Err(Error::new(format!("FFmpeg exit={} timed out={}. {}", result.code, result.timed_out, result.said)));
             }
-            Ok(std::fs::rename(made, &self.path)?)
+            Ok(oddsnap_core::patient::rename(made, &self.path)?)
         });
         if let Err(error) = &result {
             self.log(name, &error.to_string());

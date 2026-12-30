@@ -11,7 +11,7 @@ use objc2::runtime::{NSObject, NSObjectProtocol};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
 use objc2_foundation::NSString;
-use oddsnap_core::geometry::Point;
+use oddsnap_core::geometry::{menu_top, Point};
 use oddsnap_core::look::Look;
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
@@ -105,10 +105,17 @@ pub fn show(owner: Handle, rows: &[Row], at: Point, corner: Corner, right_to_lef
     menu.setUserInterfaceLayoutDirection(if right_to_left { NSUserInterfaceLayoutDirection::RightToLeft } else { NSUserInterfaceLayoutDirection::LeftToRight });
     let (space, size) = (space(), menu.size());
     let (x, y) = menu_place((size.width, size.height), (space.length(at.x), space.length(at.y)), corner, right_to_left);
-    let place = place_of(space.flipped(Area { x, y, w: 0.0, h: 0.0 }));
+    let mut place = place_of(space.flipped(Area { x, y, w: 0.0, h: 0.0 })).origin;
+    // macOS would leave its last rows below the screen, behind an arrow.
+    let is_on = |(from, size): (f64, f64), at: f64| (from..=from + size).contains(&at);
+    let screens = NSScreen::screens(main);
+    let screen = screens.iter().map(|screen| screen.frame()).find(|area| is_on((area.origin.x, area.size.width), space.length(at.x)) && is_on((area.origin.y, area.size.height), place.y));
+    if let Some(screen) = screen {
+        place.y = menu_top(place.y, size.height, (screen.origin.y, screen.origin.y + screen.size.height));
+    }
     OPEN.set(Some(menu.clone()));
     let lowered = Lowered::below_menus();
-    let was_chosen = menu.popUpMenuPositioningItem_atLocation_inView(None, place.origin, None);
+    let was_chosen = menu.popUpMenuPositioningItem_atLocation_inView(None, place, None);
     drop(lowered);
     OPEN.set(None);
     if was_chosen {

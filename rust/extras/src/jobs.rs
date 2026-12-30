@@ -256,7 +256,7 @@ fn replace(path: &Path, text: &str) -> std::io::Result<()> {
     }
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".tmp");
-    let done = fs::write(&temporary, text).and_then(|()| fs::rename(&temporary, path));
+    let done = fs::write(&temporary, text).and_then(|()| oddsnap_core::patient::rename(&temporary, path));
     if done.is_err() {
         let _ = fs::remove_file(&temporary);
     }

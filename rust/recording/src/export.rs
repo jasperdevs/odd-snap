@@ -130,7 +130,7 @@ pub fn export(ffmpeg: &Path, path: &Path, output: &Path, plan: &Plan, letters: &
     }
 
     let temporary = output.with_file_name(format!(".export-{}.{}", unique(), output.extension().unwrap_or_default().to_string_lossy()));
-    let copied = std::fs::copy(result, &temporary).and_then(|_| std::fs::rename(&temporary, output));
+    let copied = std::fs::copy(result, &temporary).and_then(|_| oddsnap_core::patient::rename(&temporary, output));
     let _ = std::fs::remove_file(&temporary);
     copied?;
     progress(1.0);

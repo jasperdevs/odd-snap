@@ -708,6 +708,58 @@ NEWS = {"ShowNewsAfterUpdate": True, "LastNewsSeen": "v0.1.0"}
 ARABIC = "\u0627\u0644\u062c\u062f\u064a\u062f \u0641\u064a OddSnap"
 
 
+@contextlib.contextmanager
+def whole_screen(name, about=()):
+    """A program that has the whole screen and the keyboard. `about`: more that it tells the desktop, numbers by their names."""
+    own = base.display.Display()
+    try:
+        word, root_ = own.intern_atom, own.screen().root
+        window = root_.create_window(0, 0, W, base.H, 0, X.CopyFromParent, background_pixel=0x206040, event_mask=X.KeyPressMask)
+        window.set_wm_class(name, name)
+        window.set_wm_name(name)
+        window.change_property(word("_NET_WM_STATE"), word("ATOM"), 32, [word("_NET_WM_STATE_FULLSCREEN")])
+        for what, number in about:
+            window.change_property(word(what), word("CARDINAL"), 32, [number])
+        window.map()
+        own.sync()
+        time.sleep(0.6)
+        to_front(window.id)
+        same("what has the keyboard", front(), window.id)
+        yield window.id
+    finally:
+        own.close()
+        time.sleep(0.4)
+
+
+@check("what is new waits for a game", "Waits for the next start when a full screen game is open", "Notices when a program is full screen")
+def _(t):
+    seen = lambda: t.app.settings()["LastNewsSeen"]
+    is_news = lambda: t.app.windows(B.NEWS)
+    with World(t, sites=("getoddsnap.com",)) as world:
+        world.answers["api.github.com"] = (200, notes(3))
+        for name, about in (("steam_app_440", ()), ("Racing", [("_NET_WM_BYPASS_COMPOSITOR", 1)])):
+            with whole_screen(name, about) as game:
+                t.app.start(NEWS)
+                for _ in range(16):
+                    time.sleep(0.5)
+                    same(f"windows over {name}", is_news(), [])
+                same("what has the keyboard still", front(), game)
+                same("the version that was seen", seen(), "v0.1.0")
+            # Not when the game ends, but with the next start.
+            time.sleep(2)
+            same(f"after {name}", is_news(), [])
+            t.app.stop()
+            t.app.launch()
+            wait(f"the news after {name}", is_news, 20)
+            wait("this version counts as seen", lambda: seen() == f"v{B.VERSION}")
+        # A browser that fills the screen is no game.
+        with whole_screen("Browser") as browser:
+            t.app.start(NEWS)
+            wait("the news over a browser", is_news, 20)
+            time.sleep(0.5)
+            same("what has the keyboard", front(), browser)
+
+
 @check("what is new in the corner", "Shown once per version, in the bottom right corner, without taking the keyboard", "The text comes from the release on GitHub, only the part under \"What's new\"",
        "Without internet or notes nothing shows; without internet the next start tries again", "Buttons: Don't show again, Website, Close; Escape closes")
 def _(t):

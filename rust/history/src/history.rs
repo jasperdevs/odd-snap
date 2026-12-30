@@ -383,7 +383,7 @@ impl History {
         let path = paths::available(&folder.join(format!("{start}{name}.{ending}")));
         // Under another name first, so there is never half of it.
         let unfinished = folder.join(format!("{start}{name}.{ending}.tmp"));
-        if let Err(error) = std::fs::write(&unfinished, picture).and_then(|()| std::fs::rename(&unfinished, &path)) {
+        if let Err(error) = std::fs::write(&unfinished, picture).and_then(|()| oddsnap_core::patient::rename(&unfinished, &path)) {
             let _ = std::fs::remove_file(&unfinished);
             return Err(error);
         }

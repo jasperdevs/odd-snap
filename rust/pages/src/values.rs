@@ -386,7 +386,7 @@ fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let temporary = with_ending(path, ".tmp");
     let result = File::create(&temporary)
         .and_then(|mut file| file.write_all(bytes).and_then(|()| file.sync_all()))
-        .and_then(|()| fs::rename(&temporary, path));
+        .and_then(|()| oddsnap_core::patient::rename(&temporary, path));
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
     }

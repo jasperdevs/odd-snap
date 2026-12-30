@@ -871,15 +871,16 @@ class App:
         """Chooses a row of the menu of the icon."""
         self.choose(name, self.open_tray())
 
-    def choose(self, name, rows=None):
+    def choose(self, name, rows=None, is_apples=False):
         rows = rows or wait("a menu", self.rows)
         row = next((row for row in rows if row.is_named(name)), None)
         if row is None:
             keys("esc")
             raise Fail(f"the menu has no {name!r}: {[row.name for row in rows]}")
-        if len(rows) == 5:
-            # "Left" of the placements became "Right" twice, only on the machines of GitHub.
-            print(f"      {name}: {row.area} in {[(one.name, one.area) for one in rows]}", flush=True)
+        # What is below the screen has an arrow over it, and a click there takes another row. Lists of settings are Apple's own.
+        top, bottom = min(one.area[1] for one in rows), max(one.area[3] for one in rows)
+        if not is_apples and bottom - top < monitor()[1]:
+            true(f"all of the menu is on the screen: {top} to {bottom} of {monitor()[1]}", bottom <= monitor()[1])
         row.click()
         wait("the menu is gone", lambda: not self.menu(), 4)
         time.sleep(0.3)
@@ -915,7 +916,7 @@ class App:
         """Of a list that opens."""
         part = self.control(name, kind="AXPopUpButton")
         part.click()
-        self.choose(choice, wait("the choices", self.rows))
+        self.choose(choice, wait("the choices", self.rows), is_apples=True)
         time.sleep(0.4)
         return part
 

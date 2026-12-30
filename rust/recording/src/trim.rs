@@ -52,7 +52,7 @@ pub fn trim(ffmpeg: &Path, path: &Path, output: &Path, start: Duration, length: 
         if !is_filled(&made) {
             return Err(Error::new("FFmpeg made no file."));
         }
-        Ok(std::fs::rename(&made, output)?)
+        Ok(oddsnap_core::patient::rename(&made, output)?)
     });
     let _ = std::fs::remove_file(&made);
     result

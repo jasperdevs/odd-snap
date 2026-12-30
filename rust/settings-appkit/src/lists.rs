@@ -11,6 +11,7 @@ use crate::window::{with, Window};
 use objc2::rc::Retained;
 use objc2_app_kit::*;
 use objc2_foundation::{NSPoint, NSString};
+use oddsnap_core::geometry::menu_top;
 use oddsnap_core::key_names::{self, HERE};
 use oddsnap_core::preview_buttons::{Button, Slot};
 use oddsnap_languages::Texts;
@@ -334,11 +335,19 @@ fn tool_view(look: Look, row: &ToolRow, list: List, texts: &Texts) -> ToolView {
     ToolView { id, title, room, keys, on, more }
 }
 
-/// Right under a button.
+/// Right under a button, and higher where the screen ends.
 pub fn open_below(menu: &NSMenu, button: &NSView) {
     let bounds = button.bounds();
     let below = if button.isFlipped() { bounds.size.height + 4.0 } else { -4.0 };
-    menu.popUpMenuPositioningItem_atLocation_inView(None, NSPoint::new(0.0, below), Some(button));
+    let mut place = NSPoint::new(0.0, below);
+    if let Some(window) = button.window() {
+        if let Some(screen) = window.screen().map(|screen| screen.frame()) {
+            let top = window.convertPointToScreen(button.convertPoint_toView(place, None)).y;
+            let higher = menu_top(top, menu.size().height, (screen.origin.y, screen.origin.y + screen.size.height)) - top;
+            place.y += if button.isFlipped() { -higher } else { higher };
+        }
+    }
+    menu.popUpMenuPositioningItem_atLocation_inView(None, place, Some(button));
 }
 
 fn drag_button(look: Look, button: Button, is_picked: bool, said: &Said) -> Retained<NSButton> {

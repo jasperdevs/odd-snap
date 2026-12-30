@@ -75,7 +75,7 @@ fn get(client: &dyn Client, translate: &Translate, package: &Package, folder: &P
         unpack(file, &program.0, stop, damaged)?;
         #[cfg(unix)]
         fs::set_permissions(&program.0, std::os::unix::fs::PermissionsExt::from_mode(0o744))?;
-        Ok(fs::rename(&program.0, folder.join("ffmpeg"))?)
+        Ok(oddsnap_core::patient::rename(&program.0, folder.join("ffmpeg"))?)
     };
     get().map_err(|error| if stop.is_over() { Error::Stopped } else { error })
 }

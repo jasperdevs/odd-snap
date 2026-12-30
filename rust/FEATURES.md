@@ -2530,13 +2530,13 @@ Not counted above. Copy them only on purpose.
 - [x] Google Translate API key: hidden box, default empty (UI/SettingsWindow.xaml:2230, Models/AppSettings.cs:198; W/M/L) seen: W/M/L
 
 ### Stickers page
-- [x] Sticker provider: None, Remove.bg, Photoroom, Local model; default Local model (UI/SettingsWindow.xaml:4000, Services/StickerService.cs:33; W/M/L) seen: W/L
+- [x] Sticker provider: None, Remove.bg, Photoroom, Local model; default Local model (UI/SettingsWindow.xaml:4000, Services/StickerService.cs:33; W/M/L) seen: W/M/L
 - [x] remove.bg API key shows only for Remove.bg (UI/Settings/SettingsWindow.Uploads.cs:97; W/M/L) seen: W/M/L
 - [x] Photoroom API key shows only for Photoroom (UI/Settings/SettingsWindow.Uploads.cs:98; W/M/L) seen: W/M/L
 - [x] Local model settings show only for Local model (UI/Settings/SettingsWindow.Uploads.cs:99; W/M/L) seen: W/M/L
 - [x] Run on: CPU or GPU (CUDA), default CPU (UI/SettingsWindow.xaml:4068, Services/StickerService.cs:39; W/L) seen: W/L
 - [-] Run on is hidden on Mac (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:177; M)
-- [x] CPU model: BRIA RMBG, BiRefNet Lite, ISNet General Use, U2Netp; default U2Netp (UI/SettingsWindow.xaml:4093, Services/StickerService.cs:37; W/M/L) seen: W/L
+- [x] CPU model: BRIA RMBG, BiRefNet Lite, ISNet General Use, U2Netp; default U2Netp (UI/SettingsWindow.xaml:4093, Services/StickerService.cs:37; W/M/L) seen: W/M/L
 - [x] GPU model: same list, default BiRefNet Lite (UI/SettingsWindow.xaml:4119, Services/StickerService.cs:38; W/M/L) seen: W/L
 - [x] Only the model list for the chosen processor is shown (UI/Settings/SettingsWindow.Uploads.cs:256; W/M/L) seen: W/L
 - [~] One button does Download model, then Set up model, then Remove model (UI/Settings/SettingsWindow.Uploads.cs:150; W/M/L)
@@ -2544,8 +2544,8 @@ Not counted above. Copy them only on purpose.
 - [x] Advanced: Open engine project (UI/SettingsWindow.xaml:4170; W/M/L) seen: W/L
 - [x] Advanced: Remove all models, shown only when there are any, asks first (UI/Settings/SettingsWindow.Uploads.cs:165; W/M/L) seen: W/L
 - [~] Advanced: Uninstall rembg, shown only when installed, asks first (UI/Settings/SettingsWindow.Uploads.cs:159; W/M/L)
-- [x] Add drop shadow: on or off, default off (UI/SettingsWindow.xaml:4202, Services/StickerService.cs:40; W/M/L) seen: L
-- [x] Add white outline: on or off, default off (UI/SettingsWindow.xaml:4222, Services/StickerService.cs:41; W/M/L) seen: L
+- [x] Add drop shadow: on or off, default off (UI/SettingsWindow.xaml:4202, Services/StickerService.cs:40; W/M/L) seen: M/L
+- [x] Add white outline: on or off, default off (UI/SettingsWindow.xaml:4222, Services/StickerService.cs:41; W/M/L) seen: M/L
 
 ### History page: Settings tab
 - [x] History page has two tabs: Captures and Settings (UI/SettingsWindow.xaml:3536; W/M/L) seen: L
@@ -3920,7 +3920,7 @@ Not counted above. Copy them only on purpose.
 - [~] Mac: the system font, and Menlo for code (OddSnap.Toolkit/Platform/NativeFonts.cs:12; M)
 - [x] GNOME: the font from its settings (OddSnap.Toolkit/Platform/NativeFonts.cs:39; L) seen: L
 - [x] KDE: the font from its settings, else sans-serif (OddSnap.Toolkit/Platform/NativeFonts.cs:30; L) seen: L
-- [~] Letters the font lacks come from another installed font (OddSnap.Toolkit/Drawing/Text.cs:142; M/L)
+- [x] Letters the font lacks come from another installed font (OddSnap.Toolkit/Drawing/Text.cs:142; M/L) seen: L
 - [x] Mac: icons are Apple's own symbols (OddSnap.Desktop/Platform/Mac/MacIcons.cs:212; M)
 - [~] Mac: OddSnap's icon is used where Apple has none (OddSnap.Desktop/Platform/Mac/MacIcons.cs:219; M)
 
@@ -4050,7 +4050,7 @@ Not counted above. Copy them only on purpose.
 ### Right to left
 - [x] Arabic and Hebrew turn the whole window around (OddSnap.Toolkit/Wpf/FrameworkElement.cs:340; M/L) seen: L
 - [x] Pictures and codes are not turned (OddSnap.Desktop.Tests/RightToLeftTests.cs:57; M/L) seen: L
-- [~] Mixed text is put in the right order (OddSnap.Toolkit/Drawing/ReadingOrder.cs:28; M/L)
+- [x] Mixed text is put in the right order (OddSnap.Toolkit/Drawing/ReadingOrder.cs:28; M/L) seen: L
 - [x] Arabic letters are joined (OddSnap.Toolkit/Drawing/Text.cs:148; M/L)
 - [x] Left and Right swap in lists and sliders (OddSnap.Toolkit/Wpf/FrameworkElement.cs:354; M/L) seen: M
 - [x] In text fields the arrows follow the reading direction (OddSnap.Toolkit/Wpf/TextInput.cs:633; M/L) seen: L

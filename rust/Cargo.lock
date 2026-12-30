@@ -2568,6 +2568,7 @@ name = "oddsnap-extras"
 version = "0.0.1"
 dependencies = [
  "libloading",
+ "oddsnap-core",
  "oddsnap-pages",
  "oddsnap-recording",
  "oddsnap-setup",
@@ -2595,6 +2596,7 @@ dependencies = [
 name = "oddsnap-history"
 version = "0.0.1"
 dependencies = [
+ "oddsnap-core",
  "rusqlite",
  "serde_json",
  "sha1",

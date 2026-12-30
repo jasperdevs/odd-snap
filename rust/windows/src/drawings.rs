@@ -24,7 +24,7 @@ pub fn save(folder: &Path, capture: &Path, document: &mut Document) -> Result<()
     document.write(&mut file).map_err(|why| why.to_string())?;
     file.flush().map_err(text)?;
     drop(file);
-    fs::rename(temporary, place).map_err(text)
+    oddsnap_core::patient::rename(temporary, place).map_err(text)
 }
 
 /// None when the capture has no drawings that can be changed. The finished picture can still be edited then.
