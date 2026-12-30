@@ -53,7 +53,11 @@ pub fn start(path: &Path, picture: Option<&Image>) -> std::result::Result<bool, 
 /// after that. As long as this lives, OddSnap goes on meanwhile.
 struct Awake(*mut c_void);
 
-thread_local!(static IS_AWAKE: Cell<bool> = const { Cell::new(false) });
+thread_local! {
+    static IS_AWAKE: Cell<bool> = const { Cell::new(false) };
+    /// What came in meanwhile is handled now. It can wait for other apps too, and then nothing else may come in between.
+    static IS_HANDLING: Cell<bool> = const { Cell::new(false) };
+}
 
 /// `IMessageFilter`, by hand as below.
 #[repr(C)]
@@ -122,11 +126,13 @@ impl Awake {
         const STOP: u32 = 0;
         const LEAVE: u32 = 1;
         const USUAL: u32 = 2;
-        if waited < SOON {
+        if waited < SOON || IS_HANDLING.replace(true) {
             return USUAL;
         }
+        let goes_on = super::events::handle_waiting();
+        IS_HANDLING.set(false);
         // Nobody waits for the answer any more when OddSnap ends.
-        if super::events::handle_waiting() { LEAVE } else { STOP }
+        if goes_on { LEAVE } else { STOP }
     }
 }
 
@@ -299,6 +305,29 @@ mod tests {
             // The usual way for short waits.
             assert_eq!(Awake::message(null_mut(), null_mut(), 0, 1), 2);
         }
+    }
+
+    #[test]
+    fn what_comes_in_meanwhile_is_not_disturbed() {
+        use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_APP};
+        const OWN: u32 = WM_APP + 99;
+        thread_local!(static ANSWERS: Cell<(u32, u32)> = const { Cell::new((0, 0)) });
+        let wait = || unsafe { Awake::message(null_mut(), null_mut(), 5000, 1) };
+        super::super::events::look_first(|message| {
+            if message.message == OWN {
+                // It waits for another app itself, while one more message is there.
+                let answer = unsafe { Awake::message(null_mut(), null_mut(), 5000, 1) };
+                ANSWERS.set((ANSWERS.get().0 + 1, answer));
+            }
+            message.message == OWN
+        });
+        unsafe {
+            PostThreadMessageW(GetCurrentThreadId(), OWN, 0, 0);
+            PostThreadMessageW(GetCurrentThreadId(), OWN, 0, 0);
+        }
+        assert_eq!((wait(), ANSWERS.get()), (1, (2, 2)));
+        assert_eq!(wait(), 1);
     }
 
     #[test]

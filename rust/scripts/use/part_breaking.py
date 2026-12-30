@@ -443,6 +443,35 @@ def _(t):
     still_works(t)
 
 
+@check("settings after parts of Windows started again", errors=True)
+def _(t):
+    """Updates of Windows do that too. OddSnap runs all the time meanwhile, and has shown its settings before."""
+    bad = []
+    for name in ("TextInputHost", "ctfmon", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "RuntimeBroker", "ShellHost", "explorer", "sihost"):
+        t.app.restart()
+        settings_open(t, 1)
+        ended = subprocess.run(["taskkill", "/f", "/im", f"{name}.exe"], capture_output=True, text=True).stdout.count("SUCCESS")
+        print(f"      {name}: {ended} ended", flush=True)
+        if not ended:
+            continue
+        for pause in (0, 3):
+            time.sleep(pause)
+            try:
+                settings_open(t, 1)
+            except Fail as why:
+                print(f"      {name}, after {pause} s: {str(why)[:3000]}", flush=True)
+                bad.append((name, pause, str(why)[:300]))
+        if name in ("explorer", "sihost") and not wait_or_not(lambda: win32gui.FindWindow("Shell_TrayWnd", None), 10):
+            subprocess.Popen(["explorer.exe"])
+            wait("the taskbar", lambda: win32gui.FindWindow("Shell_TrayWnd", None), 30)
+        for window in windows_of():
+            if window.kind == "CabinetWClass":
+                win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
+    same("settings that did not open", bad, [])
+    t.page.to_front()
+    still_works(t)
+
+
 # A long time
 
 @check("300 captures: speed, memory and handles", settings={"ToastDurationSeconds": 1})

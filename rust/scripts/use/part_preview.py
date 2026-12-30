@@ -1286,7 +1286,9 @@ def _(t):
         for word in ("fullscreen", "history", "capture", "settings", "recent", "color", "settings", "toolbar"):
             t.app.run(word, wait_for=False)
             time.sleep(0.4)
-            keys("esc")
+            # Not when the question has the keyboard: it would be the answer.
+            if front() in {window.handle for window in t.app.windows()}:
+                keys("esc")
         t.app.calm()
         settings_open(t, 3, at_once=2)
         answer(file.read_bytes())

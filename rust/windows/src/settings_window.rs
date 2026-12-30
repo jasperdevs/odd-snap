@@ -72,6 +72,8 @@ fn look_at_new() {
 
 /// An error is from the system, in its own language.
 pub fn open(start: Start) -> Result<(), String> {
+    #[cfg(windows)]
+    let why = |error: windows_core::Error| format!("{} ({:#010X})", error.message(), error.code().0);
     native::open(start).map_err(why)?;
     look_at_new();
     Ok(())
