@@ -215,6 +215,52 @@ def _(t):
         is_saved(t, "DisableAnimations", False)
 
 
+@check("pictures from right to left", "Pictures and codes are not turned", fresh=True)
+def _(t):
+    # Red at the left and blue at the right, also where everything else is turned around.
+    H = tools_of("more_history")
+    picture = Image.new("RGB", (640, 400), (230, 20, 20))
+    picture.paste((20, 20, 230), (320, 0, 640, 400))
+    file = io.BytesIO()
+    picture.save(file, "PNG")
+    sides = {}
+    for code in ("en", "ar"):
+        H.begin(t, H.shot("two sides.png", data=file.getvalue()), more={"InterfaceLanguage": code})
+        t.app.run("history")
+        window = the_window(t)
+        to_front(window.handle)
+        find = lambda: next((part for part in t.app.parts(window.title) if part.is_shown and part.name.endswith("two sides.png") and part.bottom - part.top > 80), None)
+        card = wait("the card", find, 12)
+
+        def colors():
+            seen = pixels(screen(card.area)).astype(int)
+            red, blue = seen[..., 0] - seen[..., 2] > 120, seen[..., 2] - seen[..., 0] > 120
+            return red.sum() > 500 and blue.sum() > 500 and (numpy.nonzero(red)[1].mean(), numpy.nonzero(blue)[1].mean())
+
+        red, blue = wait("its picture", colors, 10)
+        true(f"{code}: red at {red:.0f} is left of blue at {blue:.0f}", red + 40 < blue)
+        sides[code] = card.left + card.right < sum(client(window.handle)[::2]) + 240 * (1 if code == "en" else -1)
+    same("on which side the card is", sides, {"en": True, "ar": False})
+
+
+@mine("the arrows in a field from right to left", "In text fields the arrows follow the reading direction")
+def _(t):
+    for code, text, back, wanted in (("en", "abc", "left", "abdc"), ("he", "\u05d0\u05d1\u05d2", "right", "\u05d0\u05d1d\u05d2")):
+        begin(t, {"InterfaceLanguage": code})
+        t.app.run("settings")
+        window = the_window(t)
+        to_front(window.handle)
+        is_in_language(t, code)
+        field = lambda: next((part for part in t.app.parts(window.title) if part.name == translated(code, "Search settings") and EDIT(part) and part.is_shown), None)
+        wait("the search", field).click()
+        write(text)
+        wait("what was typed", lambda: field().value == text, 3)
+        keys(back)
+        write("d")
+        time.sleep(0.4)
+        same(f"in {code}, after {back}", field().value, wanted)
+
+
 # Long words
 
 def crowded(t, window):
