@@ -192,7 +192,7 @@ fn press(key: char, modifiers: u32) -> Checked {
     output("xdotool", &["key", &keys]).map(drop)
 }
 
-/// It has to be allowed under Accessibility.
+/// It has to be allowed under Accessibility, from macOS 27.4 on "System & App Protection Override".
 #[cfg(target_os = "macos")]
 fn press(key: char, modifiers: u32) -> Checked {
     use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventTapLocation};

@@ -4,12 +4,26 @@ use crate::events::{Handle, NO_WINDOW};
 use objc2::rc::Retained;
 use objc2_app_kit::NSWorkspace;
 use objc2_core_foundation::CFString;
-use objc2_foundation::{ns_string, NSDate, NSDateFormatter, NSDateFormatterStyle, NSLocale, NSUserDefaults};
+use objc2_foundation::{ns_string, NSDate, NSDateFormatter, NSDateFormatterStyle, NSLocale, NSString, NSURL, NSUserDefaults};
 use objc2_io_kit::{IOPMAssertionCreateWithName, IOPMAssertionRelease};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn defaults() -> Retained<NSUserDefaults> {
     NSUserDefaults::standardUserDefaults()
+}
+
+/// macOS only asks once. After that it is a switch in its settings, so the page with that is shown.
+pub fn ask_or_show(asked: &NSString, page: &str, ask: impl FnOnce()) {
+    let kept = defaults();
+    if kept.objectForKey(asked).is_some() {
+        let page = format!("x-apple.systempreferences:com.apple.preference.security?{page}");
+        if let Some(page) = NSURL::URLWithString(&NSString::from_str(&page)) {
+            NSWorkspace::sharedWorkspace().openURL(&page);
+        }
+    }
+    // SAFETY: a text can be kept there.
+    unsafe { kept.setObject_forKey(Some(asked), asked) };
+    ask();
 }
 
 pub fn language() -> String {

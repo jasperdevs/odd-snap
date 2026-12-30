@@ -2,7 +2,7 @@ use super::capture::{self, NO_PICTURE};
 use super::kit::{from_appkit, image_of, main_thread, pixels_of, place_of, space};
 use super::rules::drawn::{divided, put};
 use super::rules::names::{comes_with_the_system, needs_the_system};
-use super::this_pc::defaults;
+use super::this_pc::{ask_or_show, defaults};
 use crate::events::Handle;
 use crate::screen::Monitor;
 use objc2::rc::{autoreleasepool, Retained};
@@ -11,7 +11,7 @@ use objc2::{msg_send, ClassType, MainThreadMarker};
 use objc2_app_kit::*;
 use objc2_core_foundation::{CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::*;
-use objc2_foundation::{ns_string, NSNumber, NSURL};
+use objc2_foundation::{ns_string, NSNumber};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::look::{Color, Look, Style};
@@ -54,18 +54,10 @@ pub fn can_capture() -> bool {
     CGPreflightScreenCaptureAccess()
 }
 
-/// macOS only asks once. After that it is a switch in its settings, so those are shown.
 pub fn ask_to_capture() {
-    let asked = ns_string!("AskedForScreen");
-    let kept = defaults();
-    if kept.objectForKey(asked).is_some() {
-        if let Some(page) = NSURL::URLWithString(ns_string!("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")) {
-            NSWorkspace::sharedWorkspace().openURL(&page);
-        }
-    }
-    // SAFETY: a text can be kept there.
-    unsafe { kept.setObject_forKey(Some(asked), asked) };
-    CGRequestScreenCaptureAccess();
+    ask_or_show(ns_string!("AskedForScreen"), "Privacy_ScreenCapture", || {
+        CGRequestScreenCaptureAccess();
+    });
 }
 
 /// Since macOS 14. Before that there is an older way, which Apple took out of what new programs may use.

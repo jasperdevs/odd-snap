@@ -2,12 +2,14 @@ use super::kit::{main_thread, space};
 use super::rules::keys::{is_typed, to_code, to_key, to_modifiers};
 use super::rules::places::scrolled;
 use super::shortcuts::typed_by;
+use super::this_pc::ask_or_show;
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::{NSEvent, NSEventMask, NSEventType};
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::*;
+use objc2_foundation::ns_string;
 use oddsnap_core::geometry::Point;
 use oddsnap_drawing::Modifiers;
 use oddsnap_recording::overlay::{InputOverlay, Keys};
@@ -58,14 +60,19 @@ pub fn can_scroll() -> bool {
 }
 
 /// macOS asks the user the first time, and scrolls nothing until it is allowed.
+///
+/// The page for it was "Accessibility". In macOS 27.4 it is "System & App Protection Override", behind the same link, and
+/// "Accessibility" is another page, where OddSnap can never be. There the user can also allow it for chosen programs only.
+/// What macOS says to the question below is then not known, so it is tried in any case: what is not allowed does nothing.
 pub fn scroll(amount: i32) {
     static REST: Mutex<f64> = Mutex::new(0.0);
     static HAS_ASKED: AtomicBool = AtomicBool::new(false);
     if !CGPreflightPostEventAccess() {
         if !HAS_ASKED.swap(true, Ordering::SeqCst) {
-            CGRequestPostEventAccess();
+            ask_or_show(ns_string!("AskedToScroll"), "Privacy_Accessibility", || {
+                CGRequestPostEventAccess();
+            });
         }
-        return;
     }
     let points = scrolled(amount, &mut super::kit::locked(&REST));
     if points != 0 {
