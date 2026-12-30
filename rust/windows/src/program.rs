@@ -151,6 +151,12 @@ pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> Ex
     // Nobody passes anything on any more, and only then another copy may start.
     drop(listener);
     drop(lock);
+    if let Some(command) = windows_app::begins_again() {
+        let started = std::env::current_exe().and_then(|own| std::process::Command::new(own).arg(command).env_remove("ODDSNAP_NO_SETTINGS").spawn());
+        if let Err(why) = started {
+            eprintln!("{why}");
+        }
+    }
     #[cfg(windows)]
     if result == ExitCode::SUCCESS && !cfg!(test) {
         oddsnap_desktop::this_pc::end_now();

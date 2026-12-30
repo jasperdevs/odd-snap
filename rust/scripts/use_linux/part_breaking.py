@@ -152,6 +152,67 @@ def _(t):
     still_works(t)
 
 
+def _settings(t):
+    t.app.run("settings")
+    t.app.window("OddSnap Settings").close()
+    t.app.no_window("OddSnap Settings")
+
+
+def _editor(t):
+    file = WORK / "again.png"
+    if not file.exists():
+        plain((1400, 900), (60, 120, 200), file)
+    t.app.run("open", file)
+    t.app.window(EDITOR).close()
+    t.app.no_window(EDITOR)
+
+
+def _pin(t):
+    t.app.run("pin")
+    t.app.window("Pinned capture")
+    t.app.calm()
+
+
+def _capture(t):
+    t.app.run("fullscreen")
+    wait("a preview", t.app.corner)
+    t.app.calm()
+
+
+def _recent(t):
+    t.app.run("recent")
+    time.sleep(0.7)
+    t.app.run("recent")
+    wait("nothing is open", lambda: not t.app.windows(), 5)
+
+
+def _text(t):
+    t.app.capture("text")
+    keys("esc")
+    t.app.no_overlay()
+
+
+@check("every window again and again: what stays in memory", settings={"FastCapture": False, "ToastDurationSeconds": 1})
+def _(t):
+    _capture(t)
+
+    def rested():
+        # It is given back ten seconds after the last use, and at most every twenty.
+        time.sleep(31)
+        return t.app.memory()
+    grown = {}
+    for name, use in (("settings", _settings), ("the editor", _editor), ("a pin", _pin), ("captures", _capture), ("recent", _recent), ("reading text", _text)):
+        use(t), use(t)
+        before = rested()
+        for _ in range(10):
+            use(t)
+        after = rested()
+        print(f"      {name}: {before[0] >> 20} to {after[0] >> 20} MB, open files {before[1]} to {after[1]}", flush=True)
+        if after[0] > before[0] + (25 << 20) or after[1] > before[1] + 5:
+            grown[name] = f"{before[0] >> 20} to {after[0] >> 20} MB, {before[1]} to {after[1]} files"
+    same("what stays after ten times", grown, {})
+
+
 @check("100 captures: speed and memory", settings={"ToastDurationSeconds": 1})
 def _(t):
     seen, waits = [], []

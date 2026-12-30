@@ -22,7 +22,7 @@ use std::mem::ManuallyDrop;
 use std::ptr::{null, null_mut};
 use std::rc::Rc;
 use windows_collections::IVectorView;
-use windows_core::{interface, IInspectable, IUnknown, IUnknown_Vtbl, Interface, Result, HRESULT, HSTRING};
+use windows_core::{interface, Error, IInspectable, IUnknown, IUnknown_Vtbl, Interface, Result, HRESULT, HSTRING};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::*;
 use windows_sys::Win32::Graphics::Gdi::*;
@@ -204,7 +204,7 @@ pub fn open(start: Start) -> Result<()> {
     if let Err(error) = made {
         // SAFETY: it was just made.
         unsafe { DestroyWindow(handle) };
-        return Err(error);
+        return Err(Error::new(error.code(), format!("{}\n{}", error.message(), what_works())));
     }
     if let Some(window) = current() {
         window.place();
@@ -217,6 +217,21 @@ pub fn open(start: Start) -> Result<()> {
         SetForegroundWindow(handle);
     }
     Ok(())
+}
+
+/// The parser hides why a control cannot be made. Making them one by one says it.
+fn what_works() -> String {
+    let says = |name: &str, made: Result<()>| match made {
+        Ok(()) => format!("{name} works"),
+        Err(why) => format!("{name}: {} ({:#010X})", why.message(), why.code().0),
+    };
+    [
+        says("AutoSuggestBox", AutoSuggestBox::new().map(drop)),
+        says("its style", load::<AutoSuggestBox>("<AutoSuggestBox/>").map(drop)),
+        says("TextBox", load::<TextBox>("<TextBox/>").map(drop)),
+        says("ComboBox", load::<ComboBox>("<ComboBox/>").map(drop)),
+    ]
+    .join("; ")
 }
 
 pub fn close() {

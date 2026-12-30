@@ -10,6 +10,9 @@ use crate::settings_window as window;
 use serde_json::json;
 use std::sync::OnceLock;
 
+#[cfg(windows)]
+const SOON: std::time::Duration = std::time::Duration::from_secs(20);
+
 const SYSTEM: System = if cfg!(windows) {
     System::Windows
 } else if cfg!(target_os = "macos") {
@@ -67,13 +70,57 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     sounds::show(app);
     read_store_start(app);
     let start = window::Start { app: pages, values: app.values.clone(), page, version: updates::version(&app.program), dark: None };
-    if let Err(why) = window::open(start) {
+    // The checks make it fail this way, because nothing else is known that does.
+    let fails = std::env::var_os("ODDSNAP_NO_SETTINGS").is_some();
+    let opened = if fails { Err("Not now.".to_owned()) } else { window::open(start) };
+    if let Err(why) = opened {
+        let mut why = why.as_str();
+        if let Some((first, more)) = why.split_once('\n') {
+            app.log.warning(&format!("settings.open: {more}"));
+            why = first;
+        }
+        if begin_again(app, page) {
+            return app.log.error(&format!("Settings failed to open, so OddSnap starts again: {why}"));
+        }
         let body = "OddSnap could not open Settings. Try again from the tray menu, or restart OddSnap if it keeps failing.";
-        return app.tell_error("Settings failed to open", body, &why);
+        return app.tell_error("Settings failed to open", body, why);
     }
     if is_new {
         app.log.took("perf.settings.construct", began.elapsed(), 0, "");
     }
+}
+
+/// Rarely Windows cannot make these controls any more, and never can again until OddSnap ends. A new start helps. It is only
+/// done when nobody notices, and not soon after a start, or it could go on for ever.
+#[cfg(windows)]
+fn begin_again(app: &Rc<App>, page: Option<&'static str>) -> bool {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible};
+    unsafe extern "system" fn look(window: HWND, found: LPARAM) -> i32 {
+        let mut process = 0;
+        // SAFETY: only asks about a window, and `found` is the one below.
+        unsafe {
+            GetWindowThreadProcessId(window, &mut process);
+            let is_ours = process == std::process::id() && IsWindowVisible(window) != 0;
+            *(found as *mut bool) |= is_ours;
+            i32::from(!is_ours)
+        }
+    }
+    let mut is_open = false;
+    // SAFETY: `is_open` lives until the call is done.
+    unsafe { EnumWindows(Some(look), (&raw mut is_open) as LPARAM) };
+    let works = record::is_writing(app) || app.uploads.are_running() || app.extras.jobs().are_running();
+    if is_open || works || !is_idle(app) || app.made_up || this_pc::running_for() < SOON {
+        return false;
+    }
+    BEGINS_AGAIN.set(Some(if page == Some("History") { "history" } else { "settings" }));
+    quit(app);
+    true
+}
+
+#[cfg(not(windows))]
+fn begin_again(_: &Rc<App>, _: Option<&'static str>) -> bool {
+    false
 }
 
 fn open_web(app: &App, address: &str) {

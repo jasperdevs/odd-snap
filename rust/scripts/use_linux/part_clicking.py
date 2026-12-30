@@ -90,6 +90,8 @@ def clicks_anything(t, seed, seconds):
         # A preview of a recording can still come.
         time.sleep(12)
         t.app.calm()
+        # Memory is given back ten seconds after the last use, at most every twenty, and later while something is written.
+        wait_or_not(lambda: t.app.memory()[0] < before[0] + (100 << 20), 60)
         left = t.app.memory()
         print(f"      after everything is closed: memory {left[0] >> 20} MB, open files {left[1]}", flush=True)
         true(f"nothing stays in memory: {before[0] >> 20} MB before, {left[0] >> 20} after", left[0] < before[0] + (300 << 20))

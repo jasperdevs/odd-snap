@@ -100,7 +100,7 @@ pub fn background(setup: Setup, about: About, failed: impl Fn(String) + 'static,
                 let picture = path.and_then(|path| match open::file(&path) {
                     Ok(picture) => Some((path.to_string_lossy().into_owned(), picture)),
                     Err(why) => {
-                        failed(why);
+                        failed(format!("{why} ({})", path.file_name().unwrap_or_default().to_string_lossy()));
                         None
                     }
                 });

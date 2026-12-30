@@ -205,6 +205,43 @@ def _(t):
         kernel32.CloseHandle(handle)
 
 
+def processes_of(t):
+    said = subprocess.run(["tasklist", "/fo", "csv", "/nh", "/fi", f"imagename eq {Path(t.app.program).name}"], capture_output=True, text=True).stdout
+    return [int(line.split('","')[1]) for line in said.splitlines() if line.startswith('"')]
+
+
+@check("Settings that cannot be opened: OddSnap starts again", errors=True)
+def _(t):
+    # Windows does this by itself about once in a hundred hours of clicking, and nobody knows how to cause it.
+    os.environ["ODDSNAP_NO_SETTINGS"] = "1"
+    try:
+        t.app.stop()
+        t.app.launch()
+        first = t.app.process.pid
+        # With something open it only says so.
+        time.sleep(21)
+        open_picture(t, "open while it fails")
+        t.app.run("settings", wait_for=False)
+        t.app.message("Settings failed to open")
+        true("the editor is still there", t.app.windows(EDITOR))
+        t.app.calm()
+        wait("nothing is open", lambda: not t.app.windows(), 10)
+        t.app.run("settings", wait_for=False)
+        found = wait("the settings of a new copy", lambda: next((window for window in windows_of() if window.kind == "OddSnapSettings"), None), 20)
+        process = win32process.GetWindowThreadProcessId(found.handle)[1]
+        true("it is another process", process != first)
+        same("the old one has ended", t.app.process.wait(10), 0)
+        time.sleep(1)
+        win32gui.PostMessage(found.handle, win32con.WM_CLOSE, 0, 0)
+        same("only one icon", len(processes_of(t)), 1)
+    finally:
+        del os.environ["ODDSNAP_NO_SETTINGS"]
+        for one in processes_of(t):
+            subprocess.run(["taskkill", "/f", "/pid", str(one)], capture_output=True)
+    t.app.launch()
+    still_works(t)
+
+
 @check("a picture that is none", errors=True)
 def _(t):
     for name, content in (("empty.png", b""), ("text.png", b"this is no picture"), ("half.png", None)):
@@ -658,6 +695,11 @@ def clicks_anything(t, seed, seconds=360):
         page.to_front()
         wait("the page is behind everything again", lambda: is_like(screen(FREE), Image.fromarray(pattern(FREE).astype(numpy.uint8)), 0), 5)
         shutil.rmtree(CAPTURES, ignore_errors=True)
+        # A click can have chosen another way to take a capture, and that is kept.
+        t.app.capture()
+        t.app.press("Rectangle select")
+        keys("esc"), keys("esc")
+        t.app.no_overlay()
         still_works(t)
     finally:
         if other:

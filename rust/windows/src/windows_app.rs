@@ -179,6 +179,15 @@ thread_local! {
     static APP: RefCell<Option<Rc<App>>> = const { RefCell::new(None) };
 }
 
+thread_local! {
+    /// What the next copy is asked, once this one has ended.
+    static BEGINS_AGAIN: Cell<Option<&'static str>> = const { Cell::new(None) };
+}
+
+pub fn begins_again() -> Option<&'static str> {
+    BEGINS_AGAIN.take()
+}
+
 /// What another start was asked, on any thread.
 pub type Hear = Box<dyn Fn(&str) + Send>;
 

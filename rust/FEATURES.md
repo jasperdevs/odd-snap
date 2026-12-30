@@ -346,7 +346,7 @@ Not counted above. Copy them only on purpose.
 ### Frozen screen
 - [x] The screen is frozen before the capture screen shows, so open menus stay in the picture (App/App.Capture.cs:585; W/M/L) seen: W/L
 - [x] Covers all monitors by default (Models/AppSettings.cs:262; W/M/L) seen: L
-- [x] With that setting off, only the monitor with the pointer is covered (App/App.Capture.cs:587; W/M/L) seen: W/L
+- [x] With that setting off, only the monitor with the pointer is covered (App/App.Capture.cs:587; W/M/L) seen: W/M/L
 - [-] Mac always covers only the monitor with the pointer (OddSnap.Desktop/Capture/ScreenCapture.cs:13; M)
 - [~] If the pointer's monitor can't be found, the main one is used (Capture/ScreenCapture.cs:109; W)
 - [x] The capture screen is never black or white first: it appears together with its picture (Capture/RegionOverlayForm.Lifecycle.cs:30; W/M/L) seen: L
@@ -363,8 +363,8 @@ Not counted above. Copy them only on purpose.
 ### Monitors and mixed scaling
 - [x] Everything counts in real pixels, whatever scaling each monitor has (Native/PerMonitorDpiScope.cs:16; W) seen: W
 - [~] Real pixels also when Windows compatibility settings turn scaling awareness off (Native/PerMonitorDpiScope.cs:8; W)
-- [x] The capture screen keeps its size when it lies on monitors with different scaling (Capture/ScreenPixelForm.cs:31; W/M/L) seen: W
-- [x] The bar is as large as the monitor it is on wants (Capture/RegionOverlayForm.cs:527; W/M/L) seen: L
+- [x] The capture screen keeps its size when it lies on monitors with different scaling (Capture/ScreenPixelForm.cs:31; W/M/L) seen: W/M
+- [x] The bar is as large as the monitor it is on wants (Capture/RegionOverlayForm.cs:527; W/M/L) seen: M/L
 - [x] Size of the capture bar can be set from 80% to 140%, 100% by default (Models/AppSettings.cs:142; W/M/L) seen: W/L
 - [-] Mac: pictures use the sharpest scale of all monitors (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:25; M)
 - [-] Mac: an area over several monitors is put together from each one (OddSnap.Desktop/Platform/Mac/MacScreen.cs:36; M)
@@ -593,7 +593,7 @@ Not counted above. Copy them only on purpose.
 
 ### Capture bar: place
 - [x] At the top by default; also bottom, left or right (Models/AppSettings.cs:246; W/M/L) seen: W/M/L
-- [x] On the monitor with the pointer (Helpers/ToolbarLayout.cs:35; W/M/L) seen: L
+- [x] On the monitor with the pointer (Helpers/ToolbarLayout.cs:35; W/M/L) seen: M/L
 - [~] Without a pointer there, the last monitor is used, else the largest (Helpers/ToolbarLayout.cs:45; W/M/L)
 - [x] It follows the pointer to another monitor (Capture/RegionOverlayForm.Lifecycle.cs:284; W/M/L) seen: L
 - [x] Top: centered, 16 px from the edge (Helpers/UiChrome.cs:20; W/M/L) seen: W/L
@@ -655,7 +655,7 @@ Not counted above. Copy them only on purpose.
 - [x] The same shortcut closes it (App/App.CaptureToolbar.cs:14; W/M/L) seen: W/M/L
 - [x] It does not open during a capture (App/App.CaptureToolbar.cs:19; W/M/L) seen: W/M/L
 - [x] Actions follow the user's order (Helpers/ToolbarLayout.cs:8; W/M/L) seen: W/M/L
-- [x] It opens at the top middle of the monitor with the mouse, 12 px down (UI/CaptureToolbarWindow.cs:56; W/M/L) seen: W/L
+- [x] It opens at the top middle of the monitor with the mouse, 12 px down (UI/CaptureToolbarWindow.cs:56; W/M/L) seen: W/M/L
 - [x] Buttons are in even columns, at most 760 px wide in all (UI/CaptureToolbarWindow.cs:36; W/M/L) seen: W/L
 - [x] The last row is as full as it can be (UI/CaptureToolbarWindow.cs:141; W/M/L) seen: W/L
 - [x] The first button has the keyboard (UI/CaptureToolbarWindow.cs:58; W/M/L) seen: W/M/L
@@ -1381,7 +1381,7 @@ Not counted above. Copy them only on purpose.
 ### Pinned captures
 - [x] A capture can float above all other windows (UI/PinnedCaptureWindow.cs:42; W/M/L) seen: W
 - [x] A pin has no taskbar button (UI/PinnedCaptureWindow.cs:43; W/M/L) seen: W/L
-- [x] Opens in the middle of the screen with the mouse (UI/PinnedCaptureWindow.cs:110; W/M/L) seen: W/L
+- [x] Opens in the middle of the screen with the mouse (UI/PinnedCaptureWindow.cs:110; W/M/L) seen: W/M/L
 - [x] Opens at real size, or at most 90% of the screen (UI/PinnedCaptureWindow.cs:109; W/M/L) seen: W/L
 - [x] Drag a pin to move it (UI/PinnedCaptureWindow.cs:151; W/M/L) seen: W/M/L
 - [x] Drag an edge or corner (10 pixels) to resize; proportions stay (UI/PinnedCaptureWindow.cs:139; W/M/L) seen: W/M/L
@@ -1788,7 +1788,7 @@ Not counted above. Copy them only on purpose.
 - [x] Its shortcut opens it, and closes it again (App/App.RecentCaptures.cs:17; W/M/L) seen: W/M/L
 - [x] It does not open while a capture is running (App/App.RecentCaptures.cs:21; W/M/L) seen: W/M/L
 - [x] It shows the newest 24 captures (Helpers/RecentCaptureSelection.cs:7; W/M/L) seen: W/M/L
-- [x] It opens at the top right, 12 px in, on the screen with the mouse (UI/RecentCapturesWindow.cs:127; W/M/L) seen: W
+- [x] It opens at the top right, 12 px in, on the screen with the mouse (UI/RecentCapturesWindow.cs:127; W/M/L) seen: W/M
 - [x] It is 400 x 640, at least 340 x 320, at most 520 wide (UI/RecentCapturesWindow.cs:45; W/M/L) seen: W/L
 - [x] It stays on top and is not in the taskbar (UI/RecentCapturesWindow.cs:50; W/M/L) seen: W/L
 - [x] Escape closes it (UI/RecentCapturesWindow.cs:151; W/M/L) seen: W/L
@@ -2473,7 +2473,7 @@ Not counted above. Copy them only on purpose.
 - [x] Record microphone: on or off, default off (UI/SettingsWindow.xaml:1601, Models/AppSettings.cs:311; W/M/L) seen: M/L
 - [x] Microphone list, default is the system's microphone (UI/Settings/SettingsWindow.Recording.cs:388; W/M/L) seen: M/L
 - [x] Without a microphone the list is replaced by "No microphone found" (UI/Settings/SettingsWindow.Recording.cs:398; W/M/L) seen: W
-- [x] Record desktop audio: on or off, default on (UI/SettingsWindow.xaml:1629, Models/AppSettings.cs:312; W/M/L) seen: L
+- [x] Record desktop audio: on or off, default on (UI/SettingsWindow.xaml:1629, Models/AppSettings.cs:312; W/M/L) seen: M/L
 - [~] Desktop audio device list, default is the system's output (UI/Settings/SettingsWindow.Recording.cs:401; W/M/L)
 - [x] Without an output the list is replaced by "No audio output found" (UI/Settings/SettingsWindow.Recording.cs:411; W/M/L) seen: W
 - [~] A device that is gone falls back to the first in the list (UI/Settings/SettingsWindow.Recording.cs:396; W/M/L)
@@ -2509,8 +2509,8 @@ Not counted above. Copy them only on purpose.
 - [x] Show camera in recordings: on or off, default off (UI/SettingsWindow.xaml:1935, Models/AppSettings.cs:373; W/M/L) seen: W/L
 - [x] Camera list falls back to the first camera (UI/Settings/SettingsWindow.Webcam.cs:47; W/M/L) seen: L
 - [x] Without a camera the page says "No camera found." (UI/Settings/SettingsWindow.Webcam.cs:52; W/M/L) seen: W/M
-- [x] Camera corner: Bottom right, Bottom left, Top right, Top left; default Bottom right (UI/SettingsWindow.xaml:1967, Models/AppSettings.cs:375; W/M/L) seen: W/L
-- [x] Camera size: Small, Medium, Large; default Medium (UI/SettingsWindow.xaml:1975, Models/AppSettings.cs:376; W/M/L) seen: W/L
+- [x] Camera corner: Bottom right, Bottom left, Top right, Top left; default Bottom right (UI/SettingsWindow.xaml:1967, Models/AppSettings.cs:375; W/M/L) seen: W/M/L
+- [x] Camera size: Small, Medium, Large; default Medium (UI/SettingsWindow.xaml:1975, Models/AppSettings.cs:376; W/M/L) seen: W/M/L
 - [x] Camera placement is hidden while the camera is off (UI/Settings/SettingsWindow.Webcam.cs:18; W/M/L) seen: W/M/L
 
 ### OCR page
@@ -2944,7 +2944,7 @@ Not counted above. Copy them only on purpose.
 - [x] Hint: "Click a window or drag to select recording area" (Capture/RecordingForm.cs:461; W/M/L) seen: L
 - [x] With window finding off the hint is "Drag to select recording area" (Capture/RecordingForm.cs:461; W/M/L) seen: W/L
 - [x] Bar shows format buttons in the order GIF, MP4, WebM, MKV (Capture/RecordingFormatBar.cs:14; W/M/L) seen: L
-- [x] Bar sits top middle of the monitor with the mouse (Capture/RecordingFormatBar.cs:38; W/M/L) seen: W/L
+- [x] Bar sits top middle of the monitor with the mouse (Capture/RecordingFormatBar.cs:38; W/M/L) seen: W/M/L
 - [x] Click a format button to switch format (Capture/RecordingForm.cs:277; W/M/L) seen: W/M/L
 - [x] Tab goes to the next format, wrapping around (Capture/RecordingForm.cs:214; W/M/L) seen: W/M/L
 - [x] Shift+Tab goes to the previous format (Capture/RecordingForm.cs:214; W/M/L) seen: W/L
@@ -2999,7 +2999,7 @@ Not counted above. Copy them only on purpose.
 - [x] Red border of 2 pixels around the area (Capture/RecordingBorder.cs:18; W/M/L) seen: W/L
 - [x] Border lies outside the area, so it is not in the recording (Capture/RecordingBorder.cs:90; W/M/L) seen: W/L
 - [x] Rest of the monitor is darkened (Capture/RecordingSurroundings.cs:40; W/M/L) seen: W/L
-- [x] Other monitors are not darkened (Capture/RecordingSurroundings.cs:40; W/M/L) seen: L
+- [x] Other monitors are not darkened (Capture/RecordingSurroundings.cs:40; W/M/L) seen: M/L
 - [x] Clicks go through the darkness (Capture/RecordingSurroundings.cs:69; W/M/L) seen: W/M/L
 - [x] Other captures do not show the darkness (Capture/RecordingSurroundings.cs:79; W/M/L) seen: W/M/L
 - [x] Bar with a red dot and Stop, Pause and Discard buttons (Capture/RecordingForm.Recording.cs:75; W/M/L) seen: W/M/L
@@ -3084,11 +3084,11 @@ Not counted above. Copy them only on purpose.
 - [x] Desktop sound is recorded by default (Models/AppSettings.cs:312; W/M/L) seen: L
 - [x] Microphone is off by default (Models/AppSettings.cs:311; W/M/L) seen: L
 - [x] Either can be recorded alone (Capture/VideoRecorder.cs:887; W/M/L) seen: M/L
-- [x] Both together are mixed at full loudness, with peaks held back (Capture/VideoRecorder.cs:889; W/M/L) seen: L
-- [x] Desktop sound is 48 kHz stereo (Capture/VideoRecorder.cs:95; W/M/L) seen: W/L
+- [x] Both together are mixed at full loudness, with peaks held back (Capture/VideoRecorder.cs:889; W/M/L) seen: M/L
+- [x] Desktop sound is 48 kHz stereo (Capture/VideoRecorder.cs:95; W/M/L) seen: W/M/L
 - [x] Microphone is 48 kHz mono (Capture/VideoRecorder.cs:96; W/M/L) seen: W/M/L
-- [x] MP4 and MKV sound is AAC (Capture/VideoRecorder.cs:790; W/M/L) seen: W/L
-- [x] WebM sound is Opus (Capture/VideoRecorder.cs:790; W/M/L) seen: W/L
+- [x] MP4 and MKV sound is AAC (Capture/VideoRecorder.cs:790; W/M/L) seen: W/M/L
+- [x] WebM sound is Opus (Capture/VideoRecorder.cs:790; W/M/L) seen: W/M/L
 - [x] Microphone and output device can be chosen; the system default is used first (UI/Settings/SettingsWindow.Recording.cs:388; W/M/L) seen: M/L
 - [~] A chosen device that is gone is replaced by the default (Services/AudioService.cs:73; W)
 - [x] Microphones and outputs are listed on Mac and Linux too (OddSnap.Desktop/Services/Sound.cs:33; M/L) seen: M/L
@@ -3099,7 +3099,7 @@ Not counted above. Copy them only on purpose.
 - [x] Sound stays in step within 150 ms (Capture/RecordedSound.cs:12; W/M/L) seen: W/L
 - [x] If desktop sound fails, the recording goes on and a message says so (Capture/VideoRecorder.cs:101; W/M/L) seen: W/L
 - [x] If the microphone fails, the recording goes on and a message says so (Capture/VideoRecorder.cs:102; W/M/L) seen: W/M/L
-- [x] Sound is added to the video after Stop (Capture/VideoRecorder.cs:669; W/M/L) seen: W/L
+- [x] Sound is added to the video after Stop (Capture/VideoRecorder.cs:669; W/M/L) seen: W/M/L
 - [~] If joining sound and picture fails, the sound files stay next to the video (Capture/VideoRecorder.cs:822; W/M/L)
 
 ### Camera
@@ -3118,7 +3118,7 @@ Not counted above. Copy them only on purpose.
 - [~] Other apps can use the camera at the same time (Capture/WebcamSource.cs:59; W)
 - [x] Camera is read through FFmpeg, 1280×720 at 30 frames (OddSnap.Desktop/Capture/Recording.cs:112; M/L) seen: L
 - [x] Settings say "No camera found." when there is none (UI/Settings/SettingsWindow.Webcam.cs:52; W/M/L) seen: W/M/L
-- [x] Position and size are only shown when the camera is on (UI/Settings/SettingsWindow.Webcam.cs:18; W/M/L) seen: W/L
+- [x] Position and size are only shown when the camera is on (UI/Settings/SettingsWindow.Webcam.cs:18; W/M/L) seen: W/M/L
 
 ### Shown clicks and keys
 - [x] Clicks can be shown; off by default (Models/AppSettings.cs:370; W/M/L) seen: W/L
@@ -3660,7 +3660,7 @@ Not counted above. Copy them only on purpose.
 - [x] The wallpaper can be the backdrop of a picture (UI/BackdropWindow.cs:182; M/L) seen: L
 
 ### Capture on Mac
-- [~] The capture screen covers one display, not all of them (OddSnap.Desktop/Capture/ScreenCapture.cs:13; M)
+- [x] The capture screen covers one display, not all of them (OddSnap.Desktop/Capture/ScreenCapture.cs:13; M) seen: M
 - [~] After the choice the capture screen lets clicks through (OddSnap.Desktop/Capture/CaptureWindows.cs:21; M)
 - [~] Asks for the screen permission once (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:71; M)
 - [~] Later it opens System Settings at Screen Recording instead (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:76; M)
@@ -3768,8 +3768,8 @@ Not counted above. Copy them only on purpose.
 - [x] Linux: the device list needs the program pactl (OddSnap.Desktop/Platform/Linux/PulseSound.cs:57; L) seen: L
 - [x] Linux: speaker monitors are not listed as microphones (OddSnap.Desktop/Platform/Linux/PulseSound.cs:66; L) seen: L
 - [x] Without a chosen device it uses the default (OddSnap.Desktop/Services/Sound.cs:49; M/L) seen: M/L
-- [x] Records at 48 kHz in stereo (OddSnap.Desktop/Services/Sound.cs:62; M/L) seen: L
-- [~] Mac: desktop sound needs only the screen permission (OddSnap.Desktop/Platform/Mac/MacDesktopSound.cs:9; M)
+- [x] Records at 48 kHz in stereo (OddSnap.Desktop/Services/Sound.cs:62; M/L) seen: M/L
+- [x] Mac: desktop sound needs only the screen permission (OddSnap.Desktop/Platform/Mac/MacDesktopSound.cs:9; M) seen: M
 - [x] Mac: OddSnap's own sounds are left out (OddSnap.Desktop/Platform/Mac/MacScreen.cs:383; M) seen: M
 - [x] Mac: 3 seconds without sound says "The microphone stopped." (OddSnap.Desktop/Platform/Mac/MacSound.cs:88; M) seen: M
 - [~] Mac: the same for "The sound of the Mac stopped." (OddSnap.Desktop/Platform/Mac/MacDesktopSound.cs:39; M)
@@ -3875,7 +3875,7 @@ Not counted above. Copy them only on purpose.
 - [x] The window cannot be narrower than the menu plus 484 (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:113; M) seen: M
 - [x] A narrow window shows the page name in the title (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:161; M/L) seen: M/L
 - [x] The Start menu card is hidden (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:132; M) seen: M
-- [~] General has a gear icon (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:133; M)
+- [x] General has a gear icon (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:133; M) seen: M
 - [x] The HDR setting is hidden (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:168; M/L) seen: M/L
 - [x] The setting for all monitors is hidden (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:169; M) seen: M
 - [x] Rows are joined in one box with lines between them (OddSnap.Toolkit/Wpf/Rows.cs:45; M/L)
@@ -3898,7 +3898,7 @@ Not counted above. Copy them only on purpose.
 - [x] Title text is light or dark after the window color (OddSnap.Toolkit/Wpf/WindowFrame.cs:126; L) seen: L
 - [~] What's new, questions and the toolbar are round panels without title bar (OddSnap.Desktop/UI/OddSnapWindowChrome.cs:28; M/L)
 - [x] Tray popups do not take the keyboard (OddSnap.Desktop/UI/OddSnapWindowChrome.cs:120; M/L) seen: M
-- [x] A window opens in the middle of the monitor with the mouse (OddSnap.Toolkit/Wpf/Window.cs:316; M/L) seen: L
+- [x] A window opens in the middle of the monitor with the mouse (OddSnap.Toolkit/Wpf/Window.cs:316; M/L) seen: M/L
 - [x] A window opens inside the free area, not under panels (OddSnap.Toolkit/Wpf/Window.cs:331; M/L) seen: L
 - [x] A question window blocks the others (OddSnap.Toolkit/Wpf/Window.cs:178; M/L) seen: L
 - [x] After it closes, the window before it is active again (OddSnap.Toolkit/Wpf/Window.cs:196; M/L) seen: L
@@ -3934,7 +3934,7 @@ Not counted above. Copy them only on purpose.
 - [~] Tips have no shadow (OddSnap.Toolkit/Wpf/Hosting.cs:669; M/L)
 
 ### Scaling and monitors
-- [~] Mac: everything is as sharp as the densest display (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:24; M)
+- [x] Mac: everything is as sharp as the densest display (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:24; M) seen: M
 - [x] A monitor that is added or removed is noticed (OddSnap.Toolkit/Platform/Screens.cs:38; M/L) seen: M/L
 - [-] Without any monitor it acts as if there were one of 1920 by 1080 (OddSnap.Toolkit/Platform/Screens.cs:56; M/L)
 - [~] Every window fits at each interface scale (OddSnap.Desktop.Tests/LanguageTests.cs:55; M/L)
@@ -4117,7 +4117,7 @@ Not counted above. Copy them only on purpose.
 - [-] Every text fits in every language (OddSnap.Desktop.Tests/LanguageTests.cs:17; M/L)
 - [x] A capture can be dragged out of Recent captures as a file (OddSnap.Desktop.Tests/RecentCapturesTests.cs:41; M/L) seen: L
 - [x] The search bar stays while History scrolls (OddSnap.Desktop.Tests/RecentCapturesTests.cs:137; M/L) seen: M/L
-- [x] The editor plays a recording itself (OddSnap.Desktop.Tests/RecordingPlaybackTests.cs:19; M/L) seen: L
+- [x] The editor plays a recording itself (OddSnap.Desktop.Tests/RecordingPlaybackTests.cs:19; M/L) seen: M/L
 - [x] The timeline can be dragged (OddSnap.Desktop.Tests/RecordingPlaybackTests.cs:60; M/L) seen: M/L
 - [x] Search hints are translated (OddSnap.Desktop.Tests/SettingsLookTests.cs:44; M/L) seen: M/L
 - [x] No text names Windows (OddSnap.Desktop.Tests/SystemWordsTests.cs:42; M/L) seen: L

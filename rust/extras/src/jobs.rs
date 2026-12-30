@@ -171,6 +171,10 @@ impl Jobs {
         format!("{advice}\n{short}{more}")
     }
 
+    pub fn are_running(&self) -> bool {
+        lock(&self.0.all).values().any(|state| state.shown.is_running)
+    }
+
     pub fn can_cancel(&self, key: &str) -> bool {
         lock(&self.0.all).get(key).is_some_and(|state| matches!(&state.running, Some((stop, true, _)) if !stop.is_over()))
     }

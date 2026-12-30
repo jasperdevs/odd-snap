@@ -366,7 +366,7 @@ class Pane:
             box.click()
             time.sleep(0.4)
             if n == 0 and not is_long:
-                labels = [one[0] for one in sorted(choices, key=lambda one: one[2])]
+                labels = list(dict.fromkeys(one[0] for one in sorted(choices, key=lambda one: one[2])))
                 found = [part.name for part in self.t.app.parts() if part.kind == "list item" and part.is_shown and part.name in labels and (part.name, part.area) not in before]
                 rest = lambda names: [one for one in names if one != shown]
                 same(f"the list of {name}", rest(found), rest(labels))
@@ -803,6 +803,9 @@ def look_at_page(t, name, rows):
             choices = choices or IMAGE_SIZES
             placed = [(label, value, n) for n, (label, value) in enumerate(choices)]
             order = [one for one in placed if one[0] != last] + [one for one in placed if one[0] == last]
+            if order[0][0] == first:
+                # Choosing what is chosen already saves nothing.
+                order.insert(0, order[-1])
             pane.choose(title, key, order, first)
             left[title] = (key, next(value for label, value in choices if label == last), last)
     # What another choice hid after it was set is only in the file.

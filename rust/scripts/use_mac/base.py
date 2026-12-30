@@ -860,6 +860,9 @@ class App:
         if row is None:
             keys("esc")
             raise Fail(f"the menu has no {name!r}: {[row.name for row in rows]}")
+        if len(rows) == 5:
+            # "Left" of the placements became "Right" twice, only on the machines of GitHub.
+            print(f"      {name}: {row.area} in {[(one.name, one.area) for one in rows]}", flush=True)
         row.click()
         wait("the menu is gone", lambda: not self.menu(), 4)
         time.sleep(0.3)
