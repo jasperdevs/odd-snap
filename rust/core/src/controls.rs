@@ -73,16 +73,39 @@ impl Controls {
             return false;
         }
         self.status = status;
-        self.arrange(fonts);
+        self.arrange_around_buttons(fonts);
         true
     }
 
     /// The next step of the same thing.
     pub fn set_buttons(&mut self, fonts: &mut dyn Fonts, dot: Option<Color>, buttons: Vec<Button>) {
         self.dot = dot;
+        let are_the_same = buttons.iter().map(|button| button.id).eq(self.buttons.iter().map(|(button, _)| button.id));
+        let first = self.buttons.first().map(|(_, place)| *place).filter(|_| are_the_same);
         self.buttons = buttons.into_iter().map(|button| (button, Rect::EMPTY)).collect();
         (self.hovered, self.pressed, self.focused) = (None, None, None);
         self.arrange(fonts);
+        self.put_first_at(first);
+    }
+
+    fn arrange_around_buttons(&mut self, fonts: &mut dyn Fonts) {
+        let first = self.buttons.first().map(|(_, place)| *place);
+        self.arrange(fonts);
+        self.put_first_at(first);
+    }
+
+    /// A longer text makes the bar wider, and that must not put another button under the pointer: who clicks Pause twice would
+    /// end the recording. So the buttons stay, unless the bar then covers more of what is captured.
+    fn put_first_at(&mut self, was: Option<Rect>) {
+        let (Some(was), Some((_, now))) = (was, self.buttons.first()) else { return };
+        let at = keep_inside(Rect::new(self.area.x + was.x - now.x, self.area.y, self.area.w, self.area.h), self.screen);
+        let covers = |bar: Rect| {
+            let shared = bar.intersect(self.region);
+            i64::from(shared.w) * i64::from(shared.h)
+        };
+        if self.was_dragged || covers(at) <= covers(self.area) {
+            self.go_to(at);
+        }
     }
 
     /// One that was dragged away stays there.
@@ -406,6 +429,29 @@ mod tests {
         assert!(!c.lose_keyboard());
         c.step(false);
         assert_eq!(c.focused(), Some("stop"));
+    }
+
+    #[test]
+    fn a_longer_text_moves_no_button() {
+        let recording = |region: Rect, status: &str| {
+            let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
+            Controls::new(look, &mut Boxes, status.into(), None, vec![button("stop", false), button("pause", false)], region, SCREEN)
+        };
+        let mut c = recording(Rect::new(500, 300, 400, 300), "0:05");
+        let (bar, places) = (c.area, [c.buttons[0].1, c.buttons[1].1]);
+        for status in ["Paused, and this is long", "0:06", "1:00:00"] {
+            c.set_buttons(&mut Boxes, None, vec![button("stop", false), button("pause", false)]);
+            c.set_status(&mut Boxes, status.into());
+            assert_eq!([c.buttons[0].1, c.buttons[1].1], places, "{status}");
+            assert!(c.area.right() == bar.right() && SCREEN.intersect(c.area) == c.area);
+        }
+        // To the right of what is recorded there is only room on the other side.
+        let region = Rect::new(500, 0, 400, 1080);
+        let mut c = recording(region, "0:05");
+        assert!(c.set_status(&mut Boxes, "Paused, and this is long".into()) && c.area.intersect(region).is_empty());
+        // Another step has other buttons, so it goes to its own place.
+        c.set_buttons(&mut Boxes, None, vec![button("take", false)]);
+        assert_eq!(c.area.x, region.right() + 16);
     }
 
     #[test]

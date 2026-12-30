@@ -217,9 +217,14 @@ def inside_of(handle):
 
 def element_of(handle):
     """The same window for a screen reader."""
-    window = there(handle)
-    app = AX.AXUIElementCreateApplication(window.process)
-    found = [one for one in ask(app, "AXWindows") or () if frame(one) == window.area]
+    # It is on the screen a moment before macOS has it in this list, and may still move to its place.
+    end = time.time() + 3
+    while True:
+        window = there(handle)
+        found = [one for one in ask(AX.AXUIElementCreateApplication(window.process), "AXWindows") or () if frame(one) == window.area]
+        if found or time.time() > end:
+            break
+        time.sleep(0.05)
     if len(found) > 1:
         # Some lie right on top of each other. macOS knows their numbers, but has no name for the question in Python.
         import objc

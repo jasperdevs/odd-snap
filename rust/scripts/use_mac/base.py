@@ -1053,10 +1053,10 @@ def may_look(app, page):
     if bad:
         return bad
     w, h = monitor()
-    if w < 1000 or h < 740 or w > 2048 or h > 2048:
-        return [f"the screen is {w} × {h}, and the checks need 1000 × 740 to 2048 × 2048"]
+    if w < 1000 or h < 740 or w > 4096 or h > 4096:
+        return [f"the screen is {w} × {h}, and the checks need 1000 × 740 to 4096 × 4096"]
     try:
-        area = (40, 60, 900, 640)
+        area = (40, 100, 900, 640)
         seen, off = pixels(screen(area)), None
         off = abs(seen - pattern(area)).max()
         true(f"the page is on the screen in its own colors (off by up to {off})", off <= 4)
@@ -1075,7 +1075,7 @@ def may_look(app, page):
         same("the picture that OddSnap takes", place_of(picture.crop(area)), area)
         app.calm()
     except Exception as error:
-        others = [(window.program, window.title, window.area) for window in windows_of() if window.level not in (24, 25)][:12]
+        others = [(window.program, window.area) for window in windows_of() if window.level not in (24, 25)][:12]
         return [f"{error if isinstance(error, Fail) else traceback.format_exc()}; on the screen: {others}"]
     return []
 

@@ -462,7 +462,7 @@ def _(t):
     time.sleep(1)
     press(*on_page)
     press(*places[1])
-    t.app.part("Resume")
+    same("where Resume is after Pause", t.app.part("Resume").middle, places[1])
     press(*places[1])
     t.app.part("Pause")
     press(*places[0])
@@ -1026,7 +1026,7 @@ def _(t):
     text = "first second third"
     part = field(t, text)
     left, _, right, _ = part.area
-    y, start, end = part.middle[1], left + round(3 * scale()), right - round(8 * scale())
+    y, start, end = part.middle[1], left + round(6 * scale()), right - round(8 * scale())
 
     def pause():
         # Or macOS counts the next click to those before.
