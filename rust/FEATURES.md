@@ -442,7 +442,7 @@ Not counted above. Copy them only on purpose.
 - [x] Everything outside the area gets dark (110 of 255) (Capture/SelectionFrameRenderer.cs:11; W/M/L) seen: W/L
 - [x] Nothing is dark before something is outlined or selected (Capture/RegionOverlayForm.Paint.cs:87; W/M/L) seen: W/L
 - [x] Nothing gets dark in the color picker (Capture/RegionOverlayForm.Paint.cs:82; W/M/L) seen: W
-- [x] A plain click takes the outlined window (Capture/RegionOverlayForm.Input.Tools.cs:680; W/M/L) seen: W/L
+- [x] A plain click takes the outlined window (Capture/RegionOverlayForm.Input.Tools.cs:680; W/M/L) seen: W/M/L
 - [x] A plain click with nothing outlined takes the whole capture screen (Capture/RegionOverlayForm.Input.Tools.cs:683; W/M/L) seen: W/M/L
 - [x] Pressing on a window and letting go outside it takes the whole screen (Capture/WindowDetector.cs:54; W) seen: W
 - [x] The window stays lit while the button is down (Capture/RegionOverlayForm.Paint.cs:87; W/M/L) seen: W/L
@@ -846,7 +846,7 @@ Not counted above. Copy them only on purpose.
 - [x] K picks Cut out (Models/ToolDef.cs:34; W/M/L) seen: W/M/L
 - [x] U picks Ruler (Models/ToolDef.cs:35; W/M/L) seen: W/L
 - [x] Tool letters only work without Ctrl, Alt or Shift (Capture/RegionOverlayForm.Input.Keyboard.cs:105; W/M/L) seen: W/M/L
-- [x] Shortcuts the user set for a tool work before the letters (Capture/RegionOverlayForm.Input.Keyboard.cs:104; W/M/L) seen: W/L
+- [x] Shortcuts the user set for a tool work before the letters (Capture/RegionOverlayForm.Input.Keyboard.cs:104; W/M/L) seen: W/M/L
 - [x] Tool letters do nothing while typing text (Capture/RegionOverlayForm.Input.Keyboard.cs:72; W/M/L) seen: W/L
 - [x] Tools the user turned off have no letter and no button (Capture/RegionOverlayForm.Input.Keyboard.cs:94; W/M/L) seen: W/L
 - [x] Order of drawing tools: select, arrow, curved arrow, line, rectangle, circle, draw, text, step, emoji, highlight, black out, blur, spotlight, magnifier, eraser, cut out, ruler (Models/ToolDef.cs:60; W/M/L) seen: W
@@ -864,7 +864,7 @@ Not counted above. Copy them only on purpose.
 - [x] Switching to Select keeps the picked drawing; other tools let it go (Capture/RegionOverlayForm.Input.Helpers.cs:205; W/M/L) seen: W/M/L
 - [x] Enter leaves drawing and goes back to rectangle select, only while capturing (Capture/RegionOverlayForm.Input.Keyboard.cs:84; W/M/L) seen: W/M/L
 - [x] Right click while capturing cancels, when the button goes up (Capture/RegionOverlayForm.Input.cs:41; W/M/L) seen: W/M/L
-- [x] Right click in the editor away from the picture menu backs out like Esc (Capture/RegionOverlayForm.Input.cs:43; W/M/L) seen: W/L
+- [x] Right click in the editor away from the picture menu backs out like Esc (Capture/RegionOverlayForm.Input.cs:43; W/M/L) seen: W/M/L
 - [x] Screen readers can read and press the tool and text buttons (Capture/RegionOverlayForm.Tooltip.cs:77; W/M/L) seen: M
 - [x] A lens near the pointer shows larger pixels for ruler, line, arrow, rectangle, circle, highlight, blur, black out, spotlight, eraser, cut out (Models/ToolDef.cs:114; W/M/L) seen: W/M/L
 - [x] The lens for drawing tools only shows when the lens setting is on (Capture/RegionOverlayForm.State.cs:254; W/M/L) seen: W/M/L
@@ -932,7 +932,7 @@ Not counted above. Copy them only on purpose.
 - [x] Fill makes the shape solid in its colour (Capture/SketchRenderer.Shapes.cs:98; W/M/L) seen: W/M/L
 - [x] Shapes get a soft shadow and a dark edge (Capture/SketchRenderer.Shapes.cs:73; W/M/L) seen: W
 - [x] Hand-drawn lines are drawn twice and wobble (Capture/SketchRenderer.HandDrawn.cs:9; W/M/L) seen: W/M/L
-- [x] A hand-drawn shape keeps the same wobble when moved, saved or reopened (Models/Annotation.cs:35; W/M/L) seen: W/L
+- [x] A hand-drawn shape keeps the same wobble when moved, saved or reopened (Models/Annotation.cs:35; W/M/L) seen: W/M/L
 - [~] Hand-drawn lines wobble less when they are long (Capture/SketchRenderer.HandDrawn.cs:157; W/M/L)
 - [x] A filled hand-drawn shape gets slanted lines instead of solid colour (Capture/SketchRenderer.HandDrawn.cs:169; W/M/L) seen: W/M/L
 - [x] Draw: free line of 6 pixels at normal width (Capture/RegionOverlayForm.Tools.cs:205; W/M/L) seen: W/M/L
@@ -964,7 +964,7 @@ Not counted above. Copy them only on purpose.
 - [x] Spotlight corners are round (6 pixels) (Capture/RegionOverlayForm.DrawingStyle.cs:204; W/M/L) seen: W/M/L
 - [x] Several spotlights share one dark layer (Capture/RegionOverlayForm.DrawingStyle.cs:187; W/M/L) seen: W/M/L
 - [x] Spotlight darkness lies under the other drawings (Capture/RegionOverlayForm.Tools.cs:119; W/M/L) seen: W/M/L
-- [x] Spotlight does not darken an added background (Capture/RegionOverlayForm.DrawingStyle.cs:195; W/M/L) seen: W/L
+- [x] Spotlight does not darken an added background (Capture/RegionOverlayForm.DrawingStyle.cs:195; W/M/L) seen: W/M/L
 - [x] A further spotlight shows as a dashed box while dragging (Capture/RegionOverlayForm.DrawingStyle.cs:231; W/M/L) seen: W/M/L
 - [x] Eraser: fills a box with the picture's colour where the drag began (Capture/RegionOverlayForm.Input.cs:315; W/M/L) seen: W/M/L
 - [x] Eraser boxes of 1 pixel or less are not kept (Capture/RegionOverlayForm.Input.Tools.cs:646; W/M/L) seen: W/M/L
@@ -1108,7 +1108,7 @@ Not counted above. Copy them only on purpose.
 - [x] Arrow keys move the picked drawing 1 pixel, with Shift 10 (Capture/RegionOverlayForm.Selection.cs:550; W/M/L) seen: W/L
 - [x] Delete or Backspace removes the picked drawing (Capture/RegionOverlayForm.Selection.cs:558; W/M/L) seen: W/M/L
 - [x] Ctrl+D makes a copy 16 pixels right and down, and picks it (Capture/RegionOverlayForm.Selection.cs:518; W/M/L) seen: W/L
-- [x] A hand-drawn copy gets its own wobble (Capture/RegionOverlayForm.Selection.cs:518; W/M/L) seen: W/L
+- [x] A hand-drawn copy gets its own wobble (Capture/RegionOverlayForm.Selection.cs:518; W/M/L) seen: W/M/L
 - [x] Right click a drawing (editor only) opens its menu and picks it (Capture/RegionOverlayForm.Selection.cs:570; W/M/L) seen: W/L
 - [x] Menu: Edit text, for text (Capture/RegionOverlayForm.Selection.cs:589; W/M/L) seen: W/M/L
 - [x] Menu: See-through, for added pictures (Capture/RegionOverlayForm.Selection.cs:598; W/M/L) seen: W/M/L
@@ -1121,10 +1121,10 @@ Not counted above. Copy them only on purpose.
 - [x] Ctrl+Z undoes, also while placing emoji (Capture/RegionOverlayForm.Input.Keyboard.cs:49; W/M/L) seen: W
 - [x] Ctrl+Y or Ctrl+Shift+Z redoes (Capture/RegionOverlayForm.Input.Keyboard.cs:55; W/M/L) seen: W
 - [x] 200 steps are kept (Capture/RegionOverlayForm.History.cs:13; W/M/L) seen: W/L
-- [x] Colour changes or arrow key moves within 1 second of each other are one undo step (Capture/RegionOverlayForm.History.cs:14; W/M/L) seen: W/L
+- [x] Colour changes or arrow key moves within 1 second of each other are one undo step (Capture/RegionOverlayForm.History.cs:14; W/M/L) seen: W/M/L
 - [x] A new change clears redo (Capture/RegionOverlayForm.History.cs:38; W/M/L) seen: W/M/L
 - [x] Undo also takes back crop, turn, flip, resize, added pictures beside and backgrounds (Capture/RegionOverlayForm.History.cs:16; W/M/L) seen: W/M/L
-- [x] Undo lets go of the picked drawing (Capture/RegionOverlayForm.History.cs:77; W/M/L) seen: W/L
+- [x] Undo lets go of the picked drawing (Capture/RegionOverlayForm.History.cs:77; W/M/L) seen: W/M/L
 - [x] The view fits again when undo changes the picture size (Capture/RegionOverlayForm.History.cs:79; W/M/L) seen: W/L
 
 ### Opening the editor
@@ -1142,8 +1142,8 @@ Not counted above. Copy them only on purpose.
 - [x] With nothing copied it says "No image copied" (App/App.OpenPicture.cs:55; W/M/L) seen: W/M/L
 
 ### Editor window
-- [x] Opens on the screen with the mouse, in the middle (App/App.Editor.cs:67; W/M/L) seen: W/L
-- [x] Opens at most 92% wide and 94% high of the free screen (Capture/RegionOverlayForm.Editor.cs:81; W/M/L) seen: W/L
+- [x] Opens on the screen with the mouse, in the middle (App/App.Editor.cs:67; W/M/L) seen: W/M/L
+- [x] Opens at most 92% wide and 94% high of the free screen (Capture/RegionOverlayForm.Editor.cs:81; W/M/L) seen: W/M/L
 - [x] Starts with Arrow (Capture/RegionOverlayForm.Editor.cs:96; W/M/L) seen: W/L
 - [x] Starts with Select when the picture has drawings from before (Capture/RegionOverlayForm.Document.cs:84; W/M/L) seen: W/M/L
 - [x] Large pictures are shown smaller but saved at full size (Capture/RegionOverlayForm.Editor.cs:291; W/M/L) seen: W/M/L
@@ -1188,15 +1188,15 @@ Not counted above. Copy them only on purpose.
 - [x] The window waits while saving (Capture/RegionOverlayForm.Editor.cs:206; W/M/L) seen: W
 - [x] When saving fails the window stays usable with all changes (Capture/RegionOverlayForm.Editor.cs:227; W/M/L) seen: W/M/L
 - [x] After saving, the editor closes (Capture/RegionOverlayForm.Editor.cs:223; W/M/L) seen: W
-- [x] After saving as new with something blacked out it asks "Delete the original too?" with Delete and Keep (App/App.Editor.cs:360; W/M/L) seen: W/L
+- [x] After saving as new with something blacked out it asks "Delete the original too?" with Delete and Keep (App/App.Editor.cs:360; W/M/L) seen: W/M/L
 - [x] That question only comes when the original is in the history (App/App.Editor.cs:358; W/M/L) seen: W
 - [x] If the original can't be deleted it says "Delete failed" (App/App.Editor.cs:373; W/M/L) seen: W
 - [x] Copy puts the finished picture on the clipboard and says "Copied" (App/App.Editor.cs:287; W/M/L) seen: W/M/L
 - [x] A failed copy says "Copy failed" (App/App.Editor.cs:292; W/M/L) seen: W
-- [x] The first file is kept, so an edit can be taken back later (App/App.Editor.cs:131; W/M/L) seen: W/L
-- [x] The first file is not kept once something was blacked out (App/App.Editor.cs:131; W/M/L) seen: W/L
-- [x] "Go back to original" puts the first file back and removes the drawings (App/App.Editor.cs:184; W/M/L) seen: W/L
-- [x] A finished restore says "Original restored" (App/App.Editor.cs:200; W/M/L) seen: W/L
+- [x] The first file is kept, so an edit can be taken back later (App/App.Editor.cs:131; W/M/L) seen: W/M/L
+- [x] The first file is not kept once something was blacked out (App/App.Editor.cs:131; W/M/L) seen: W/M/L
+- [x] "Go back to original" puts the first file back and removes the drawings (App/App.Editor.cs:184; W/M/L) seen: W/M/L
+- [x] A finished restore says "Original restored" (App/App.Editor.cs:200; W/M/L) seen: W/M/L
 - [x] A failed restore says "Restore failed" (App/App.Editor.cs:205; W/M/L) seen: W
 - [x] A new capture that has no background yet gets the automatic one on saving (App/App.Editor.cs:133; W/M/L) seen: W/M/L
 
@@ -1249,7 +1249,7 @@ Not counted above. Copy them only on purpose.
 - [x] Drop a file on the window to add it on top; only the first of several (Capture/RegionOverlayForm.EditorImage.cs:355; W/M/L) seen: W
 - [x] A file that can't be read is skipped without a message (Capture/RegionOverlayForm.EditorImage.cs:244; W/M/L) seen: W/M/L
 - [x] Right click the picture: Copy, Paste on top, Print (Capture/RegionOverlayForm.EditorImage.cs:291; W/M/L) seen: W
-- [x] Right click also has "Go back to original" when that is kept (Capture/RegionOverlayForm.EditorImage.cs:295; W/M/L) seen: W/L
+- [x] Right click also has "Go back to original" when that is kept (Capture/RegionOverlayForm.EditorImage.cs:295; W/M/L) seen: W/M/L
 
 ### Background window
 - [x] Background window shows a live preview, on a checkerboard (UI/BackdropWindow.cs:110; W/M/L) seen: W/L
@@ -1272,20 +1272,20 @@ Not counted above. Copy them only on purpose.
 - [x] Background: Your own colours, one to five codes with commas (UI/BackdropWindow.cs:186; W/M/L) seen: W/M/L
 - [x] Own colours start as #FF8A5C, #7A5CFF (UI/BackdropWindow.cs:68; W/M/L) seen: W/M/L
 - [x] Parts that are not a colour code are skipped (Services/BackdropRenderer.cs:221; W/M/L) seen: W/M/L
-- [x] Background: Choose a picture (png, jpg, jpeg, bmp, webp), fills the space (UI/BackdropWindow.cs:269; W/M/L) seen: W/L
-- [x] Cancelling that file window keeps the old background (UI/BackdropWindow.cs:210; W/M/L) seen: W/L
-- [x] A picture that is gone is replaced by the first blend (Services/BackdropRenderer.cs:203; W/M/L) seen: W/L
+- [x] Background: Choose a picture (png, jpg, jpeg, bmp, webp), fills the space (UI/BackdropWindow.cs:269; W/M/L) seen: W/M/L
+- [x] Cancelling that file window keeps the old background (UI/BackdropWindow.cs:210; W/M/L) seen: W/M/L
+- [x] A picture that is gone is replaced by the first blend (Services/BackdropRenderer.cs:203; W/M/L) seen: W/M/L
 - [x] Blends have a little noise, so no stripes show (Services/BackdropPainter.cs:105; W/M/L) seen: W
 - [x] Frame: None, the default (UI/BackdropWindow.cs:227; W/M/L) seen: W/L
 - [x] Frame: Glass edge (Services/BackdropFrames.cs:172; W/M/L) seen: W
-- [x] Frame: White edge (Services/BackdropFrames.cs:183; W/M/L) seen: W/L
-- [x] Frame: Stack, two more cards peek out above (Services/BackdropFrames.cs:190; W/M/L) seen: W/L
-- [x] Frame: Windows window, a title bar with three buttons (Services/BackdropFrames.cs:82; W/M/L) seen: W/L
-- [x] A narrow picture only gets the close button (Services/BackdropFrames.cs:90; W/M/L) seen: W/L
-- [x] Frame: Window with dots, red, yellow and green (Services/BackdropFrames.cs:97; W/M/L) seen: W/L
+- [x] Frame: White edge (Services/BackdropFrames.cs:183; W/M/L) seen: W/M/L
+- [x] Frame: Stack, two more cards peek out above (Services/BackdropFrames.cs:190; W/M/L) seen: W/M/L
+- [x] Frame: Windows window, a title bar with three buttons (Services/BackdropFrames.cs:82; W/M/L) seen: W/M/L
+- [x] A narrow picture only gets the close button (Services/BackdropFrames.cs:90; W/M/L) seen: W/M/L
+- [x] Frame: Window with dots, red, yellow and green (Services/BackdropFrames.cs:97; W/M/L) seen: W/M/L
 - [x] Frame: Browser, with a tab, buttons and an address field (Services/BackdropFrames.cs:108; W/M/L) seen: W
-- [x] Frame: Instant photo, with a wide edge below (Services/BackdropFrames.cs:29; W/M/L) seen: W/L
-- [x] Window frames are dark on a dark picture and light on a light one (Services/BackdropFrames.cs:58; W/M/L) seen: W/L
+- [x] Frame: Instant photo, with a wide edge below (Services/BackdropFrames.cs:29; W/M/L) seen: W/M/L
+- [x] Window frames are dark on a dark picture and light on a light one (Services/BackdropFrames.cs:58; W/M/L) seen: W/M/L
 - [x] Frame choices are shown as small pictures (UI/BackdropWindow.cs:230; W/M/L) seen: W
 - [x] Shape: same as the screenshot (default), square, 16:9, 4:3, 4:5, 9:16 (UI/BackdropWindow.cs:80; W/M/L) seen: W/L
 - [x] The background grows to the shape; the screenshot never shrinks (Services/BackdropRenderer.cs:55; W/M/L) seen: W/L
@@ -1294,22 +1294,22 @@ Not counted above. Copy them only on purpose.
 - [x] Even margins: the same empty space on all sides; off by default (Services/BackdropBalance.cs:16; W/M/L) seen: W/M/L
 - [x] Even margins only works when the edge has one colour (Services/BackdropBalance.cs:68; W/M/L) seen: W/M/L
 - [x] Even margins leaves 2.5 to 6% of the longer side (Services/BackdropBalance.cs:22; W/M/L) seen: W/M/L
-- [x] Space around it: 0 to 20%, default 7 (UI/BackdropWindow.cs:89; W/M/L) seen: W/L
-- [x] Round corners: 0 to 40, default 10 (UI/BackdropWindow.cs:90; W/M/L) seen: W/L
-- [x] Shadow: 0 to 100, default 50 (UI/BackdropWindow.cs:91; W/M/L) seen: W/L
+- [x] Space around it: 0 to 20%, default 7 (UI/BackdropWindow.cs:89; W/M/L) seen: W/M/L
+- [x] Round corners: 0 to 40, default 10 (UI/BackdropWindow.cs:90; W/M/L) seen: W/M/L
+- [x] Shadow: 0 to 100, default 50 (UI/BackdropWindow.cs:91; W/M/L) seen: W/M/L
 - [x] A dark screenshot gets a faint light edge (Services/BackdropRenderer.cs:121; W/M/L) seen: W
 - [x] "Use for every screenshot" turns the automatic background on or off (UI/BackdropWindow.cs:101; W/M/L) seen: W/M/L
 - [x] A look put on one screenshot does not replace the automatic look (Models/AppSettings.cs:347; W/M/L) seen: W/M/L
-- [x] The last look is remembered for next time (Models/AppSettings.cs:349; W/M/L) seen: W/L
-- [x] "Remove background" shows when the picture has one (UI/BackdropWindow.cs:96; W/M/L) seen: W/L
-- [x] A new background replaces the old one (Capture/RegionOverlayForm.EditorImage.cs:129; W/M/L) seen: W/L
-- [x] Drawings stay in place and can still be changed after adding a background (Capture/RegionOverlayForm.EditorImage.cs:132; W/M/L) seen: W/L
-- [x] Removing a background keeps the drawings (Capture/RegionOverlayForm.EditorImage.cs:124; W/M/L) seen: W/L
-- [x] Black outs become part of the picture before the background is added (Capture/RegionOverlayForm.EditorImage.cs:129; W/M/L) seen: W/L
+- [x] The last look is remembered for next time (Models/AppSettings.cs:349; W/M/L) seen: W/M/L
+- [x] "Remove background" shows when the picture has one (UI/BackdropWindow.cs:96; W/M/L) seen: W/M/L
+- [x] A new background replaces the old one (Capture/RegionOverlayForm.EditorImage.cs:129; W/M/L) seen: W/M/L
+- [x] Drawings stay in place and can still be changed after adding a background (Capture/RegionOverlayForm.EditorImage.cs:132; W/M/L) seen: W/M/L
+- [x] Removing a background keeps the drawings (Capture/RegionOverlayForm.EditorImage.cs:124; W/M/L) seen: W/M/L
+- [x] Black outs become part of the picture before the background is added (Capture/RegionOverlayForm.EditorImage.cs:129; W/M/L) seen: W/M/L
 - [~] When the automatic background fails, the plain screenshot is saved (App/App.Capture.Handlers.cs:366; W/M/L)
 
 ### Saved drawings
-- [x] Drawings stay changeable after saving; on by default, can be turned off (Models/AppSettings.cs:317; W/M/L) seen: W/L
+- [x] Drawings stay changeable after saving; on by default, can be turned off (Models/AppSettings.cs:317; W/M/L) seen: W/M/L
 - [x] Turning it off deletes all kept drawings (UI/Settings/SettingsWindow.Recording.cs:71; W/M/L) seen: W
 - [x] Drawings, background, next step number and first file come back on reopening (Services/DrawingDocument.cs:70; W/M/L) seen: W/M/L
 - [x] Pictures that were put on top can still be moved after reopening (Services/DrawingDocument.cs:45; W/M/L) seen: W/M/L
@@ -1317,7 +1317,7 @@ Not counted above. Copy them only on purpose.
 - [x] Renaming or moving a picture does not lose its drawings (Services/DrawingStore.cs:27; W/M/L) seen: W/L
 - [x] Drawings are not found when another app changed the file (Services/DrawingStore.cs:27; W/M/L) seen: W/M/L
 - [x] Broken kept drawings are skipped; the finished picture still opens (Services/DrawingStore.cs:77; W/M/L) seen: W/M/L
-- [x] Deleting a capture deletes its drawings (Services/HistoryService.cs:709; W/M/L) seen: W/L
+- [x] Deleting a capture deletes its drawings (Services/HistoryService.cs:709; W/M/L) seen: W/M/L
 - [x] Drawings of missing pictures are deleted after 30 days (Services/DrawingStore.cs:13; W/M/L) seen: W
 - [x] Kept drawings take at most 1 GB; the oldest go first (Services/DrawingStore.cs:12; W/M/L) seen: W
 - [x] Private text hidden by OddSnap is also hidden in the kept drawings (App/App.Capture.Handlers.cs:339; W/M/L) seen: W/L
@@ -1853,11 +1853,11 @@ Not counted above. Copy them only on purpose.
 - [x] On Mac and Linux "Also delete the saved files" moves them to the trash; the C# app left them where they are (Services/RecordingDeletion.cs:31; M/L) seen: L
 
 ### History: repair and older versions
-- [x] A damaged history file is rebuilt from what can still be read (Services/History/HistoryRepair.cs:40; W/M/L) seen: W/L
-- [x] Rows are read forward, backward and one by one, up to 100,000 (Services/History/HistoryRepair.cs:82; W/M/L) seen: W/L
-- [x] The damaged file is kept as history.damaged.db only if something could not be read (Services/History/HistoryRepair.cs:75; W/M/L) seen: W/L
+- [x] A damaged history file is rebuilt from what can still be read (Services/History/HistoryRepair.cs:40; W/M/L) seen: W/M/L
+- [x] Rows are read forward, backward and one by one, up to 100,000 (Services/History/HistoryRepair.cs:82; W/M/L) seen: W/M/L
+- [x] The damaged file is kept as history.damaged.db only if something could not be read (Services/History/HistoryRepair.cs:75; W/M/L) seen: W/M/L
 - [x] Damage found while running is repaired at the next start (Services/History/HistoryRepair.cs:27; W/M/L) seen: W/L
-- [x] The captures themselves are never touched by a repair (Services/History/HistoryRepair.cs:6; W/M/L) seen: W/L
+- [x] The captures themselves are never touched by a repair (Services/History/HistoryRepair.cs:6; W/M/L) seen: W/M/L
 - [x] Text in pictures is read again after a repair (Services/History/HistoryRepair.cs:9; W/M/L) seen: W/L
 - [x] History of older versions is moved in from the OddSnap and Yoink app folders and "Yoink History" in Pictures (Services/HistoryService.cs:59; W/M/L) seen: W/L
 - [x] Old lists of captures, texts, colors and codes are all read (Services/History/LegacyHistoryMigrator.cs:252; W/M/L) seen: W/L
@@ -1871,14 +1871,14 @@ Not counted above. Copy them only on purpose.
 ### History page: tabs and list
 - [x] Two tabs: Captures and Settings (UI/SettingsWindow.xaml:3536; W/M/L)
 - [x] Kinds: Images, Text, Videos/GIFs, Colors, Stickers, Codes (UI/SettingsWindow.xaml:3581; W/M/L) seen: M/L
-- [x] Cards are grouped by day: Today, Yesterday, or the date (UI/Settings/History/SettingsWindow.History.cs:1524; W/M/L) seen: W/L
+- [x] Cards are grouped by day: Today, Yesterday, or the date (UI/Settings/History/SettingsWindow.History.cs:1524; W/M/L) seen: W/M/L
 - [x] Cards are 148 to 220 wide, and fill the row (UI/Settings/History/SettingsWindow.History.cs:56; W/M/L) seen: W/L
 - [x] More cards load while scrolling, 18 at a time (UI/Settings/History/SettingsWindow.History.cs:49; W/M/L) seen: W
 - [x] Long lists of 120 or more only draw the cards in view (UI/Settings/History/SettingsWindow.History.cs:54; W/M/L) seen: W/L
 - [x] The list stays in place after deleting something (UI/Settings/History/SettingsWindow.History.Cards.cs:52; W/M/L) seen: W/L
 - [x] The bottom line shows how many captures there are and their total size (UI/Settings/History/SettingsWindow.History.cs:505; W/M/L) seen: L
 - [x] With a filter or search it shows "x of y" (UI/Settings/History/SettingsWindow.History.cs:503; W/M/L) seen: W/L
-- [x] Times read "Just now", "5m ago", "3h ago", "2d ago", then the date after 7 days (UI/Settings/Media/SettingsWindow.MediaHelpers.cs:327; W/M/L) seen: W/L
+- [x] Times read "Just now", "5m ago", "3h ago", "2d ago", then the date after 7 days (UI/Settings/Media/SettingsWindow.MediaHelpers.cs:327; W/M/L) seen: W/M/L
 - [x] Sizes show in B, KB, MB or GB (UI/Settings/Media/SettingsWindow.MediaHelpers.cs:319; W/M/L) seen: W/L
 - [x] A card shows the picture, name and time (UI/Settings/History/SettingsWindow.History.cs:709; W/M/L) seen: L
 - [x] A card shows the upload link or the upload error (UI/Settings/Media/SettingsWindow.MediaCard.cs:539; W/M/L) seen: W/L
@@ -1905,8 +1905,8 @@ Not counted above. Copy them only on purpose.
 ### History page: opening, menus and keys
 - [x] A click opens a capture for editing (UI/Settings/Media/SettingsWindow.MediaCard.cs:416; W/M/L) seen: W/M/L
 - [x] What can't be edited opens in the default app (UI/Settings/Media/SettingsWindow.MediaCard.cs:417; W/M/L) seen: W
-- [x] Enter and Space do the same (UI/Settings/Media/SettingsWindow.MediaCard.cs:396; W/M/L) seen: W/L
-- [x] Ctrl+C copies the item (UI/Settings/Media/SettingsWindow.MediaCard.cs:379; W/M/L) seen: W/L
+- [x] Enter and Space do the same (UI/Settings/Media/SettingsWindow.MediaCard.cs:396; W/M/L) seen: W/M/L
+- [x] Ctrl+C copies the item (UI/Settings/Media/SettingsWindow.MediaCard.cs:379; W/M/L) seen: W/M/L
 - [x] Delete deletes it after asking, or the selected ones in select mode (UI/Settings/Media/SettingsWindow.MediaCard.cs:386; W/M/L) seen: W/M/L
 - [x] A "..." button shows on pointing or focus (UI/Settings/Media/SettingsWindow.MediaCard.cs:316; W/M/L) seen: W
 - [x] Right-click opens the same menu at the mouse (UI/Settings/Media/SettingsWindow.MediaCard.cs:370; W/M/L) seen: W/L
@@ -1964,12 +1964,12 @@ Not counted above. Copy them only on purpose.
 
 ### History page: codes
 - [x] Each code is drawn again as a small picture (UI/Settings/SettingsWindow.CodeHistory.cs:309; W/M/L) seen: M/L
-- [x] Codes over 2048 characters have no picture (UI/Settings/SettingsWindow.CodeHistory.cs:316; W/M/L) seen: W/L
+- [x] Codes over 2048 characters have no picture (UI/Settings/SettingsWindow.CodeHistory.cs:316; W/M/L) seen: W/M/L
 - [x] It shows the kind of code, like QR Code or EAN-13 (UI/Settings/SettingsWindow.CodeHistory.cs:412; W/M/L) seen: M/L
-- [x] A click copies the text (UI/Settings/SettingsWindow.CodeHistory.cs:290; W/M/L) seen: W/L
+- [x] A click copies the text (UI/Settings/SettingsWindow.CodeHistory.cs:290; W/M/L) seen: W/M/L
 - [x] Links have an Open button (UI/Settings/SettingsWindow.CodeHistory.cs:220; W/M/L) seen: M/L
-- [x] Text that starts with www. counts as a link (UI/Settings/SettingsWindow.CodeHistory.cs:457; W/M/L) seen: W/L
-- [x] Search finds text, kind of code, web address, and words like "link", "qr" or "1d" (UI/Settings/SettingsWindow.CodeHistory.cs:370; W/M/L) seen: W/L
+- [x] Text that starts with www. counts as a link (UI/Settings/SettingsWindow.CodeHistory.cs:457; W/M/L) seen: W/M/L
+- [x] Search finds text, kind of code, web address, and words like "link", "qr" or "1d" (UI/Settings/SettingsWindow.CodeHistory.cs:370; W/M/L) seen: W/M/L
 
 ### History page: search
 - [x] The search box is there for images, text, colors and codes (UI/Settings/History/SettingsWindow.History.Search.cs:402; W/M/L) seen: M/L
@@ -1977,10 +1977,10 @@ Not counted above. Copy them only on purpose.
 - [~] Image search waits 90 ms after typing (UI/SettingsWindow.xaml.cs:59; W/M/L)
 - [~] Text, color and code search waits 180 ms (UI/Settings/SettingsWindow.TextColorHistory.cs:49; W/M/L)
 - [x] Escape clears the box (UI/Settings/History/SettingsWindow.History.Actions.cs:317; W/M/L) seen: W/M/L
-- [x] A Filters menu has File name, OCR text and Exact match (UI/SettingsWindow.xaml:3687; W/M/L) seen: W/L
-- [x] Both sources are on by default (Models/AppSettings.cs:275; W/M/L) seen: W/L
-- [x] Exact match is off by default (Models/AppSettings.cs:277; W/M/L) seen: W/L
-- [x] With both sources off it says the search sources are off (UI/Settings/History/SettingsWindow.History.Search.cs:102; W/M/L) seen: W/L
+- [x] A Filters menu has File name, OCR text and Exact match (UI/SettingsWindow.xaml:3687; W/M/L) seen: W/M/L
+- [x] Both sources are on by default (Models/AppSettings.cs:275; W/M/L) seen: W/M/L
+- [x] Exact match is off by default (Models/AppSettings.cs:277; W/M/L) seen: W/M/L
+- [x] With both sources off it says the search sources are off (UI/Settings/History/SettingsWindow.History.Search.cs:102; W/M/L) seen: W/M/L
 - [x] If a filter change can't be saved, the old choice comes back (UI/Settings/History/SettingsWindow.History.Actions.cs:201; W/M/L) seen: W/L
 
 ### Searching pictures
@@ -2027,7 +2027,7 @@ Not counted above. Copy them only on purpose.
 - [x] A missing file is marked as a failed upload (UI/Settings/History/SettingsWindow.History.Uploads.cs:233; W/M/L) seen: W/L
 - [x] With no host set up it says "Upload not configured" (UI/Settings/History/SettingsWindow.History.Uploads.cs:258; W/M/L) seen: W/M/L
 - [x] AI as destination is not allowed here (UI/Settings/History/SettingsWindow.History.Uploads.cs:252; W/M/L) seen: W/M/L
-- [x] A failure is kept on the card and in the Failed filter (UI/Settings/History/SettingsWindow.History.Uploads.cs:298; W/M/L) seen: W/L
+- [x] A failure is kept on the card and in the Failed filter (UI/Settings/History/SettingsWindow.History.Uploads.cs:298; W/M/L) seen: W/M/L
 
 ### Automatic uploads
 - [x] No host is chosen at first, so nothing is uploaded (Models/AppSettings.cs:288; W/M/L) seen: W/M/L
@@ -2083,14 +2083,14 @@ Not counted above. Copy them only on purpose.
 - [x] Google Drive: the file is made visible to anyone with the link (Services/UploadService.CloudTargets.cs:100; W/M/L) seen: W/L
 - [x] OneDrive: needs a token; 250 MB; folder "OddSnap" by default (Services/UploadService.CloudTargets.cs:184; W/M/L) seen: W/L
 - [x] OneDrive: gives a view link for anyone (Services/UploadService.CloudTargets.cs:202; W/M/L) seen: W/L
-- [x] Azure Blob: needs a secret (SAS) address that starts with https; 5 GB (Services/UploadService.CloudTargets.cs:240; W/M/L) seen: W/L
+- [x] Azure Blob: needs a secret (SAS) address that starts with https; 5 GB (Services/UploadService.CloudTargets.cs:240; W/M/L) seen: W/M/L
 - [x] Azure Blob: the copied link leaves the secret part out (Services/UploadService.CloudTargets.cs:255; W/M/L) seen: W/M/L
 - [x] GitHub: needs a token and a repo; 100 MB; branch "main" by default (Services/UploadService.CloudTargets.cs:270; W/M/L) seen: W/L
 - [x] GitHub: folder "uploads" by default (Services/UploadService.cs:757; W/M/L) seen: W/L
 - [x] GitHub: a file with the same name is replaced; gives the raw link (Services/UploadService.CloudTargets.cs:290; W/M/L) seen: W/L
-- [x] Immich: needs address and API key; 5 GB; sends the dates of the file (Services/UploadService.CloudTargets.cs:374; W/M/L) seen: W/L
+- [x] Immich: needs address and API key; 5 GB; sends the dates of the file (Services/UploadService.CloudTargets.cs:374; W/M/L) seen: W/M/L
 - [x] Immich: the link opens the photo in Immich (Services/UploadService.CloudTargets.cs:390; W/M/L) seen: W/M/L
-- [x] FTP: needs address and user; 5 GB; port 21 by default (Services/UploadService.CloudTargets.cs:436; W/M/L) seen: W/L
+- [x] FTP: needs address and user; 5 GB; port 21 by default (Services/UploadService.CloudTargets.cs:436; W/M/L) seen: W/M/L
 - [x] FTP: uses an encrypted connection (Services/UploadService.CloudTargets.cs:432; W/M/L) seen: W/M/L
 - [x] FTP: makes missing folders and replaces a file with the same name (Services/UploadService.CloudTargets.cs:440; W/M/L) seen: W/M/L
 - [x] FTP, SFTP and WebDAV: an optional public address is used for the link (Services/UploadService.CloudTargets.cs:447; W/M/L) seen: L
@@ -2098,8 +2098,8 @@ Not counted above. Copy them only on purpose.
 - [x] SFTP: refuses a server whose fingerprint does not match (SHA-256, 64 hex characters) (Services/UploadService.CloudTargets.cs:465; W/M/L) seen: L
 - [x] SFTP: replaces a file with the same name (Services/UploadService.CloudTargets.cs:477; W/M/L) seen: L
 - [x] SFTP: without a public address the link is an sftp:// one (Services/UploadService.CloudTargets.cs:486; W/M/L) seen: L
-- [x] WebDAV: needs address and user; 5 GB (Services/UploadService.CloudTargets.cs:504; W/M/L) seen: W/L
-- [x] S3, R2, B2, MinIO: needs address, bucket and two keys; 5 GB; region "auto" by default (Services/UploadService.CloudTargets.cs:526; W/M/L) seen: W/L
+- [x] WebDAV: needs address and user; 5 GB (Services/UploadService.CloudTargets.cs:504; W/M/L) seen: W/M/L
+- [x] S3, R2, B2, MinIO: needs address, bucket and two keys; 5 GB; region "auto" by default (Services/UploadService.CloudTargets.cs:526; W/M/L) seen: W/M/L
 - [x] S3: files are named oddsnap/date_time_random, after an optional prefix (Services/UploadService.CloudTargets.cs:602; W/M/L) seen: W/M/L
 - [x] S3: a public address can be set for the link (Services/UploadService.CloudTargets.cs:588; W/M/L) seen: W/M/L
 - [x] Custom: any address, with your own field name ("file" by default) (Services/UploadService.CloudTargets.cs:651; W/M/L) seen: W/M/L
@@ -2110,7 +2110,7 @@ Not counted above. Copy them only on purpose.
 - [x] Custom, WebDAV, S3 and Immich only work with https (Services/UploadService.cs:470; W/M/L) seen: W/M/L
 
 ### Uploads: errors and time
-- [x] A file over the limit is refused before sending, with both sizes (Services/UploadService.cs:607; W/M/L) seen: W/L
+- [x] A file over the limit is refused before sending, with both sizes (Services/UploadService.cs:607; W/M/L) seen: W/M/L
 - [x] A missing file is refused with advice (Services/UploadService.cs:587; W/M/L) seen: W
 - [x] An empty file is refused with advice (Services/UploadService.cs:595; W/M/L) seen: W/L
 - [x] A host with a missing setting names what is missing (Services/UploadService.cs:429; W/M/L) seen: W/L
@@ -2298,8 +2298,8 @@ Not counted above. Copy them only on purpose.
 ### Previews page: Behavior
 - [x] Auto-pin screenshot previews: on or off, default off (UI/SettingsWindow.xaml:2718, Models/AppSettings.cs:297; W/M/L) seen: M/L
 - [x] Fade out instead of sliding away: on or off, default off (UI/SettingsWindow.xaml:2738, Models/AppSettings.cs:295; W/M/L) seen: M/L
-- [x] Fade-out duration: 1, 2, 3, 5 seconds; default 1 (UI/SettingsWindow.xaml:2759, Models/AppSettings.cs:296; W/M/L) seen: W/L
-- [x] Fade-out duration is hidden while fading is off (UI/Settings/SettingsWindow.Appearance.cs:223; W/M/L) seen: L
+- [x] Fade-out duration: 1, 2, 3, 5 seconds; default 1 (UI/SettingsWindow.xaml:2759, Models/AppSettings.cs:296; W/M/L) seen: W/M/L
+- [x] Fade-out duration is hidden while fading is off (UI/Settings/SettingsWindow.Appearance.cs:223; W/M/L) seen: M/L
 - [x] A fade time that is not in the list shows as 3 seconds (UI/Settings/SettingsWindow.Appearance.cs:222; W/M/L) seen: W/L
 - [x] Show startup notification: on or off, default off (UI/SettingsWindow.xaml:2797, Models/AppSettings.cs:300; W/M/L) seen: M/L
 - [x] Show what's new after an update: on or off, default on (UI/SettingsWindow.xaml:2817, Models/AppSettings.cs:301; W/M/L) seen: M/L
@@ -2396,8 +2396,8 @@ Not counted above. Copy them only on purpose.
 - [x] Fast capture: on or off, default off, works after a restart (UI/SettingsWindow.xaml:743, Models/AppSettings.cs:322; W/M/L) seen: W
 
 ### Capture page: Background
-- [x] Add a background to screenshots: on or off, default off (UI/SettingsWindow.xaml:764, Models/AppSettings.cs:338; W/M/L) seen: L
-- [x] Look: "Choose look" button, hidden while backgrounds are off (UI/SettingsWindow.xaml:783; W/M/L) seen: W/L
+- [x] Add a background to screenshots: on or off, default off (UI/SettingsWindow.xaml:764, Models/AppSettings.cs:338; W/M/L) seen: M/L
+- [x] Look: "Choose look" button, hidden while backgrounds are off (UI/SettingsWindow.xaml:783; W/M/L) seen: W/M/L
 - [x] Choose look tries the look on your newest screenshot (UI/Settings/SettingsWindow.Backdrop.cs:53; W/M/L) seen: W
 - [-] Without a screenshot it uses a picture of the settings window (UI/Settings/SettingsWindow.Backdrop.cs:61; W/M/L) **Not taken over:** without a screenshot it shows the picture that comes with OddSnap
 - [x] Cancelling Choose look changes nothing (UI/Settings/SettingsWindow.Backdrop.cs:41; W/M/L) seen: W
@@ -2406,24 +2406,24 @@ Not counted above. Copy them only on purpose.
 - [x] A look used for one screenshot does not replace the automatic look (Models/AppSettings.cs:343; W/M/L) seen: M/L
 
 ### Capture page: Private info
-- [x] Hide private info: on or off, default off (UI/SettingsWindow.xaml:803, Models/AppSettings.cs:324; W/M/L) seen: W/L
-- [x] Find private info by itself: on or off, default off, hidden while Hide private info is off (UI/SettingsWindow.xaml:823, Models/AppSettings.cs:326; W/M/L) seen: W/L
-- [x] Words to hide: comma list, * stands for any characters, default empty (UI/SettingsWindow.xaml:833, Models/AppSettings.cs:328; W/M/L) seen: W/L
-- [x] Words to hide is hidden while Hide private info is off (UI/SettingsWindow.xaml:831; W/M/L) seen: W/L
-- [x] Turning it on with no words puts the cursor in the words box (UI/Settings/SettingsWindow.PrivateInfo.cs:33; W/M/L) seen: W/L
+- [x] Hide private info: on or off, default off (UI/SettingsWindow.xaml:803, Models/AppSettings.cs:324; W/M/L) seen: W/M/L
+- [x] Find private info by itself: on or off, default off, hidden while Hide private info is off (UI/SettingsWindow.xaml:823, Models/AppSettings.cs:326; W/M/L) seen: W/M/L
+- [x] Words to hide: comma list, * stands for any characters, default empty (UI/SettingsWindow.xaml:833, Models/AppSettings.cs:328; W/M/L) seen: W/M/L
+- [x] Words to hide is hidden while Hide private info is off (UI/SettingsWindow.xaml:831; W/M/L) seen: W/M/L
+- [x] Turning it on with no words puts the cursor in the words box (UI/Settings/SettingsWindow.PrivateInfo.cs:33; W/M/L) seen: W/M/L
 
 ### Capture page: Overlay
-- [x] Toolbar position: Top, Bottom, Left, Right; default Top (UI/SettingsWindow.xaml:854, Models/AppSettings.cs:246; W/M/L) seen: W/L
+- [x] Toolbar position: Top, Bottom, Left, Right; default Top (UI/SettingsWindow.xaml:854, Models/AppSettings.cs:246; W/M/L) seen: W/M/L
 - [x] Show pixel magnifier while selecting: on or off, default on (UI/SettingsWindow.xaml:892, Models/AppSettings.cs:261; W/M/L) seen: M/L
 - [x] Show crosshair guides: on or off, default off (UI/SettingsWindow.xaml:912, Models/AppSettings.cs:256; W/M/L) seen: M/L
 - [x] Select across all monitors: on or off, default on (UI/SettingsWindow.xaml:932, Models/AppSettings.cs:262; W/L) seen: W/L
 - [-] Select across all monitors is hidden on Mac (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:169; M)
-- [x] Outline and shadow on drawings: on or off, default on (UI/SettingsWindow.xaml:952, Models/AppSettings.cs:202; W/M/L) seen: W/L
+- [x] Outline and shadow on drawings: on or off, default on (UI/SettingsWindow.xaml:952, Models/AppSettings.cs:202; W/M/L) seen: W/M/L
 - [x] Smooth freehand strokes: on or off, default on (UI/SettingsWindow.xaml:972, Models/AppSettings.cs:200; W/M/L) seen: W/M/L
 
 ### Capture page: Output
-- [x] Show cursor in captures and recordings: on or off, default off (UI/SettingsWindow.xaml:993, Models/AppSettings.cs:258; W/M/L) seen: W/L
-- [x] Show OddSnap in screenshots: on or off, default on (UI/SettingsWindow.xaml:1013, Models/AppSettings.cs:259; W/M/L) seen: W/L
+- [x] Show cursor in captures and recordings: on or off, default off (UI/SettingsWindow.xaml:993, Models/AppSettings.cs:258; W/M/L) seen: W/M/L
+- [x] Show OddSnap in screenshots: on or off, default on (UI/SettingsWindow.xaml:1013, Models/AppSettings.cs:259; W/M/L) seen: W/M/L
 - [x] Older HDR capture method: on or off, default off (UI/SettingsWindow.xaml:1034, Models/AppSettings.cs:260; W) seen: W
 - [-] Older HDR capture method is hidden on Mac and Linux (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:168; M/L)
 
@@ -2431,11 +2431,11 @@ Not counted above. Copy them only on purpose.
 - [x] Copy to clipboard: on or off, default on (UI/SettingsWindow.xaml:1055, Models/AppSettings.cs:230; W/M/L) seen: W/M/L
 - [x] Show image preview: on or off, default on (UI/SettingsWindow.xaml:1075, Models/AppSettings.cs:230; W/M/L) seen: W/M/L
 - [x] These two switches are saved as one of four choices (UI/SettingsWindow.xaml.cs:824; W/M/L) seen: W/M/L
-- [x] Show saved file in Explorer: on or off, default off (UI/SettingsWindow.xaml:1095, Models/AppSettings.cs:201; W/M/L) seen: W/L
+- [x] Show saved file in Explorer: on or off, default off (UI/SettingsWindow.xaml:1095, Models/AppSettings.cs:201; W/M/L) seen: W/M/L
 - [x] Open editor after capture: on or off, default off (UI/SettingsWindow.xaml:1115, Models/AppSettings.cs:315; W/M/L) seen: W/M/L
 - [x] Keep drawings changeable: on or off, default on (UI/SettingsWindow.xaml:1134, Models/AppSettings.cs:317; W/M/L) seen: W/M/L
 - [x] Turning off Keep drawings changeable deletes the drawings kept so far (UI/Settings/SettingsWindow.Recording.cs:70; W/M/L) seen: W/L
-- [x] Show recent captures after capture: on or off, default off (UI/SettingsWindow.xaml:1153, Models/AppSettings.cs:231; W/M/L) seen: W/L
+- [x] Show recent captures after capture: on or off, default off (UI/SettingsWindow.xaml:1153, Models/AppSettings.cs:231; W/M/L) seen: W/M/L
 - [x] Show recent captures can't be changed while capture history is off (UI/Settings/SettingsWindow.Appearance.cs:145; W/M/L) seen: W/L
 
 ### Capture page: Saving
@@ -2452,11 +2452,11 @@ Not counted above. Copy them only on purpose.
 - [x] An empty pattern goes back to the default (Services/SettingsService.cs:619; W/M/L) seen: W/L
 - [x] Ask for file name every time: on or off, default off (UI/SettingsWindow.xaml:1268, Models/AppSettings.cs:233; W/M/L) seen: W/M/L
 - [x] Default format: PNG, JPG, BMP, WebP; default PNG (UI/SettingsWindow.xaml:1288, Models/AppSettings.cs:235; W/M/L) seen: W/M/L
-- [x] JPG quality: 100, 90, 85, 75, 60; default 85 (UI/SettingsWindow.xaml:1327, Models/AppSettings.cs:265; W/M/L) seen: W/L
-- [x] JPG quality is hidden unless the format is JPG (UI/SettingsWindow.xaml:1315; W/M/L) seen: W/L
+- [x] JPG quality: 100, 90, 85, 75, 60; default 85 (UI/SettingsWindow.xaml:1327, Models/AppSettings.cs:265; W/M/L) seen: W/M/L
+- [x] JPG quality is hidden unless the format is JPG (UI/SettingsWindow.xaml:1315; W/M/L) seen: W/M/L
 - [x] JPG quality from a hand-edited file shows as the nearest lower choice (UI/Settings/SettingsWindow.Appearance.cs:125; W/M/L) seen: W/L
 - [x] Max image size: Original, 2160p, 1440p, 1080p, 720p, 480p; default Original (UI/SettingsWindow.xaml:1370, Models/AppSettings.cs:236; W/M/L) seen: W/M/L
-- [x] Max file size: any, 1, 5, 10, 25, 50, 100, 500 MB; default any (UI/SettingsWindow.xaml:1416, Models/AppSettings.cs:366; W/M/L) seen: W/L
+- [x] Max file size: any, 1, 5, 10, 25, 50, 100, 500 MB; default any (UI/SettingsWindow.xaml:1416, Models/AppSettings.cs:366; W/M/L) seen: W/M/L
 
 ### Recording page: Recording
 - [x] Format: GIF, MP4, WebM, MKV; default MP4 (UI/SettingsWindow.xaml:1459, Models/AppSettings.cs:308; W/M/L) seen: W/M/L
@@ -2469,7 +2469,7 @@ Not counted above. Copy them only on purpose.
 - [x] An FPS that is not in the list shows as 30 (UI/Settings/SettingsWindow.Recording.cs:310; W/M/L) seen: W/L
 
 ### Recording page: Audio
-- [x] Audio section is hidden for GIF (UI/Settings/SettingsWindow.Recording.cs:257; W/M/L) seen: W/L
+- [x] Audio section is hidden for GIF (UI/Settings/SettingsWindow.Recording.cs:257; W/M/L) seen: W/M/L
 - [x] Record microphone: on or off, default off (UI/SettingsWindow.xaml:1601, Models/AppSettings.cs:311; W/M/L) seen: M/L
 - [x] Microphone list, default is the system's microphone (UI/Settings/SettingsWindow.Recording.cs:388; W/M/L) seen: M/L
 - [x] Without a microphone the list is replaced by "No microphone found" (UI/Settings/SettingsWindow.Recording.cs:398; W/M/L) seen: W
@@ -2487,14 +2487,14 @@ Not counted above. Copy them only on purpose.
 ### Recording page: Clicks and keys
 - [x] Show clicks: on or off, default off (UI/SettingsWindow.xaml:1710, Models/AppSettings.cs:370; W/M/L) seen: W/M/L
 - [x] Show keys: on or off, default off (UI/SettingsWindow.xaml:1731, Models/AppSettings.cs:371; W/M/L) seen: W/M/L
-- [x] Which keys: Shortcuts only, All keys; default Shortcuts only (UI/SettingsWindow.xaml:1738, Models/AppSettings.cs:372; W/M/L) seen: W/L
-- [x] Which keys is hidden while Show keys is off (UI/Settings/SettingsWindow.RecordingExtras.cs:20; W/M/L) seen: W/L
+- [x] Which keys: Shortcuts only, All keys; default Shortcuts only (UI/SettingsWindow.xaml:1738, Models/AppSettings.cs:372; W/M/L) seen: W/M/L
+- [x] Which keys is hidden while Show keys is off (UI/Settings/SettingsWindow.RecordingExtras.cs:20; W/M/L) seen: W/M/L
 
 ### Recording page: Edit
 - [x] Trim automatically: on or off, default off (UI/SettingsWindow.xaml:1764, Models/AppSettings.cs:358; W/M/L) seen: W/M/L
-- [x] Amount to cut at the start: Nothing, 0.5, 1, 2, 3, 5, 10 seconds; default 1 (UI/SettingsWindow.xaml:1789, Models/AppSettings.cs:359; W/M/L) seen: W/L
-- [x] Amount to cut at the end: same choices, default 1 (UI/SettingsWindow.xaml:1801, Models/AppSettings.cs:360; W/M/L) seen: W/L
-- [x] Amount to cut is hidden while trimming is off (UI/Settings/SettingsWindow.RecordingExtras.cs:23; W/M/L) seen: W/L
+- [x] Amount to cut at the start: Nothing, 0.5, 1, 2, 3, 5, 10 seconds; default 1 (UI/SettingsWindow.xaml:1789, Models/AppSettings.cs:359; W/M/L) seen: W/M/L
+- [x] Amount to cut at the end: same choices, default 1 (UI/SettingsWindow.xaml:1801, Models/AppSettings.cs:360; W/M/L) seen: W/M/L
+- [x] Amount to cut is hidden while trimming is off (UI/Settings/SettingsWindow.RecordingExtras.cs:23; W/M/L) seen: W/M/L
 - [x] Edit after recording: on or off, default on (UI/SettingsWindow.xaml:1827, Models/AppSettings.cs:362; W/M/L) seen: W/M/L
 
 ### Recording page: Captions
@@ -2505,7 +2505,7 @@ Not counted above. Copy them only on purpose.
 - [x] A failed model download shows how to try again (UI/Settings/SettingsWindow.RecordingExtras.cs:256; W/M/L) seen: W
 
 ### Recording page: File size and camera
-- [x] Max recording size: any, 1, 5, 10, 25, 50, 100, 500 MB; default any (UI/SettingsWindow.xaml:1901, Models/AppSettings.cs:364; W/M/L) seen: W/L
+- [x] Max recording size: any, 1, 5, 10, 25, 50, 100, 500 MB; default any (UI/SettingsWindow.xaml:1901, Models/AppSettings.cs:364; W/M/L) seen: W/M/L
 - [x] Show camera in recordings: on or off, default off (UI/SettingsWindow.xaml:1935, Models/AppSettings.cs:373; W/M/L) seen: W/L
 - [x] Camera list falls back to the first camera (UI/Settings/SettingsWindow.Webcam.cs:47; W/M/L) seen: L
 - [x] Without a camera the page says "No camera found." (UI/Settings/SettingsWindow.Webcam.cs:52; W/M/L) seen: W/M
@@ -2531,9 +2531,9 @@ Not counted above. Copy them only on purpose.
 
 ### Stickers page
 - [x] Sticker provider: None, Remove.bg, Photoroom, Local model; default Local model (UI/SettingsWindow.xaml:4000, Services/StickerService.cs:33; W/M/L) seen: W/L
-- [x] remove.bg API key shows only for Remove.bg (UI/Settings/SettingsWindow.Uploads.cs:97; W/M/L) seen: W/L
-- [x] Photoroom API key shows only for Photoroom (UI/Settings/SettingsWindow.Uploads.cs:98; W/M/L) seen: W/L
-- [x] Local model settings show only for Local model (UI/Settings/SettingsWindow.Uploads.cs:99; W/M/L) seen: W/L
+- [x] remove.bg API key shows only for Remove.bg (UI/Settings/SettingsWindow.Uploads.cs:97; W/M/L) seen: W/M/L
+- [x] Photoroom API key shows only for Photoroom (UI/Settings/SettingsWindow.Uploads.cs:98; W/M/L) seen: W/M/L
+- [x] Local model settings show only for Local model (UI/Settings/SettingsWindow.Uploads.cs:99; W/M/L) seen: W/M/L
 - [x] Run on: CPU or GPU (CUDA), default CPU (UI/SettingsWindow.xaml:4068, Services/StickerService.cs:39; W/L) seen: W/L
 - [-] Run on is hidden on Mac (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:177; M)
 - [x] CPU model: BRIA RMBG, BiRefNet Lite, ISNet General Use, U2Netp; default U2Netp (UI/SettingsWindow.xaml:4093, Services/StickerService.cs:37; W/M/L) seen: W/L
@@ -2558,9 +2558,9 @@ Not counted above. Copy them only on purpose.
 - [x] Search index: Reset cache button, asks first (UI/SettingsWindow.xaml:3937; W/M/L) seen: W/L
 - [x] A failed index reset leaves the old index in place (UI/Settings/SettingsWindow.Preferences.cs:897; W/M/L) seen: W
 - [x] Show search diagnostics: on or off, default off (UI/SettingsWindow.xaml:3965, Models/AppSettings.cs:278; W/M/L) seen: W/M/L
-- [x] Filters menu: File name, default on (UI/SettingsWindow.xaml:3687, Models/AppSettings.cs:275; W/M/L) seen: W/L
-- [x] Filters menu: OCR text, default on (UI/SettingsWindow.xaml:3692, Models/AppSettings.cs:275; W/M/L) seen: W/L
-- [x] Filters menu: Exact match, default off (UI/SettingsWindow.xaml:3698, Models/AppSettings.cs:277; W/M/L) seen: W/L
+- [x] Filters menu: File name, default on (UI/SettingsWindow.xaml:3687, Models/AppSettings.cs:275; W/M/L) seen: W/M/L
+- [x] Filters menu: OCR text, default on (UI/SettingsWindow.xaml:3692, Models/AppSettings.cs:275; W/M/L) seen: W/M/L
+- [x] Filters menu: Exact match, default off (UI/SettingsWindow.xaml:3698, Models/AppSettings.cs:277; W/M/L) seen: W/M/L
 
 ### Uploads page: Destination
 - [x] Upload service: default None (UI/SettingsWindow.xaml:4260, Models/AppSettings.cs:288; W/M/L) seen: L
@@ -2611,17 +2611,17 @@ Not counted above. Copy them only on purpose.
 - [x] Closing the window stops a running test (UI/Settings/SettingsWindow.UploadsAndMisc.cs:1361; W/M/L) seen: W/M/L
 
 ### Uploads page: AI tools
-- [x] AI tools are in a closed section (UI/SettingsWindow.xaml:4852; W/M/L) seen: L
-- [x] AI tool: None, ChatGPT, Claude, Gemini, Google Lens; default Google Lens (UI/SettingsWindow.xaml:4868, Services/UploadService.cs:800; W/M/L) seen: W/L
+- [x] AI tools are in a closed section (UI/SettingsWindow.xaml:4852; W/M/L) seen: M/L
+- [x] AI tool: None, ChatGPT, Claude, Gemini, Google Lens; default Google Lens (UI/SettingsWindow.xaml:4868, Services/UploadService.cs:800; W/M/L) seen: W/M/L
 - [x] AI Redirect hotkey: default empty, with a clear button (UI/SettingsWindow.xaml:4898, Models/AppSettings.cs:289; W/M/L) seen: W/L
 - [x] AI Redirect hotkey follows the same rules as other shortcuts (UI/Settings/SettingsWindow.UploadsAndMisc.cs:680; W/M/L) seen: W/L
 - [x] A key already used by a capture tool asks before replacing (UI/Settings/SettingsWindow.UploadsAndMisc.cs:706; W/M/L) seen: W/L
 - [x] Test AI redirect opens the AI tool in the browser (UI/Settings/SettingsWindow.UploadsAndMisc.cs:540; W/M/L) seen: W/L
 - [x] Test with Google Lens uploads a tiny picture first, then opens Lens (UI/Settings/SettingsWindow.UploadsAndMisc.cs:514; W/M/L) seen: L
-- [x] Test AI redirect is hidden while the tool is None (UI/Settings/SettingsWindow.UploadsAndMisc.cs:300; W/M/L) seen: W/L
-- [x] Synced with Images uploads: on or off, default off, only for Google Lens (UI/SettingsWindow.xaml:4970, Services/UploadService.cs:801; W/M/L) seen: W/L
+- [x] Test AI redirect is hidden while the tool is None (UI/Settings/SettingsWindow.UploadsAndMisc.cs:300; W/M/L) seen: W/M/L
+- [x] Synced with Images uploads: on or off, default off, only for Google Lens (UI/SettingsWindow.xaml:4970, Services/UploadService.cs:801; W/M/L) seen: W/M/L
 - [x] Lens upload service: same list without None, default Recommended free (UI/SettingsWindow.xaml:4992, Services/UploadService.cs:802; W/M/L) seen: W/L
-- [x] Lens upload service can't be changed while synced (UI/Settings/SettingsWindow.UploadsAndMisc.cs:291; W/M/L) seen: W/L
+- [x] Lens upload service can't be changed while synced (UI/Settings/SettingsWindow.UploadsAndMisc.cs:291; W/M/L) seen: W/M/L
 
 ### About page
 - [x] OddSnap row shows the version and whether it is up to date (UI/Settings/SettingsWindow.Updates.cs:102; W/M/L) seen: W/L
@@ -2688,12 +2688,12 @@ Not counted above. Copy them only on purpose.
 - [x] Keys and passwords are scrambled in the file with the Windows account (Services/SensitiveSettingsProtection.cs:105; W) seen: W
 - [x] On Mac and Linux they are scrambled with a key in secrets.key (OddSnap.Desktop/Services/Secrets.cs:16; M/L) seen: M/L
 - [x] Only the user can read secrets.key (OddSnap.Desktop/Services/Secrets.cs:23; M/L) seen: M/L
-- [x] Scrambled values start with dpapi:v1: (Services/SensitiveSettingsProtection.cs:10; W/M/L) seen: W/L
+- [x] Scrambled values start with dpapi:v1: (Services/SensitiveSettingsProtection.cs:10; W/M/L) seen: W/M/L
 - [-] If scrambling fails, the value is saved as plain text (Services/SensitiveSettingsProtection.cs:111; W/M/L) **Not taken over:** pages/src/values.rs:252 comment: "It is never written as plain text."
 - [x] A value that can't be read back stays as it is (Services/SensitiveSettingsProtection.cs:128; W/M/L) seen: W/L
 - [x] Old plain-text keys are read and scrambled at the next save (Services/SensitiveSettingsProtection.cs:119; W/M/L) seen: W/M/L
 - [x] Scrambled: Google Translate key (Services/SensitiveSettingsProtection.cs:62; W/M/L) seen: W/M/L
-- [x] Scrambled: Words to hide (Services/SensitiveSettingsProtection.cs:63; W/M/L) seen: W/L
+- [x] Scrambled: Words to hide (Services/SensitiveSettingsProtection.cs:63; W/M/L) seen: W/M/L
 - [x] Scrambled: Imgur client ID and token, ImgBB, imgpile and Gyazo keys (Services/SensitiveSettingsProtection.cs:70; W/M/L) seen: W/L
 - [x] Scrambled: Dropbox, Google Drive, OneDrive, Azure, GitHub and Immich keys (Services/SensitiveSettingsProtection.cs:75; W/M/L) seen: W/L
 - [x] Scrambled: FTP, SFTP and WebDAV passwords (Services/SensitiveSettingsProtection.cs:81; W/M/L) seen: W/L
@@ -2866,7 +2866,7 @@ Not counted above. Copy them only on purpose.
 ### Light, dark and accent color
 - [x] Follows the app mode of Windows (Presentation/Theme.Windows.cs:53; W)
 - [x] If the Windows mode can't be read, dark is used (Presentation/Theme.Windows.cs:59; W) seen: W
-- [x] Follows light and dark of the system (OddSnap.Desktop/Presentation/Theme.cs:10; M/L) seen: L
+- [x] Follows light and dark of the system (OddSnap.Desktop/Presentation/Theme.cs:10; M/L) seen: M/L
 - [x] Changes while the app runs, without a restart (UI/TrayIcon.Windows.cs:42; W) seen: W
 - [x] Changes while the app runs, without a restart (OddSnap.Desktop/UI/TrayIcon.Desktop.cs:65; M/L) seen: L
 - [x] Window title bars turn dark or light too (Presentation/Theme.Windows.cs:37; W)
@@ -3327,8 +3327,8 @@ Not counted above. Copy them only on purpose.
 - [x] Very large pictures are shrunk first, to 6000 pixels or 12 megapixels (Services/OcrService.cs:32; W/M/L) seen: W
 - [x] Small Chinese, Japanese and Korean pictures, up to 1600 pixels, are doubled (Services/OcrService.cs:34; W/M/L) seen: L
 - [x] One picture is read at a time (Services/OcrService.cs:35; W/M/L) seen: L
-- [x] Blank lines between paragraphs are kept (Services/OcrService.cs:236; W/M/L) seen: W/L
-- [x] Indents are kept, 2 to 8 spaces (Services/OcrService.cs:238; W/M/L) seen: W/L
+- [x] Blank lines between paragraphs are kept (Services/OcrService.cs:236; W/M/L) seen: W/M/L
+- [x] Indents are kept, 2 to 8 spaces (Services/OcrService.cs:238; W/M/L) seen: W/M/L
 - [x] Right-to-left text gets the right word order (Services/OcrService.cs:250; W/M/L) seen: L
 - [x] Extra spaces between Chinese and Japanese characters are removed (Services/OcrService.cs:280; W/M/L) seen: L
 - [x] Korean word spaces are kept (Services/OcrService.cs:280; W/M/L) seen: L
@@ -3339,7 +3339,7 @@ Not counted above. Copy them only on purpose.
 - [x] With automatic copy on, text is copied and no window opens; off by default (App/App.Capture.Handlers.cs:613; W/M/L) seen: W/L
 - [x] Then: "OCR copied" with the start of the text (App/App.Capture.Handlers.cs:617; W/M/L) seen: W/M/L
 - [x] If that copy fails, the text window opens (App/App.Capture.Handlers.cs:621; W/M/L) seen: W
-- [x] Nothing found: "No text found" (App/App.Capture.Handlers.cs:633; W/M/L) seen: W/L
+- [x] Nothing found: "No text found" (App/App.Capture.Handlers.cs:633; W/M/L) seen: W/M/L
 - [x] Failure: "OddSnap could not read text from this capture. Try a clearer region, or check Settings -> OCR." (App/App.Capture.Handlers.cs:640; W/M/L) seen: L
 
 ### Text window
@@ -3499,29 +3499,29 @@ Not counted above. Copy them only on purpose.
 - [x] Colour is saved in History when History is on (App/App.Capture.cs:806; W/M/L) seen: W/M/L
 
 ### Hiding private info
-- [x] Paints over private text in screenshots; off by default (Models/AppSettings.cs:324; W/M/L) seen: W/L
-- [x] Finding it by itself is a separate choice; off by default (Models/AppSettings.cs:326; W/M/L) seen: W/L
+- [x] Paints over private text in screenshots; off by default (Models/AppSettings.cs:324; W/M/L) seen: W/M/L
+- [x] Finding it by itself is a separate choice; off by default (Models/AppSettings.cs:326; W/M/L) seen: W/M/L
 - [x] Works before the picture is saved, copied, uploaded or added to History (App/App.Capture.Handlers.cs:331; W/M/L) seen: W/L
 - [x] Changeable drawings kept for later are covered too (App/App.Capture.Handlers.cs:341; W/M/L) seen: W/L
 - [x] Not used for stickers (App/App.Capture.Handlers.cs:320; W/M/L) seen: W/L
 - [x] If it fails: "Private info was not hidden", and the picture is not uploaded (App/App.Capture.Handlers.cs:101; W/M/L) seen: L
-- [x] Finds email addresses (Services/PrivateInfoFinder.cs:107; W/M/L) seen: W/L
+- [x] Finds email addresses (Services/PrivateInfoFinder.cs:107; W/M/L) seen: W/M/L
 - [x] Finds known secret keys, such as sk-, ghp_, AKIA (Services/PrivateInfoFinder.cs:110; W/M/L) seen: W/L
-- [x] Finds what follows words like password, PIN, token, in English, German, Spanish and French (Services/PrivateInfoFinder.cs:113; W/M/L) seen: W/L
+- [x] Finds what follows words like password, PIN, token, in English, German, Spanish and French (Services/PrivateInfoFinder.cs:113; W/M/L) seen: W/M/L
 - [x] Finds long random codes of 24 letters or more (Services/PrivateInfoFinder.cs:116; W/M/L) seen: W/L
-- [x] Finds bank account numbers (IBAN) (Services/PrivateInfoFinder.cs:119; W/M/L) seen: W/L
-- [x] Finds card numbers that pass the check digit (Services/PrivateInfoFinder.cs:68; W/M/L) seen: W/L
-- [x] Finds US social security numbers (Services/PrivateInfoFinder.cs:56; W/M/L) seen: W/L
-- [x] Finds phone numbers (Services/PrivateInfoFinder.cs:61; W/M/L) seen: W/L
-- [x] Leaves dates alone (Services/PrivateInfoFinder.cs:58; W/M/L) seen: W/L
-- [x] Finds public IP addresses; home network ones stay (Services/PrivateInfoFinder.cs:97; W/M/L) seen: W/L
-- [x] Names and street addresses are not found; they must be typed as own words (Services/PrivateInfoFinder.cs:7; W/M/L) seen: W/L
-- [x] Own words are split by comma, semicolon or new line (Services/PrivateInfoHider.cs:28; W/M/L) seen: W/L
-- [x] * in an own word stands for any letters (Services/PrivateInfoHider.cs:240; W/M/L) seen: W/L
-- [x] Own words allow 1 wrong letter from 6 letters, 2 from 9 (Services/PrivateInfoHider.cs:86; W/M/L) seen: W/L
-- [x] Own words of 1 or 2 letters only match alone (Services/PrivateInfoHider.cs:257; W/M/L) seen: W/L
-- [x] Look-alikes such as 0 and o count as the same (Services/PrivateInfoHider.cs:269; W/M/L) seen: W/L
-- [x] A match covers the whole word (Services/PrivateInfoHider.cs:78; W/M/L) seen: W/L
+- [x] Finds bank account numbers (IBAN) (Services/PrivateInfoFinder.cs:119; W/M/L) seen: W/M/L
+- [x] Finds card numbers that pass the check digit (Services/PrivateInfoFinder.cs:68; W/M/L) seen: W/M/L
+- [x] Finds US social security numbers (Services/PrivateInfoFinder.cs:56; W/M/L) seen: W/M/L
+- [x] Finds phone numbers (Services/PrivateInfoFinder.cs:61; W/M/L) seen: W/M/L
+- [x] Leaves dates alone (Services/PrivateInfoFinder.cs:58; W/M/L) seen: W/M/L
+- [x] Finds public IP addresses; home network ones stay (Services/PrivateInfoFinder.cs:97; W/M/L) seen: W/M/L
+- [x] Names and street addresses are not found; they must be typed as own words (Services/PrivateInfoFinder.cs:7; W/M/L) seen: W/M/L
+- [x] Own words are split by comma, semicolon or new line (Services/PrivateInfoHider.cs:28; W/M/L) seen: W/M/L
+- [x] * in an own word stands for any letters (Services/PrivateInfoHider.cs:240; W/M/L) seen: W/M/L
+- [x] Own words allow 1 wrong letter from 6 letters, 2 from 9 (Services/PrivateInfoHider.cs:86; W/M/L) seen: W/M/L
+- [x] Own words of 1 or 2 letters only match alone (Services/PrivateInfoHider.cs:257; W/M/L) seen: W/M/L
+- [x] Look-alikes such as 0 and o count as the same (Services/PrivateInfoHider.cs:269; W/M/L) seen: W/M/L
+- [x] A match covers the whole word (Services/PrivateInfoHider.cs:78; W/M/L) seen: W/M/L
 - [x] Cover is solid black; the text is really gone (Services/PrivateInfoHider.cs:70; W/M/L) seen: W/L
 - [x] Cover is a little larger than the text, 20 % of its height (Services/PrivateInfoHider.cs:148; W/M/L) seen: W/L
 - [x] Text is read twice, enlarged 2 and 2.5 times, to miss less (Services/PrivateInfoHider.cs:18; W/M/L) seen: L
@@ -3586,7 +3586,7 @@ Not counted above. Copy them only on purpose.
 - [x] Setup opens at the first start (App/App.Startup.cs:127; M/L) seen: L
 - [x] Gives unused memory back when idle (OddSnap.Desktop/Native/System.cs:35; M/L) seen: L
 - [~] Asks for screen permission before a capture, and stops when it is still not given (OddSnap.Desktop/App/App.Desktop.cs:29; M/L)
-- [x] Follows a change of light, dark or accent while running (OddSnap.Desktop/Presentation/Theme.cs:10; M/L) seen: L
+- [x] Follows a change of light, dark or accent while running (OddSnap.Desktop/Presentation/Theme.cs:10; M/L) seen: M/L
 - [~] Recording speed limit follows the main monitor's refresh rate (OddSnap.Desktop/Helpers/HelperParts.cs:11; M/L)
 
 ### Updates
@@ -3602,7 +3602,7 @@ Not counted above. Copy them only on purpose.
 - [x] Downloads the update, installs it and starts again (UI/Settings/SettingsWindow.Updates.cs:304; M/L) seen: L
 
 ### Shortcuts on both
-- [~] All 19 shortcuts are there: capture, text, color, scan, ruler, sticker, record, fullscreen, active window, scroll, AI, center, freeform, last area, pin, recent, GIF, toolbar, copy only (OddSnap.Desktop/Services/HotkeyService.cs:39; M/L)
+- [x] All 19 shortcuts are there: capture, text, color, scan, ruler, sticker, record, fullscreen, active window, scroll, AI, center, freeform, last area, pin, recent, GIF, toolbar, copy only (OddSnap.Desktop/Services/HotkeyService.cs:39; M/L) seen: M
 - [x] A key without Ctrl, Alt and so on is ignored unless it is safe (OddSnap.Desktop/Services/HotkeyService.cs:20; M/L) seen: M/L
 - [~] Safe alone: F1 to F24, Print Screen, Scroll Lock, Pause (Helpers/HotkeyFormatter.cs:127; M/L)
 - [x] A shortcut another program has is reported as not working (OddSnap.Desktop/Services/HotkeyService.cs:33; M/L) seen: L
@@ -3648,7 +3648,7 @@ Not counted above. Copy them only on purpose.
 - [~] Keys of the capture bar work without the keyboard focus, all of them or none (OddSnap.Desktop/Capture/CaptureWindows.cs:186; L)
 - [x] The keyboard goes back to the program used before (OddSnap.Desktop/Capture/CaptureWindows.cs:27; M/L) seen: M/L
 - [~] Notices when a program is full screen (OddSnap.Desktop/Capture/CaptureWindows.cs:206; M/L)
-- [x] Window detection takes the topmost window under the mouse (OddSnap.Desktop/Capture/WindowDetector.cs:62; M/L) seen: L
+- [x] Window detection takes the topmost window under the mouse (OddSnap.Desktop/Capture/WindowDetector.cs:62; M/L) seen: M/L
 - [x] Windows of 2 pixels or less are ignored (OddSnap.Desktop/Capture/WindowDetector.cs:24; M/L) seen: L
 - [x] Windows are listed once when a capture begins (OddSnap.Desktop/Capture/WindowDetector.cs:82; M/L) seen: L
 - [x] Active window: says when there is none and to focus one (OddSnap.Desktop/Capture/WindowDetector.cs:40; M/L) seen: L
@@ -3791,7 +3791,7 @@ Not counted above. Copy them only on purpose.
 ### Reading text
 - [~] Mac uses the text reading of macOS (OddSnap.Desktop/Platform/Mac/MacTextReader.cs:9; M)
 - [~] Mac: corrects words (OddSnap.Desktop/Platform/Mac/MacTextReader.cs:45; M)
-- [~] Mac: reads English as second language (OddSnap.Desktop/Platform/Mac/MacTextReader.cs:46; M)
+- [x] Mac: reads English as second language (OddSnap.Desktop/Platform/Mac/MacTextReader.cs:46; M) seen: M
 - [~] Mac: says when macOS cannot read the language (OddSnap.Desktop/Services/TextReaders.cs:14; M)
 - [~] Mac: pictures up to 16384 pixels (OddSnap.Desktop/Platform/Mac/MacTextReader.cs:25; M)
 - [x] Linux uses Tesseract, and says which package to install when missing (OddSnap.Desktop/Services/TextReaders.cs:15; L) seen: L
@@ -3879,7 +3879,7 @@ Not counted above. Copy them only on purpose.
 - [x] The HDR setting is hidden (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:168; M/L) seen: M/L
 - [x] The setting for all monitors is hidden (OddSnap.Desktop/UI/SettingsWindow.Desktop.cs:169; M) seen: M
 - [x] Rows are joined in one box with lines between them (OddSnap.Toolkit/Wpf/Rows.cs:45; M/L)
-- [~] Hidden rows leave no gap or double line (OddSnap.Toolkit/Wpf/Rows.cs:50; M/L)
+- [x] Hidden rows leave no gap or double line (OddSnap.Toolkit/Wpf/Rows.cs:50; M/L) seen: M
 
 ### Window look
 - [x] Mac: windows have the title bar and buttons of macOS (OddSnap.Desktop/UI/OddSnapWindowChrome.cs:39; M)
@@ -3897,7 +3897,7 @@ Not counted above. Copy them only on purpose.
 - [x] Linux: windows are resized at their edges (OddSnap.Toolkit/Wpf/Hosting.cs:353; L) seen: L
 - [x] Title text is light or dark after the window color (OddSnap.Toolkit/Wpf/WindowFrame.cs:126; L) seen: L
 - [~] What's new, questions and the toolbar are round panels without title bar (OddSnap.Desktop/UI/OddSnapWindowChrome.cs:28; M/L)
-- [~] Tray popups do not take the keyboard (OddSnap.Desktop/UI/OddSnapWindowChrome.cs:120; M/L)
+- [x] Tray popups do not take the keyboard (OddSnap.Desktop/UI/OddSnapWindowChrome.cs:120; M/L) seen: M
 - [x] A window opens in the middle of the monitor with the mouse (OddSnap.Toolkit/Wpf/Window.cs:316; M/L) seen: L
 - [x] A window opens inside the free area, not under panels (OddSnap.Toolkit/Wpf/Window.cs:331; M/L) seen: L
 - [x] A question window blocks the others (OddSnap.Toolkit/Wpf/Window.cs:178; M/L) seen: L
@@ -3905,7 +3905,7 @@ Not counted above. Copy them only on purpose.
 - [x] The main button comes last in questions (OddSnap.Desktop/Presentation/Look.Desktop.cs:16; M/L) seen: L
 
 ### Colors, fonts and icons
-- [~] Mac: light and dark follow macOS (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:486; M)
+- [x] Mac: light and dark follow macOS (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:486; M) seen: M
 - [x] Mac: the accent color follows macOS (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:488; M) seen: M
 - [~] Mac: less motion follows macOS (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:485; M)
 - [x] Linux: light and dark follow the desktop (OddSnap.Desktop/Platform/Linux/LinuxDesktop.cs:802; L) seen: L
@@ -4052,10 +4052,10 @@ Not counted above. Copy them only on purpose.
 - [~] Pictures and codes are not turned (OddSnap.Desktop.Tests/RightToLeftTests.cs:57; M/L)
 - [~] Mixed text is put in the right order (OddSnap.Toolkit/Drawing/ReadingOrder.cs:28; M/L)
 - [x] Arabic letters are joined (OddSnap.Toolkit/Drawing/Text.cs:148; M/L)
-- [~] Left and Right swap in lists and sliders (OddSnap.Toolkit/Wpf/FrameworkElement.cs:354; M/L)
+- [x] Left and Right swap in lists and sliders (OddSnap.Toolkit/Wpf/FrameworkElement.cs:354; M/L) seen: M
 - [~] In text fields the arrows follow the reading direction (OddSnap.Toolkit/Wpf/TextInput.cs:633; M/L)
 - [~] Lists open from the right edge (OddSnap.Toolkit/Wpf/Hosting.cs:673; M/L)
-- [x] The capture menu begins at the right (OddSnap.Desktop.Tests/RightToLeftTests.cs:116; M/L) seen: L
+- [x] The capture menu begins at the right (OddSnap.Desktop.Tests/RightToLeftTests.cs:116; M/L) seen: M/L
 - [x] Linux: title buttons move to the other side (OddSnap.Toolkit/Wpf/WindowFrame.cs:117; L) seen: L
 - [x] Mac: window buttons move to the other side after the next start (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:205; M) seen: M
 
@@ -4084,7 +4084,7 @@ Not counted above. Copy them only on purpose.
 - [x] The pointer can be moved (OddSnap.SystemCheck/Program.cs:143; M/L)
 - [x] A shortcut works, and is given back (OddSnap.SystemCheck/Program.cs:153; M/L)
 - [x] Pressed keys are seen for recordings (OddSnap.SystemCheck/Program.cs:167; M/L)
-- [x] 5 wheel notches scroll 150 to 1500 pixels (OddSnap.SystemCheck/Program.cs:188; M/L) seen: L
+- [x] 5 wheel notches scroll 150 to 1500 pixels (OddSnap.SystemCheck/Program.cs:188; M/L) seen: M/L
 - [x] Text goes through the clipboard, also Polish and Japanese (OddSnap.SystemCheck/Program.cs:211; M/L)
 - [x] A picture goes through the clipboard, as PNG for others on Linux (OddSnap.SystemCheck/Program.cs:218; M/L)
 - [x] Text in a picture is read (OddSnap.SystemCheck/Program.cs:231; M/L)
@@ -4103,8 +4103,8 @@ Not counted above. Copy them only on purpose.
 - [x] The flash is the same as on Windows (OddSnap.Desktop.Tests/CaptureFlashTests.cs:32; M/L) seen: L
 - [x] Whole screen captures do not flash (OddSnap.Desktop.Tests/CaptureFlashTests.cs:52; M/L) seen: L
 - [x] Dragging selects an area (OddSnap.Desktop.Tests/CaptureTests.cs:39; M/L) seen: L
-- [x] The ruler works at every angle, with the magnifier (OddSnap.Desktop.Tests/CaptureTests.cs:66; M/L) seen: L
-- [x] The magnifier lands where the button is let go (OddSnap.Desktop.Tests/CaptureTests.cs:91; M/L) seen: L
+- [x] The ruler works at every angle, with the magnifier (OddSnap.Desktop.Tests/CaptureTests.cs:66; M/L) seen: M/L
+- [x] The magnifier lands where the button is let go (OddSnap.Desktop.Tests/CaptureTests.cs:91; M/L) seen: M/L
 - [x] Escape closes the capture screen (OddSnap.Desktop.Tests/CaptureTests.cs:142; M/L) seen: L
 - [x] The editor draws an arrow and undoes it (OddSnap.Desktop.Tests/CaptureTests.cs:158; M/L) seen: L
 - [x] A pasted picture keeps its pixels (OddSnap.Desktop.Tests/ClipboardTests.cs:144; M/L) seen: L
@@ -4118,7 +4118,7 @@ Not counted above. Copy them only on purpose.
 - [x] A capture can be dragged out of Recent captures as a file (OddSnap.Desktop.Tests/RecentCapturesTests.cs:41; M/L) seen: L
 - [x] The search bar stays while History scrolls (OddSnap.Desktop.Tests/RecentCapturesTests.cs:137; M/L) seen: M/L
 - [x] The editor plays a recording itself (OddSnap.Desktop.Tests/RecordingPlaybackTests.cs:19; M/L) seen: L
-- [x] The timeline can be dragged (OddSnap.Desktop.Tests/RecordingPlaybackTests.cs:60; M/L) seen: L
+- [x] The timeline can be dragged (OddSnap.Desktop.Tests/RecordingPlaybackTests.cs:60; M/L) seen: M/L
 - [x] Search hints are translated (OddSnap.Desktop.Tests/SettingsLookTests.cs:44; M/L) seen: M/L
 - [x] No text names Windows (OddSnap.Desktop.Tests/SystemWordsTests.cs:42; M/L) seen: L
 

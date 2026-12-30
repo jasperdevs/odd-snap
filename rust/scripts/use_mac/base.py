@@ -588,6 +588,9 @@ class App:
         # None: as if it was never set.
         wanted = {name: value for name, value in (USUAL | self.wanted).items() if value is not None}
         (DATA / "settings.json").write_text(json.dumps(wanted), encoding="utf-8")
+        # macOS reads these before OddSnap reads its language, so after Arabic they would still count once.
+        for name in ("AppleTextDirection", "NSForceRightToLeftWritingDirection"):
+            subprocess.run(["defaults", "delete", "com.jasperdevs.oddsnap", name], capture_output=True)
         self.launch()
         self.begun = self.chosen()
 
