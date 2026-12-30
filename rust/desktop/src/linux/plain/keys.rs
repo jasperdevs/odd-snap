@@ -53,15 +53,29 @@ pub fn key(symbol: u32) -> u32 {
 pub struct Layout {
     /// The number of the first key.
     pub first: u8,
-    /// How many symbols each key has.
-    pub each: usize,
-    pub symbols: Vec<u32>,
+    /// For each key the layouts, up to four, and what the key gives there: alone, with Shift, with AltGr, with both.
+    pub keys: Vec<Vec<[u32; 4]>>,
 }
 
 impl Layout {
-    fn at(&self, code: u8, column: usize) -> u32 {
-        let row = usize::from(code.saturating_sub(self.first)) * self.each;
-        if column < self.each { self.symbols.get(row + column).copied().unwrap_or(0) } else { 0 }
+    /// From the old answer of X, which has two layouts: two columns of each, then those with AltGr.
+    pub fn of_two(first: u8, each: usize, symbols: &[u32]) -> Self {
+        let of_key = |row: &[u32]| {
+            let at = |columns: [usize; 4]| columns.map(|column| row.get(column).copied().unwrap_or(0));
+            let (one, other) = (at([0, 1, 4, 5]), at([2, 3, 6, 7]));
+            if other == [0; 4] { vec![one] } else { vec![one, other] }
+        };
+        Self { first, keys: symbols.chunks(each.max(1)).map(of_key).collect() }
+    }
+
+    fn layouts(&self, code: u8) -> &[[u32; 4]] {
+        code.checked_sub(self.first).and_then(|row| self.keys.get(usize::from(row))).map_or(&[], Vec::as_slice)
+    }
+
+    /// What the key gives in the layout in use. A key that has fewer layouts begins again with its first.
+    fn in_use(&self, code: u8, state: u32) -> [u32; 4] {
+        let all = self.layouts(code);
+        all.get((state >> 13 & 3) as usize % all.len().max(1)).copied().unwrap_or_default()
     }
 
     /// `state` is that of the event: which keys are held, and which of the layouts is in use.
@@ -69,10 +83,9 @@ impl Layout {
         const LOCK: u32 = 2;
         const NUM_LOCK: u32 = 16;
         const ALT_GR: u32 = 128;
-        // The first two layouts have two columns each, then come those with AltGr.
-        let group = if state >> 13 & 3 == 1 && self.at(code, 2) != 0 { 2 } else { 0 };
-        let third = if state & ALT_GR != 0 && self.at(code, group + 4) != 0 { 4 } else { 0 };
-        let (plain, shifted) = (self.at(code, group + third), self.at(code, group + third + 1));
+        let symbols = self.in_use(code, state);
+        let third = if state & ALT_GR != 0 && symbols[2] != 0 { 2 } else { 0 };
+        let (plain, shifted) = (symbols[third], symbols[third + 1]);
         let is_letter = typed(plain).is_some_and(|text| text.chars().all(char::is_lowercase)) && shifted != 0;
         let is_number = (0xFF80..=0xFFBD).contains(&shifted);
         let mut is_shifted = state & 1 != 0;
@@ -82,19 +95,21 @@ impl Layout {
         if is_shifted && shifted != 0 { shifted } else { plain }
     }
 
-    /// The number that Windows has for the key. A layout without Latin letters has them on the same keys as the first one.
+    /// The number that Windows has for the key. A layout without Latin letters has them on the same keys as one of the others.
     pub fn key(&self, code: u8, state: u32) -> u32 {
-        let group = if state >> 13 & 3 == 1 { 2 } else { 0 };
-        let keypad = self.at(code, 1);
+        let all = self.layouts(code);
+        let keypad = all.first().map_or(0, |first| first[1]);
         if (0xFFB0..=0xFFB9).contains(&keypad) || keypad == 0xFFAE {
             return key(self.symbol(code, state & 0x11));
         }
-        [group, group + 1, 0, 1].iter().map(|column| key(self.at(code, *column))).find(|key| *key != 0).unwrap_or(0)
+        let own = self.in_use(code, state);
+        std::iter::once(&own).chain(all).flat_map(|symbols| [symbols[0], symbols[1]]).map(key).find(|key| *key != 0).unwrap_or(0)
     }
 
     pub fn code(&self, symbol: u32) -> Option<u8> {
-        let find = |column: usize| (0..self.symbols.len() / self.each.max(1)).find(|row| self.symbols[row * self.each + column] == symbol);
-        (0..self.each).find_map(find).map(|row| self.first + row as u8)
+        // The first layout counts most, and what needs no AltGr.
+        let find = |at: usize| self.keys.iter().position(|all| all.get(at / 2 % 4).is_some_and(|symbols| symbols[at / 8 * 2 + at % 2] == symbol));
+        (0..16).find_map(find).map(|row| self.first + row as u8)
     }
 }
 
@@ -211,11 +226,20 @@ mod tests {
             [0xFF95, 0xFFB7, 0xFF95, 0xFFB7, 0, 0],           // 7 next to the numbers
             [0xFF1B, 0, 0xFF1B, 0, 0, 0],
         ];
-        let layout = Layout { first: 8, each: 6, symbols: symbols.concat() };
+        let layout = Layout::of_two(8, 6, &symbols.concat());
         assert_eq!([0, 1, 2, 3, 128, 0x2000, 0x2001].map(|state| layout.symbol(8, state)), [0x71, 0x51, 0x51, 0x71, 0x40, 0x100_0439, 0x100_0419]);
         assert_eq!([layout.symbol(9, 2), layout.symbol(9, 1), layout.symbol(10, 16), layout.symbol(10, 0), layout.symbol(11, 1)], [0x26, 0x31, 0xFFB7, 0xFF95, 0xFF1B]);
         assert_eq!([layout.key(8, 0x2000), layout.key(9, 0), layout.key(10, 16), layout.key(10, 0), layout.key(11, 0), layout.key(99, 0)], [0x51, 0x31, 0x67, 0x24, 0x1B, 0]);
         assert_eq!([layout.code(0x51), layout.code(0xFF1B), layout.code(0x7A)], [Some(8), Some(11), None]);
+    }
+
+    #[test]
+    fn the_third_layout_types_its_own_letters() {
+        let (greek, english, ukrainian) = ([0x7F2, 0x7D2, 0, 0], [0x73, 0x53, 0, 0], [0x6A6, 0x6B6, 0xA7, 0]);
+        let layout = Layout { first: 8, keys: vec![vec![greek, english, ukrainian], vec![[0xFF0D, 0, 0, 0]], vec![]] };
+        assert_eq!([0, 0x2000, 0x4000, 0x4001, 0x4080, 0x6000].map(|state| layout.symbol(8, state)), [0x7F2, 0x73, 0x6A6, 0x6B6, 0xA7, 0x7F2]);
+        assert_eq!([layout.key(8, 0), layout.key(8, 0x4000), layout.key(9, 0x4000), layout.key(10, 0), layout.key(7, 0)], [0x53, 0x53, 0x0D, 0, 0]);
+        assert_eq!([layout.code(0x73), layout.code(0xA7), layout.code(0xFF0D), layout.code(0x41)], [Some(8), Some(8), Some(9), None]);
     }
 
     #[test]

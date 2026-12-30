@@ -70,12 +70,10 @@ pub fn scroll(amount: i32) {
     static REST: Mutex<f64> = Mutex::new(0.0);
     static HAS_ASKED: AtomicBool = AtomicBool::new(false);
     // SAFETY: only a question.
-    if !CGPreflightPostEventAccess() && !unsafe { AXIsProcessTrusted() } {
-        if !HAS_ASKED.swap(true, Ordering::SeqCst) {
-            ask_or_show(ns_string!("AskedToScroll"), objc2::available!(macos = 27.3), "Privacy_Accessibility", || {
-                CGRequestPostEventAccess();
-            });
-        }
+    if !CGPreflightPostEventAccess() && !unsafe { AXIsProcessTrusted() } && !HAS_ASKED.swap(true, Ordering::SeqCst) {
+        ask_or_show(ns_string!("AskedToScroll"), objc2::available!(macos = 27.3), "Privacy_Accessibility", || {
+            CGRequestPostEventAccess();
+        });
     }
     let points = scrolled(amount, &mut super::kit::locked(&REST));
     if points != 0 {

@@ -1,5 +1,6 @@
 //! The connection to X.
 
+use crate::plain::keys::Layout;
 use oddsnap_core::geometry::Rect;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -35,6 +36,14 @@ static OTHERS: OnceLock<Option<X>> = OnceLock::new();
 
 /// This thread is the main one.
 pub fn start() -> Result<&'static X, String> {
+    // The C library keeps what a thread let go of for that thread, up to 64 MB each once pictures were in it, and gives it
+    // back to nobody. With these numbers set, pictures get memory of their own, and little is kept.
+    #[cfg(target_env = "gnu")]
+    // SAFETY: only two numbers.
+    unsafe {
+        libc::mallopt(libc::M_MMAP_THRESHOLD, 1 << 20);
+        libc::mallopt(libc::M_TRIM_THRESHOLD, 1 << 20);
+    }
     if MAIN.get().is_none() {
         let x = X::new().map_err(|error| format!("{NO_SCREEN} ({error})"))?;
         let _ = MAIN.set((std::thread::current().id(), x));
@@ -90,7 +99,21 @@ impl X {
         let repeats = xkb::PerClientFlag::DETECTABLE_AUTO_REPEAT;
         let none = xkb::BoolCtrl::from(0u32);
         self.c.xkb_per_client_flags(main, repeats, repeats, none, none, none).ok()?.reply().ok()?;
-        Some(())
+        // Whoever knows this extension is not told in the old way that the keys are others now.
+        let (news, keys) = (xkb::EventType::NEW_KEYBOARD_NOTIFY | xkb::EventType::MAP_NOTIFY, xkb::MapPart::KEY_TYPES | xkb::MapPart::KEY_SYMS);
+        self.c.xkb_select_events(main, xkb::EventType::from(0u16), news, keys, keys, &xkb::SelectEventsAux::new()).ok()?.check().ok()
+    }
+
+    /// What every key types. None before `use_keyboard`.
+    pub fn layouts(&self) -> Option<Layout> {
+        let (main, none) = (xkb::ID::USE_CORE_KBD.into(), xkb::MapPart::from(0u16));
+        let asked = self.c.xkb_get_map(main, xkb::MapPart::KEY_SYMS, none, 0, 0, 0, 0, 0, 0, 0, 0, xkb::VMod::from(0u16), 0, 0, 0, 0, 0, 0);
+        let reply = asked.ok()?.reply().ok()?;
+        let of_key = |key: xkb::KeySymMap| {
+            let layouts = key.syms.chunks(usize::from(key.width).max(1)).take(usize::from(key.group_info & 15));
+            layouts.map(|symbols| [0, 1, 2, 3].map(|at| symbols.get(at).copied().unwrap_or(0))).collect()
+        };
+        Some(Layout { first: reply.first_key_sym, keys: reply.map.syms_rtrn?.into_iter().map(of_key).collect() })
     }
 
     pub fn atom(&self, name: &str) -> Atom {

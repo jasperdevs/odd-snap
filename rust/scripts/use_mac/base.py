@@ -113,6 +113,8 @@ _scale = None
 def scale():
     """Pixels in a point."""
     global _scale
+    if not IS_MAC:
+        return 1.0
     _scale = _scale or float(max(screen.backingScaleFactor() for screen in NSScreen.screens()))
     return _scale
 

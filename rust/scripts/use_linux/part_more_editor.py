@@ -689,6 +689,37 @@ def _(t):
     same("the same letters as Unicode", e.drawings()[0]["Text"], "".join(older))
 
 
+@check("another keyboard while OddSnap runs, and the third of three")
+def _(t):
+    def keyboard(*about):
+        subprocess.run(["setxkbmap", *about], check=True, timeout=20)
+        time.sleep(0.4)
+
+    def press(*codes):
+        for code in codes:
+            for kind in (X.KeyPress, X.KeyRelease):
+                xtest.fake_input(x(), kind, code)
+                x().sync()
+                time.sleep(0.03)
+
+    f, caps_lock = 41, 66
+    e = first.opened(t)
+    keys("t")
+    e.click(60, 100)
+    try:
+        press(f)
+        keyboard("ru")
+        press(f)
+        # Caps Lock goes to the next one.
+        keyboard("-layout", "us,ru,gr", "-option", "", "-option", "grp:caps_toggle")
+        press(f, caps_lock, f, caps_lock, f, caps_lock, f)
+    finally:
+        keyboard("-layout", "us", "-option", "")
+    press(f)
+    keys("enter")
+    same("what was typed", e.drawings()[0]["Text"], "f\u0430f\u0430\u03c6ff")
+
+
 @check("letters of other fonts, and the order of mixed text", "Letters the font lacks come from another installed font", "Mixed text is put in the right order")
 def _(t):
     def ink(text):

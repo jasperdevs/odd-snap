@@ -1052,9 +1052,11 @@ pub fn layout(x: &X) -> Rc<Layout> {
         return layout;
     }
     typing::know_older_letters();
-    let (first, last) = (x.c.setup().min_keycode, x.c.setup().max_keycode);
-    let reply = x.c.get_keyboard_mapping(first, last - first + 1).ok().and_then(|asked| asked.reply().ok());
-    let layout = Rc::new(reply.map(|reply| Layout { first, each: reply.keysyms_per_keycode.into(), symbols: reply.keysyms }).unwrap_or_default());
+    let layout = Rc::new(x.layouts().or_else(|| {
+        let (first, last) = (x.c.setup().min_keycode, x.c.setup().max_keycode);
+        let reply = x.c.get_keyboard_mapping(first, last - first + 1).ok()?.reply().ok()?;
+        Some(Layout::of_two(first, reply.keysyms_per_keycode.into(), &reply.keysyms))
+    }).unwrap_or_default());
     LAYOUT.set(Some(layout.clone()));
     layout
 }
@@ -1107,6 +1109,10 @@ pub fn handle(event: Happened) {
         Happened::FocusOut(event) => focus(x, &event, false),
         Happened::ClientMessage(event) => message(x, &event),
         Happened::MappingNotify(event) if event.request != Mapping::POINTER => {
+            forget_layout();
+            shortcuts::keys_changed(x);
+        }
+        Happened::XkbMapNotify(_) | Happened::XkbNewKeyboardNotify(_) => {
             forget_layout();
             shortcuts::keys_changed(x);
         }
