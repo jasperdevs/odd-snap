@@ -98,15 +98,21 @@ impl Layout {
     }
 }
 
+/// Gives the letter for a symbol that is older than Unicode, 0 for none. The keyboards of Russia, Greece, Israel, Thailand,
+/// Poland and many others have those.
+pub type Older = Box<dyn Fn(u32) -> u32 + Send + Sync>;
+pub static OLDER: std::sync::OnceLock<Option<Older>> = std::sync::OnceLock::new();
+
 /// What the key types. None for a key such as Enter or a space, which have names.
 pub fn typed(symbol: u32) -> Option<String> {
     let letter = match symbol {
+        0x1A1..=0x20FF => OLDER.get()?.as_ref()?(symbol),
         0x21..=0x7E | 0xA1..=0xFF => symbol,
         0xFFB0..=0xFFB9 => symbol - 0xFFB0 + u32::from(b'0'),
         0x100_0100..=0x110_FFFF => symbol - 0x100_0000,
         _ => return None,
     };
-    char::from_u32(letter).map(String::from)
+    char::from_u32(letter).filter(|letter| !letter.is_control()).map(String::from)
 }
 
 /// As the shortcuts portal writes them, like CTRL+SHIFT+Print.
@@ -219,6 +225,8 @@ mod tests {
         assert_eq!(typed(0xFFB7).as_deref(), Some("7"));
         assert_eq!(typed(0x100_0416).as_deref(), Some("Ж"));
         assert_eq!([typed(0xFF0D), typed(0x20)], [None, None]);
+        OLDER.get_or_init(|| Some(Box::new(|symbol| if symbol == 0x6C1 { 0x430 } else { 0 })));
+        assert_eq!([typed(0x6C1).as_deref(), typed(0x6C2).as_deref()], [Some("а"), None]);
     }
 
     #[test]

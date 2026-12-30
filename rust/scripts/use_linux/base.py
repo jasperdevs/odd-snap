@@ -213,11 +213,11 @@ def is_large(letter):
     return ord(letter) > 127 and letter != letter.lower() or "\u0e00" <= letter <= "\u0e7f"
 
 
-def write_large(letter):
-    """Puts the letter on a key that has nothing, with and without Shift."""
+def write_large(letter, symbol=None):
+    """Puts the letter on a key that has nothing, with and without Shift. `symbol`: another number for it."""
     low, high = x().display.info.min_keycode, x().display.info.max_keycode
     free = next(low + n for n, all_ in reversed(list(enumerate(x().get_keyboard_mapping(low, high - low + 1)))) if not any(all_))
-    symbol = ord(letter) if ord(letter) < 256 else 0x1000000 + ord(letter)
+    symbol = symbol or (ord(letter) if ord(letter) < 256 else 0x1000000 + ord(letter))
     x().change_keyboard_mapping(free, [(symbol,) * 4])
     x().sync()
     # Programs hear about the new key first.

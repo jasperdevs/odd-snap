@@ -1051,6 +1051,7 @@ pub fn layout(x: &X) -> Rc<Layout> {
     if let Some(layout) = LAYOUT.with_borrow(Clone::clone) {
         return layout;
     }
+    typing::know_older_letters();
     let (first, last) = (x.c.setup().min_keycode, x.c.setup().max_keycode);
     let reply = x.c.get_keyboard_mapping(first, last - first + 1).ok().and_then(|asked| asked.reply().ok());
     let layout = Rc::new(reply.map(|reply| Layout { first, each: reply.keysyms_per_keycode.into(), symbols: reply.keysyms }).unwrap_or_default());

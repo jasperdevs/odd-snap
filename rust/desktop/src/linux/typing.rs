@@ -91,6 +91,21 @@ impl Compose {
     }
 }
 
+/// Before the first key is read.
+pub fn know_older_letters() {
+    keys::OLDER.get_or_init(|| {
+        // SAFETY: the call has this type in every version of the library, which stays loaded as long as this.
+        unsafe {
+            let library = Library::new("libxkbcommon.so.0").ok()?;
+            let letter = *library.get::<unsafe extern "C" fn(u32) -> u32>(b"xkb_keysym_to_utf32").ok()?;
+            Some(Box::new(move |symbol| {
+                let _loaded = &library;
+                letter(symbol)
+            }) as keys::Older)
+        }
+    });
+}
+
 fn plain(symbol: u32) -> Typed {
     if symbol == 0x20 { Some(" ".to_owned()) } else { keys::typed(symbol) }.map_or(Typed::Nothing, Typed::Text)
 }

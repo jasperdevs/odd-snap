@@ -669,6 +669,26 @@ def _(t):
     keys("esc", "esc")
 
 
+@check("letters of keyboards of other countries")
+def _(t):
+    # Most keyboards give these numbers, which are older than Unicode.
+    older = {"\u044f": 0x6D1, "\u0416": 0x6F6, "\u03b1": 0x7E1, "\u05d0": 0xCE0, "\u0e01": 0xDA1, "\u0105": 0x1B1, "\u011f": 0x2BB, "\u0159": 0x1F8, "\u0627": 0x5C7, "\u20ac": 0x20AC}
+    e = first.opened(t)
+    keys("t")
+    e.click(60, 100)
+    for letter, symbol in older.items():
+        base.write_large(letter, symbol)
+    keys("enter")
+    same("what was typed", e.drawings()[0]["Text"], "".join(older))
+    e = first.opened(t)
+    keys("t")
+    e.click(60, 100)
+    for letter in older:
+        base.write_large(letter)
+    keys("enter")
+    same("the same letters as Unicode", e.drawings()[0]["Text"], "".join(older))
+
+
 @check("letters of other fonts, and the order of mixed text", "Letters the font lacks come from another installed font", "Mixed text is put in the right order")
 def _(t):
     def ink(text):

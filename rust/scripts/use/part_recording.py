@@ -2317,12 +2317,12 @@ def _(t):
         drag(left + 6, (top + bottom) // 2, left + 306, (top + bottom) // 2 + 20)
         there = bar(t.app).area
         true(f"it moved to {there}", abs(there[0] - left - 300) <= 2 and abs(there[1] - top - 20) <= 2)
-        there = middle_of(t.app)
+        there = t.app.part("Cancel", window="OddSnap").area
         move(650, 450)
         for _ in range(3):
             turn(-120)
             time.sleep(0.3)
-        stays("after other words", t.app, there)
+        same("where Cancel is after other words", t.app.part("Cancel", window="OddSnap").area, there)
         cancel = t.app.part("Cancel", window="OddSnap")
         move(*cancel.middle), mouse_down(), move(650, 450), mouse_up()
         time.sleep(0.5)
