@@ -25,6 +25,8 @@ options.add_argument("--shares", action="store_true")
 options.add_argument("--tick", nargs="*", type=Path)
 asked = options.parse_args()
 AT_ONCE = 25
+# Each check of these has a machine of its own.
+ALONE = ["clicking"]
 sys.path.insert(0, str(HERE))
 
 # Needs the monitors, the microphone and the camera that rust-desktops.yml makes, so it only runs where they are.
@@ -62,7 +64,7 @@ elif asked.shares or asked.look:
     for part in [asked.part] if asked.part else PARTS + WITH_DEVICES * asked.look:
         before = len(base.CHECKS)
         importlib.import_module(file_of(part))
-        count = -(-(len(base.CHECKS) - before) // AT_ONCE)
+        count = -(-(len(base.CHECKS) - before) // (1 if part in ALONE else AT_ONCE))
         all_shares += [f"{part} {i + 1} of {count}" for i in range(count)] if count > 1 else [part]
     if asked.shares:
         print(json.dumps(all_shares))

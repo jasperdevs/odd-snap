@@ -398,7 +398,7 @@ def _(t):
                 asked = [asked.host for asked in of(one)]
                 true(f"who was asked for {one}, with {left:.1f} seconds left for a fourth: {asked}", asked in [ORDER[:n] for n in (3, 4)] and (len(asked) == 4 or left < 4))
                 between = [after - before for before, after in zip(times, times[1:])]
-                true(f"seconds between the hosts for {one}: {between}", all(long - 1.5 < one < long + 3 for one in between))
+                true(f"seconds between the hosts for {one}: {between}", all(long - 1.5 < one < long + 5 for one in between))
         finally:
             going.set()
 

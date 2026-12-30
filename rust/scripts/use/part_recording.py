@@ -657,8 +657,32 @@ def _(t):
 
 
 def kill_ffmpeg(t):
-    kill = f"Get-CimInstance Win32_Process -Filter \"ParentProcessId={t.app.process.pid} and Name='ffmpeg.exe'\" | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}"
-    tell("powershell", "-NoProfile", "-Command", kill)
+    """At once. PowerShell needs seconds for this, and by then FFmpeg can be done."""
+    class Entry(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_uint32), ("usage", ctypes.c_uint32), ("id", ctypes.c_uint32), ("heap", ctypes.c_size_t), ("module", ctypes.c_uint32), ("threads", ctypes.c_uint32),
+                    ("parent", ctypes.c_uint32), ("priority", ctypes.c_long), ("flags", ctypes.c_uint32), ("name", ctypes.c_wchar * 260)]
+
+    system = ctypes.WinDLL("kernel32", use_last_error=True)
+    system.CreateToolhelp32Snapshot.restype = system.OpenProcess.restype = ctypes.c_void_p
+    system.Process32FirstW.argtypes = system.Process32NextW.argtypes = (ctypes.c_void_p, ctypes.c_void_p)
+    system.TerminateProcess.argtypes, system.CloseHandle.argtypes = (ctypes.c_void_p, ctypes.c_uint32), (ctypes.c_void_p,)
+
+    def at_work():
+        every, entry, found = system.CreateToolhelp32Snapshot(2, 0), Entry(size=ctypes.sizeof(Entry)), []
+        more = system.Process32FirstW(every, ctypes.byref(entry))
+        while more:
+            if entry.parent == t.app.process.pid and entry.name.lower() == "ffmpeg.exe":
+                found.append(entry.id)
+            more = system.Process32NextW(every, ctypes.byref(entry))
+        system.CloseHandle(every)
+        return found
+
+    for one in wait("FFmpeg is at work", at_work, 5):
+        # 1 is the right to end it.
+        handle = system.OpenProcess(1, False, one)
+        if handle:
+            system.TerminateProcess(handle, 1)
+            system.CloseHandle(handle)
 
 
 # Choosing the area

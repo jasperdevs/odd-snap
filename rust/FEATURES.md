@@ -4049,11 +4049,11 @@ Not counted above. Copy them only on purpose.
 
 ### Right to left
 - [x] Arabic and Hebrew turn the whole window around (OddSnap.Toolkit/Wpf/FrameworkElement.cs:340; M/L) seen: L
-- [~] Pictures and codes are not turned (OddSnap.Desktop.Tests/RightToLeftTests.cs:57; M/L)
+- [x] Pictures and codes are not turned (OddSnap.Desktop.Tests/RightToLeftTests.cs:57; M/L) seen: L
 - [~] Mixed text is put in the right order (OddSnap.Toolkit/Drawing/ReadingOrder.cs:28; M/L)
 - [x] Arabic letters are joined (OddSnap.Toolkit/Drawing/Text.cs:148; M/L)
 - [x] Left and Right swap in lists and sliders (OddSnap.Toolkit/Wpf/FrameworkElement.cs:354; M/L) seen: M
-- [~] In text fields the arrows follow the reading direction (OddSnap.Toolkit/Wpf/TextInput.cs:633; M/L)
+- [x] In text fields the arrows follow the reading direction (OddSnap.Toolkit/Wpf/TextInput.cs:633; M/L) seen: L
 - [~] Lists open from the right edge (OddSnap.Toolkit/Wpf/Hosting.cs:673; M/L)
 - [x] The capture menu begins at the right (OddSnap.Desktop.Tests/RightToLeftTests.cs:116; M/L) seen: M/L
 - [x] Linux: title buttons move to the other side (OddSnap.Toolkit/Wpf/WindowFrame.cs:117; L) seen: L

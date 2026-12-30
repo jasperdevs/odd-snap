@@ -261,6 +261,33 @@ def _(t):
         same(f"in {code}, after {back}", field().value, wanted)
 
 
+@mine("a list from right to left", "Lists open from the right edge")
+def _(t):
+    edges = {}
+    for code in ("en", "he"):
+        begin(t, {"InterfaceLanguage": code})
+        t.app.run("settings")
+        window = the_window(t)
+        to_front(window.handle)
+        parts = is_in_language(t, code)
+        before = {one.handle for one in t.app.windows()}
+        name = translated(code, "Interface language")
+        button = next((part for part in parts if part.name == name and part.kind == "button" and part.is_shown), None)
+        open_list(t, parts, name)
+        wait("the list", lambda: any(one.handle not in before for one in t.app.windows()), 4)
+        time.sleep(0.5)
+        # What is drawn of it. Its window has room for a shadow around.
+        shown = next(one for one in t.app.windows() if one.handle not in before)
+        rows = [part for part in t.app.parts(window.title) if part.is_row and part.is_shown and part.area[2] > part.area[0]]
+        left, _top, right, _bottom = shown.area
+        edges[code] = left - button.left, right - button.right
+        print("      list", shown.area, "button", button.area, "rows", [row.area for row in rows[:2]])
+        keys("esc")
+        time.sleep(0.4)
+    # The same room at the side where it begins, turned around.
+    true(f"left and right of the button: {edges}", abs(edges["en"][0] + edges["he"][1]) <= 6)
+
+
 # Long words
 
 def crowded(t, window):

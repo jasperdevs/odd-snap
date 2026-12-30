@@ -553,6 +553,12 @@ def clicks_anything(t, seed, seconds=360):
         for file in link.glob("*.lnk"):
             file.unlink(missing_ok=True)
     print("      seed", seed)
+    if os.environ.get("GITHUB_ACTIONS"):
+        # The program that runs all this has a window too. Ctrl+C or a click on its cross ends the whole computer.
+        for window in windows_of():
+            if window.kind in ("CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass", "PseudoConsoleWindow"):
+                print("      hidden:", window.kind, window.title)
+                user32.ShowWindow(window.handle, win32con.SW_HIDE)
     dice = random.Random(seed)
     w, h = monitor()
     words = ("capture", "fullscreen", "window", "last", "copy", "text", "color", "scan", "scroll", "gif", "pin", "toolbar", "recent", "history", "paste", "pin-copied", "settings")

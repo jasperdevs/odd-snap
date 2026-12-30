@@ -512,19 +512,17 @@ def _(t):
     t.app.quit()
     try:
         true("this takes Alt+Shift+S", user32.RegisterHotKey(None, 1, 5, 0x53))
-        for _ in range(3):
-            t.app.launch()
-            t.app.message("Hotkey conflict")
-            began = time.time()
-            pane = Pane(t, "Tools", large=False)
-            pane.scroll(-15)
-            pane.read()
-            same("Select is scrolled away", pane.visible("Keyboard shortcuts: Select"), None)
-            pane.go("General")
-            # The message goes away after 10 seconds, and the first time can take longer than that.
-            if time.time() < began + 7:
-                break
-            t.app.quit()
+        # The message goes away after 10 seconds, and reading the long page takes much of that. So it is read once before.
+        t.app.launch()
+        pane = Pane(t, "Tools", large=False)
+        pane.scroll(-15)
+        pane.read()
+        same("Select is scrolled away", pane.visible("Keyboard shortcuts: Select"), None)
+        t.app.quit()
+        t.app.launch()
+        t.app.message("Hotkey conflict")
+        pane = Pane(t, "Tools", large=False)
+        pane.scroll(-15)
         t.app.press("Open Keyboard Shortcuts")
         if not wait_or_not(lambda: pane.read() and pane.visible("Keyboard shortcuts: Select")):
             raise Fail(f"the first tool is not there. The page is {pane.heading()!r}, with {[part.name for part in pane.all if part.is_shown][:40]}")
