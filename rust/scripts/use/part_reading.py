@@ -907,12 +907,17 @@ def _(t):
 
 @check("keys and what follows a password", "Finds known secret keys, such as sk-, ghp_, AKIA", "Finds long random codes of 24 letters or more", settings=HIDES)
 def _(t):
-    hides(t, [
+    rows = [
         ["Key", "sk-demo-9fK2mQx71LpZ", "today"],
         ["Key", "ghp_4mTz8RwQ2nVb7KxP3sLd", "today"],
         ["Key", "AKIAQX7EXAMPLE4TRNW2", "today"],
         ["Code", "x7Kp2QmZ91vTb4LrWs8NcY3d", "today"],
-    ], [["Word", "x7Kp2Qm", "today"]])
+    ]
+    try:
+        hides(t, rows, [["Word", "x7Kp2Qm", "today"]])
+    except Fail as why:
+        t.app.start(COPIES)
+        raise Fail(f"{why}; this is what it reads: {read(t, private_page(rows)[0], (300, 60))!r}")
 
 
 @check("passwords in four languages", "Finds what follows words like password, PIN, token, in English, German, Spanish and French", settings=HIDES)
@@ -934,6 +939,10 @@ def _(t):
     ])
 
 
+# Of the height of a text.
+MOST_AROUND = 0.6
+
+
 @check("the cover", "Cover is solid black; the text is really gone", "Cover is a little larger than the text, 20 % of its height", settings=HIDES)
 def _(t):
     found, places = hides(t, [["Mail", "jane.doe@example.com", "today"]])
@@ -944,7 +953,7 @@ def _(t):
     true(f"all of {cover} is black", dark[cover[1]:cover[3], cover[0]:cover[2]].all())
     more = [left - cover[0], top - cover[1], cover[2] - right, cover[3] - bottom]
     high = bottom - top
-    true(f"{more} pixels more than a text that is {high} high", all(1 <= one <= high * 0.6 for one in more))
+    true(f"{more} pixels more than a text that is {high} high", all(1 <= one <= high * MOST_AROUND for one in more))
 
 
 @check("names have to be typed in", "Names and street addresses are not found; they must be typed as own words", settings=HIDES)

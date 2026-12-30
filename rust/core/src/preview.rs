@@ -123,6 +123,8 @@ pub struct Preview {
     pinned: bool,
     /// Set by the caller: nothing else is where it slides to.
     pub way_out_is_clear: bool,
+    /// Set by the caller: how much of the screen lies behind the end of where it may be, such as the menu bar of a Mac.
+    pub behind: i32,
     came: f64,
     entry: f64,
     /// While nobody points at it: since when, and how long it still had then.
@@ -248,6 +250,7 @@ impl Preview {
             is_recording: false,
             pinned,
             way_out_is_clear: true,
+            behind: 0,
             came: now,
             entry: ENTRY_MS,
             counting: (!pinned).then_some(now),
@@ -525,7 +528,7 @@ impl Preview {
     /// How far it goes to be off the screen.
     pub fn way_out(&self) -> Point {
         let (w, h) = self.size();
-        let more = self.look.px(24);
+        let more = self.look.px(24) + self.behind;
         match self.behavior.position {
             Position::Right => Point { x: w + more, y: 0 },
             Position::Left => Point { x: -w - more, y: 0 },
@@ -868,6 +871,9 @@ mod tests {
     #[test]
     fn moves_only_a_little_when_something_is_in_the_way() {
         let mut p = preview(json!({}), None);
+        let before = p.way_out();
+        p.behind = 30;
+        assert_eq!(p.way_out().x - before.x, 30);
         p.way_out_is_clear = false;
         p.dismiss(1000.0);
         let end = p.frame(1149.9);

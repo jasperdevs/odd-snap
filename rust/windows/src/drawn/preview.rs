@@ -300,6 +300,12 @@ fn stack(monitor: &Monitor, position: Position) {
             let scale = monitor.scale * open.settings.ui_scale;
             let px = |n: i32| (n as f32 * scale).round() as i32;
             open.home = preview::place(position, w, h, monitor.work, px(EDGE), below);
+            let (all, work) = (monitor.area, monitor.work);
+            open.preview.behind = match position {
+                Position::Right => all.right() - work.right(),
+                Position::Left => work.x - all.x,
+                Position::TopLeft | Position::TopRight => work.y - all.y,
+            };
             let out = open.preview.way_out();
             let end = Rect::new(open.home.x + out.x, open.home.y + out.y, w, h);
             // It would slide over another screen, or over the previews before it.

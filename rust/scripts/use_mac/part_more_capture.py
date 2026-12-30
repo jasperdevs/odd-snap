@@ -541,7 +541,8 @@ reading = borrow("reading", [
     "text of several sizes and colors", "paragraphs and indents", "nothing to read", "texts in history, or not", "the lens",
     "private info stays by default", "private info is painted over", "keys and what follows a password", "passwords in four languages", "numbers that are not private",
     "the cover", "names have to be typed in", "own words", "own words with mistakes",
-], Shown=Shown, read=read_here, private_page=private_page, font=lambda size: letters("", size))
+# macOS says a little more roughly where a word is.
+], MOST_AROUND=0.8, Shown=Shown, read=read_here, private_page=private_page, font=lambda size: letters("", size))
 in_colors_of_the_screen(reading, "the lens")
 READ = reading.READ
 
@@ -628,10 +629,10 @@ def _(t):
 @check("a drag from every end of the screen")
 def _(t):
     w, h = monitor()
-    for begins, ends in (((0, 300), (400, 700)), ((w - 1, 900), (w - 500, 1300)), ((900, h - 1), (1300, h - 400)), ((900, 0), (1300, 400)), ((w - 1, h - 1), (w - 700, h - 600))):
+    for n, (begins, ends) in enumerate((((0, 200), (300, 500)), ((w - 1, 200), (w - 400, 500)), ((400, h - 1), (700, h - 400)), ((400, 0), (700, 400)), ((w - 1, h - 1), (w - 500, h - 500)))):
         t.app.capture()
         drag(*begins, *ends)
-        picture = t.picture()
+        picture = t.picture(count=n + 1)
         wanted = tuple(abs(one - other) for one, other in zip(begins, ends))
         true(f"from {begins} to {ends}: {picture.size} is about {wanted}", all(abs(one - other) <= 2 * scale() for one, other in zip(picture.size, wanted)))
         t.app.calm()
@@ -959,7 +960,7 @@ def _(t):
 def _(t):
     u = LikeWindows(t)
     long = "Hello World " + "word " * 700 + "the end"
-    texts = {"a": "a" * 220, "b": "b" * 221, "four": "1\n2\n3\n4", "five": "1\n2\n3\n4\n5", "long": long}
+    texts = {"a": "a" * 220, "b": "b" * 221, "four": "1\n2\n3\n4", "five": "\n".join("123456789"), "long": long}
     past.begin(u, texts=[(text, 60 + 10 * n) for n, text in enumerate(texts.values())])
     past.open_page(u, past.TEXTS)
     past.says(u, "5 text captures")

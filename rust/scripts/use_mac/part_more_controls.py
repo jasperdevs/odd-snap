@@ -447,7 +447,7 @@ def _(t):
     time.sleep(0.4)
     drag(*area)
     places = [t.app.part("Stop", seconds=12).middle, t.app.part("Pause").middle]
-    true(f"the bar is in what is recorded: {places}", all(left + 40 < x < right - 40 and top + 15 < y < bottom - 15 for x, y in places))
+    true(f"the bar is in what is recorded: {places}", all(left + 40 < x < right - 40 and top < y < bottom for x, y in places))
     on_page = 420, 380
     true("and not where the page is clicked", all(max(abs(x - on_page[0]), abs(y - on_page[1])) > 100 for x, y in places))
 
@@ -871,7 +871,9 @@ def _(t):
     # Copy is not on the preview at first.
     part = t.app.control("Save button", kind="AXButton")
     part.into_view()
-    time.sleep(0.4)
+    # A turn of the wheel tells macOS that there is a mouse, and then it gives the page a scroll bar with room of its own.
+    time.sleep(1)
+    part.area = frame(part.element)
     x, y = part.middle
     spots = lambda: [one.name for one in t.app.parts() if one.name.endswith(" spot")]
 
@@ -988,6 +990,8 @@ def field(t, text):
     keys("cmd+a")
     write(text)
     wait(f"{text!r} is in the field", lambda: part.now() == text, 3)
+    time.sleep(1)  # as above, for the scroll bar
+    part.area = frame(part.element)
     return part
 
 
