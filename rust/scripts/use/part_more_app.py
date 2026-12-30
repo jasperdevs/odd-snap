@@ -1516,13 +1516,14 @@ def _(t):
     wanted = re.findall(r'\(?"([a-z]{2,5}(?:-[A-Za-z]+)?)"\s*,\s*"([^"]+)"\)?', source[source.index("SupportedLanguages"):][:4000])
     true(f"the list of the C# app: {wanted[:3]}", len(wanted) >= 40)
     t.app.press("Translate from", window=reading.WINDOW, kind="button")
-    seen = []
-    for _ in range(30):
+    seen, same_again = [], 0
+    for _ in range(40):
         # A list that is closed tells its own choice too.
         now = [part.name for part in t.app.parts() if part.kind == "list item" and part.is_shown and part.name != "Local model"]
         new = [name for name in now if name not in seen]
         seen += new
-        if not new and seen:
+        same_again = 0 if new else same_again + 1
+        if same_again > 2 and seen:
             break
         keys(*["down"] * 6, pause=0.03)
         time.sleep(0.15)

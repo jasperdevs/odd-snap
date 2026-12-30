@@ -226,6 +226,9 @@ impl Window {
     /// The keyboard stays on the tool that moved.
     fn move_with(&self, id: &'static str, edit: impl FnOnce(&mut Values) -> bool) {
         self.change(edit);
+        // At once, or the next key would go nowhere: the row that had the keyboard is gone.
+        self.tool(id, |tool| tool.more.grab_focus());
+        // And once more after a menu, which gives the keyboard back to its own row when it is gone.
         soon(move || {
             with(|window| {
                 window.tool(id, |tool| tool.more.grab_focus());

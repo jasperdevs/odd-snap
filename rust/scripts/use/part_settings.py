@@ -512,13 +512,19 @@ def _(t):
     t.app.quit()
     try:
         true("this takes Alt+Shift+S", user32.RegisterHotKey(None, 1, 5, 0x53))
-        t.app.launch()
-        t.app.message("Hotkey conflict")
-        pane = Pane(t, "Tools", large=False)
-        pane.scroll(-15)
-        pane.read()
-        same("Select is scrolled away", pane.visible("Keyboard shortcuts: Select"), None)
-        pane.go("General")
+        for _ in range(3):
+            t.app.launch()
+            t.app.message("Hotkey conflict")
+            began = time.time()
+            pane = Pane(t, "Tools", large=False)
+            pane.scroll(-15)
+            pane.read()
+            same("Select is scrolled away", pane.visible("Keyboard shortcuts: Select"), None)
+            pane.go("General")
+            # The message goes away after 10 seconds, and the first time can take longer than that.
+            if time.time() < began + 7:
+                break
+            t.app.quit()
         t.app.press("Open Keyboard Shortcuts")
         if not wait_or_not(lambda: pane.read() and pane.visible("Keyboard shortcuts: Select")):
             raise Fail(f"the first tool is not there. The page is {pane.heading()!r}, with {[part.name for part in pane.all if part.is_shown][:40]}")
@@ -950,7 +956,7 @@ def _(t):
     true("the words are hidden", not pane.is_there("Words to hide", EDIT))
     true("finding is hidden", not pane.is_there("Find private info by itself", SWITCH))
     pane.flip("Hide private info", "HidePrivateInfo", True)
-    time.sleep(0.4)
+    wait_or_not(lambda: pane.see("Words to hide", EDIT).has("keyboard"), 3)
     write("secret*, Ünal")
     wait("the words are saved", lambda: saved(t, "PrivateInfoKeywords"))
     time.sleep(0.6)
@@ -1493,6 +1499,12 @@ def _(t):
     pinned[8:11] = ["arrow", "sticker", "rectShape"]
     rows.saved(pinned, more)
     rows.are(pinned, more)
+    # As fast as they come, every one counts.
+    for key, to in (("alt+up", 3), ("alt+down", 8)):
+        keys(*[key] * 5, pause=0)
+        pinned.remove("arrow")
+        pinned.insert(to, "arrow")
+        rows.saved(pinned, more)
     for how in ("button", "right"):
         items = rows.menu("Select", how)
         true("Move up is off at the start", items["Move up"].has("disabled"))

@@ -450,6 +450,14 @@ def _(t):
     for name in ("TextInputHost", "ctfmon", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "RuntimeBroker", "ShellHost", "explorer", "sihost"):
         t.app.restart()
         settings_open(t, 1)
+        if name == "TextInputHost":
+            # It only runs once something needs it, such as the window with the emojis. The settings know it then.
+            t.app.run("settings")
+            pane = t.app.window("Settings")
+            keys("win+.", pause=2)
+            keys("esc", pause=0.5)
+            user32.PostMessageW(pane.handle, win32con.WM_CLOSE, 0, 0)
+            t.app.no_window("Settings")
         ended = subprocess.run(["taskkill", "/f", "/im", f"{name}.exe"], capture_output=True, text=True).stdout.count("SUCCESS")
         print(f"      {name}: {ended} ended", flush=True)
         if not ended:
@@ -464,6 +472,14 @@ def _(t):
         if name in ("explorer", "sihost") and not wait_or_not(lambda: win32gui.FindWindow("Shell_TrayWnd", None), 10):
             subprocess.Popen(["explorer.exe"])
             wait("the taskbar", lambda: win32gui.FindWindow("Shell_TrayWnd", None), 30)
+        def icon_is_there():
+            try:
+                return t.app.tray_place()
+            except Fail:
+                return None
+
+        # Explorer needs a while before it shows the icons again.
+        wait("the icon", icon_is_there, 40)
         for window in windows_of():
             if window.kind == "CabinetWClass":
                 win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
@@ -607,6 +623,9 @@ def clicks_anything(t, seed, seconds=360):
     if t.app.find("Discard recording", "Discard") and t.app.find("Stop"):
         t.app.press("Stop")
         time.sleep(3)
+    # A long recording takes a while to finish, and then opens its window.
+    count = lambda name: t.new_log().count(f"perf.recording.{name}:")
+    wait_or_not(lambda: count("stop") >= count("start"), 60)
     # The last commands can still be on their way, and there can be many editors that ask something.
     for _ in range(6):
         time.sleep(1.5)

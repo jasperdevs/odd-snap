@@ -845,6 +845,12 @@ def _(t):
     pinned[8:11] = ["arrow", "sticker", "rectShape"]
     rows.saved(pinned, more)
     rows.are(pinned, more)
+    # As fast as they come, every one counts.
+    for key, to in (("alt+up", 3), ("alt+down", 8)):
+        keys(*[key] * 5, pause=0)
+        pinned.remove("arrow")
+        pinned.insert(to, "arrow")
+        rows.saved(pinned, more)
     for how in ("button", "right"):
         true("Move up is off at the start", rows.menu("Select", how)["Move up"].has("disabled"))
         keys("esc")

@@ -44,6 +44,8 @@ pub struct Screen {
     card: Option<Rc<Card>>,
     monitors: Vec<Reader>,
     refreshed: Option<Instant>,
+    /// Why the last monitor could not be read. It is tried every second, and said once.
+    told: String,
     copy: Option<Copied>,
     /// Pictures stay on the graphics card until they are asked for.
     pub(super) converting: Option<Converting>,
@@ -106,6 +108,7 @@ impl Screen {
             card: None,
             monitors: Vec::new(),
             refreshed: None,
+            told: String::new(),
             copy: None,
             converting: None,
             #[cfg(test)]
@@ -216,7 +219,13 @@ impl Screen {
             };
             match start() {
                 Ok(reader) => self.monitors.push(reader),
-                Err(error) => (self.report)(crate::Event::Log("capture.stream", &error.to_string())),
+                Err(error) => {
+                    let why = error.to_string();
+                    if self.told != why {
+                        (self.report)(crate::Event::Log("capture.stream", &why));
+                        self.told = why;
+                    }
+                }
             }
         }
         if self.converting.is_some() {

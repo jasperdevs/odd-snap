@@ -45,7 +45,7 @@ def _(t):
 
     second = lambda: editor.red_in(e.seen(), 410, 50, 510, 130)
     editor.typing(e, "HHHHH")
-    true(f"both are there: {letters(), second()}", letters() > 400 and second() > 300)
+    wait("both are there", lambda: letters() > 400 and second() > 300, 3)
     keys("ctrl+z")
     # The caret can stay.
     wait("the letters are gone", lambda: letters() < 150, 3)

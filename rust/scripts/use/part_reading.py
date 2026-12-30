@@ -285,6 +285,7 @@ def _(t):
 
 def choose_language(t, which, typed, name):
     t.app.press(which, window=WINDOW, kind="button")
+    wait("the list of languages", lambda: any(part.kind == "list item" and part.is_shown for part in t.app.parts()))
     time.sleep(0.4)
     write(typed)
     t.app.press(name, kind="list item")
