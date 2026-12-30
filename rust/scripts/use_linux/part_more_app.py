@@ -813,6 +813,40 @@ def _(t):
             wait(f"the setting after {name}", lambda: t.app.settings()["ShowNewsAfterUpdate"] is (name in ("Close", "Website")), 4)
 
 
+@check("round panels without a title bar", "What's new, questions and the toolbar are round panels without title bar", settings={"ToastDurationSeconds": 1})
+def _(t):
+    def is_panel(what, window):
+        """Its corners show what is behind it, and nothing of the desktop is around it."""
+        time.sleep(0.8)
+        same(f"the frame that the desktop puts around {what}", [side for side in numbers(object_of(window.handle), "_NET_FRAME_EXTENTS") if side], [])
+        left, top, right, bottom = look_now(window.handle).area
+        seen = pixels(screen((left, top, right, bottom)))
+        h, w = seen.shape[:2]
+        for name, corner, inside in (("left top", (1, 1), (14, 14)), ("right top", (w - 2, 1), (w - 15, 14)), ("left bottom", (1, h - 2), (14, h - 15)), ("right bottom", (w - 2, h - 2), (w - 15, h - 15))):
+            off = int(abs(seen[corner[1], corner[0]] - seen[inside[1], inside[0]]).max())
+            true(f"{what} is round at the {name}: {off}", off > 25)
+
+    with see_through():
+        with World(t, {"api.github.com": (200, notes(3))}):
+            t.app.start(NEWS)
+            is_panel("the news", wait("the news", lambda: t.app.windows(B.NEWS), 20)[0])
+        t.app.start({})
+        t.page.to_front()
+        known = {one.handle for one in t.app.windows()}
+        t.app.run("toolbar")
+        is_panel("the toolbar", wait("the toolbar", lambda: [one for one in t.app.windows() if one.handle not in known])[0])
+        t.app.calm()
+        file = WORK / "to ask about.png"
+        plain((600, 400), (60, 120, 200), file)
+        editor = Editor(t, file, (60, 120, 200))
+        editor.tool("Rectangle")
+        editor.drag(150, 100, 350, 250)
+        editor.window.close()
+        is_panel("a question", t.app.window("Discard changes?"))
+        keys("enter")
+        t.app.no_window("Discard changes?")
+
+
 @check("what is new for someone who reads from the right", "The notes are in English, left to right, in every language")
 def _(t):
     with World(t, {"api.github.com": (200, notes(3))}):

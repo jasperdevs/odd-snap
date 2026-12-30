@@ -197,7 +197,7 @@ Not counted above. Copy them only on purpose.
 ### What's new after an update
 - [x] Shown once per version, in the bottom right corner, without taking the keyboard (UI/WhatsNewWindow.cs:31; W/M/L) seen: W/L
 - [x] Not shown to someone who just did setup (UI/WhatsNewWindow.cs:108; W/M/L) seen: W/L
-- [~] Waits for the next start when a full screen game is open (UI/WhatsNewWindow.cs:109; W/M/L)
+- [x] Waits for the next start when a full screen game is open (UI/WhatsNewWindow.cs:109; W/M/L) seen: L
 - [x] The text comes from the release on GitHub, only the part under "What's new" (Services/ReleaseNotes.cs:35; W/M/L) seen: W/L
 - [x] Without internet or notes nothing shows; without internet the next start tries again (App/App.Hotkeys.cs:113; W/M/L) seen: W/L
 - [x] Gives up after 15 seconds (Services/ReleaseNotes.cs:23; W/M/L) seen: W/L
@@ -1287,10 +1287,10 @@ Not counted above. Copy them only on purpose.
 - [x] Frame: Instant photo, with a wide edge below (Services/BackdropFrames.cs:29; W/M/L) seen: W/M/L
 - [x] Window frames are dark on a dark picture and light on a light one (Services/BackdropFrames.cs:58; W/M/L) seen: W/M/L
 - [x] Frame choices are shown as small pictures (UI/BackdropWindow.cs:230; W/M/L) seen: W
-- [x] Shape: same as the screenshot (default), square, 16:9, 4:3, 4:5, 9:16 (UI/BackdropWindow.cs:80; W/M/L) seen: W/L
-- [x] The background grows to the shape; the screenshot never shrinks (Services/BackdropRenderer.cs:55; W/M/L) seen: W/L
-- [x] Placement: Center (default), Top, Bottom, Left, Right (UI/BackdropWindow.cs:84; W/M/L) seen: W/L
-- [x] Against an edge, the picture runs off that edge without round corners there (Services/BackdropRenderer.cs:100; W/M/L) seen: W/L
+- [x] Shape: same as the screenshot (default), square, 16:9, 4:3, 4:5, 9:16 (UI/BackdropWindow.cs:80; W/M/L) seen: W/M/L
+- [x] The background grows to the shape; the screenshot never shrinks (Services/BackdropRenderer.cs:55; W/M/L) seen: W/M/L
+- [x] Placement: Center (default), Top, Bottom, Left, Right (UI/BackdropWindow.cs:84; W/M/L) seen: W/M/L
+- [x] Against an edge, the picture runs off that edge without round corners there (Services/BackdropRenderer.cs:100; W/M/L) seen: W/M/L
 - [x] Even margins: the same empty space on all sides; off by default (Services/BackdropBalance.cs:16; W/M/L) seen: W/M/L
 - [x] Even margins only works when the edge has one colour (Services/BackdropBalance.cs:68; W/M/L) seen: W/M/L
 - [x] Even margins leaves 2.5 to 6% of the longer side (Services/BackdropBalance.cs:22; W/M/L) seen: W/M/L
@@ -3647,7 +3647,7 @@ Not counted above. Copy them only on purpose.
 - [x] Escape cancels while another program has the keyboard (OddSnap.Desktop/Capture/CaptureWindows.cs:159; M/L) seen: M/L
 - [~] Keys of the capture bar work without the keyboard focus, all of them or none (OddSnap.Desktop/Capture/CaptureWindows.cs:186; L)
 - [x] The keyboard goes back to the program used before (OddSnap.Desktop/Capture/CaptureWindows.cs:27; M/L) seen: M/L
-- [~] Notices when a program is full screen (OddSnap.Desktop/Capture/CaptureWindows.cs:206; M/L)
+- [x] Notices when a program is full screen (OddSnap.Desktop/Capture/CaptureWindows.cs:206; M/L) seen: L
 - [x] Window detection takes the topmost window under the mouse (OddSnap.Desktop/Capture/WindowDetector.cs:62; M/L) seen: M/L
 - [x] Windows of 2 pixels or less are ignored (OddSnap.Desktop/Capture/WindowDetector.cs:24; M/L) seen: L
 - [x] Windows are listed once when a capture begins (OddSnap.Desktop/Capture/WindowDetector.cs:82; M/L) seen: L

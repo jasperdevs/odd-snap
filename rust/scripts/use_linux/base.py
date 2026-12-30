@@ -317,6 +317,8 @@ def screen(area=None):
     """`area`: left, top, right, bottom."""
     left, top, right, bottom = area or (0, 0, W, H)
     left, top, right, bottom = max(0, int(left)), max(0, int(top)), min(W, int(right)), min(H, int(bottom))
+    if right <= left or bottom <= top:
+        return Image.new("RGB", (1, 1))  # all of it is beside the screen
     found = root().get_image(left, top, right - left, bottom - top, X.ZPixmap, 0xFFFFFFFF)
     data = found.data if isinstance(found.data, bytes) else found.data.encode("latin-1")
     return Image.frombytes("RGB", (right - left, bottom - top), data, "raw", "BGRX")
@@ -1597,6 +1599,8 @@ class App:
                     keys("enter")
                 elif window.kind == "managed":
                     window.close()
+                else:
+                    keys("esc")  # the small bar of a scrolling picture
             time.sleep(0.35)
         return not self.windows()
 

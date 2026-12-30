@@ -486,6 +486,35 @@ def _(t):
     still_works(t)
 
 
+@check("a list of the settings while something else is clicked", errors=True)
+def _(t):
+    """Once OddSnap broke when a list was open, another program was clicked, and then the list again at once."""
+    t.app.run("settings")
+    pane = t.app.window("Settings")
+    t.app.press("Stickers")
+    time.sleep(0.8)
+    lists = [t.app.part(name, kind="combo box") for name in ("CPU model", "Run on", "Sticker provider")]
+    dice = random.Random(5)
+    left, top, right, bottom = pane.area
+    outside = right + 60, top + 40
+    for n in range(150):
+        middle = lists[n % 3].middle
+        wait_for = lambda: time.sleep(dice.choice((0, 0.02, 0.05, 0.1, 0.2, 0.35)))
+        click(*middle), wait_for()
+        if dice.random() < 0.5:
+            keys(dice.choice(("ctrl+v", "ctrl+d", "down", "u")))
+        click(*outside), wait_for()
+        click(*middle), wait_for()
+        keys(dice.choice(("ctrl+c", "esc", "enter", "up")))
+        if dice.random() < 0.3:
+            click(*middle)
+        if not t.app.is_running():
+            raise Fail(f"{t.app.how_it_ended()} the {n}th time")
+    true("it answers", wait_or_not(t.app.answers, 10))
+    keys("esc")
+    still_works(t)
+
+
 @check("settings after parts of Windows started again", errors=True)
 def _(t):
     """Updates of Windows do that too. OddSnap runs all the time meanwhile, and has shown its settings before."""

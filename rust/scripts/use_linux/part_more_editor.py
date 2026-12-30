@@ -617,6 +617,28 @@ def _(t):
         wait(f"the tip {wanted}", lambda: find_words(wanted, words(near)), 4, 0.3)
 
 
+@check("a tip has no shadow", "Tips have no shadow", "Linux: no popup shadow without window effects")
+def _(t):
+    e = first.opened(t)
+    x_, y, w, h = e.client
+    middle = e.button("Copy").middle
+    near = max(x_, middle[0] - 160), y + h - 130, min(x_ + w, middle[0] + 160), y + h - 44
+    move(*e.at(300, 200))
+    time.sleep(0.8)
+    before = pixels(screen(near))
+    move(middle[0] - 1, middle[1]), move(*middle)
+    wait("the tip", lambda: find_words("Copy Ctrl+C", words(near)), 4, 0.3)
+    time.sleep(0.5)
+    off = abs(pixels(screen(near)) - before).max(axis=-1)
+
+    def box(there):
+        rows, columns = numpy.flatnonzero(there.any(axis=1)), numpy.flatnonzero(there.any(axis=0))
+        return [int(one) for one in (columns[0], rows[0], columns[-1], rows[-1])]
+    # A shadow would be a little darker for some pixels around it.
+    faint, clear = box(off[:-16] > 1), box(off[:-16] > 9)
+    true(f"nothing around it is darker: {faint} and {clear}", max(abs(one - other) for one, other in zip(faint, clear)) <= 1)
+
+
 @check("printing from the editor", "Print (Ctrl+P)")
 def _(t):
     e = first.opened(t, first.flat(300, 200, first.GREEN))

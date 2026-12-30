@@ -41,11 +41,18 @@ class Line(ctypes.Structure):
 
 
 class Names:
-    def __init__(self, modules):
+    def __init__(self, modules, asks=False):
         self.modules, self.process, self.known = modules, ctypes.c_void_p(0x4F64), {}
-        self.help = ctypes.WinDLL("dbghelp")
-        self.help.SymSetOptions(0x2 | LINES)  # names without what the linker adds
-        self.help.SymInitializeW(self.process, "C:\\built" if os.path.isdir("C:/built") else None, False)
+        # The one of the tools for developers can ask Microsoft for the names of what belongs to Windows.
+        tools = pathlib.Path("C:/Program Files (x86)/Windows Kits/10/Debuggers/x64")
+        self.knows_windows = asks and bool(os.environ.get("GITHUB_ACTIONS")) and (tools / "symsrv.dll").is_file()
+        where = ["C:\\built"] if os.path.isdir("C:/built") else []
+        if self.knows_windows:
+            os.add_dll_directory(str(tools))
+            where.append("srv*C:\\symbols*https://msdl.microsoft.com/download/symbols")
+        self.help = ctypes.WinDLL(str(tools / "dbghelp.dll") if self.knows_windows else "dbghelp")
+        self.help.SymSetOptions(0x2 | 0x4 | LINES)  # names without what the linker adds, and each only when it is needed
+        self.help.SymInitializeW(self.process, ";".join(where) or None, False)
         self.help.SymLoadModuleExW.restype = ctypes.c_ulonglong
         self.help.SymLoadModuleExW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_ulonglong, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong]
         self.help.SymFromAddrW.argtypes = [ctypes.c_void_p, ctypes.c_ulonglong, ctypes.c_void_p, ctypes.c_void_p]
@@ -75,7 +82,7 @@ class Names:
         if self.help.SymGetLineFromAddrW64(self.process, address - 1, ctypes.byref(more), ctypes.byref(line)) and line.file:
             return f"{name} ({pathlib.PureWindowsPath(line.file).name}:{line.line})"
         # Without its own names only what it offers to others is known, and far away from that it is something else.
-        return f"{short}!{name}+{off.value:x}" if off.value < 0x400 else f"{short}+{address - module[0]:x}"
+        return f"{short}!{name}+{off.value:x}" if off.value < 0x400 or self.knows_windows else f"{short}+{address - module[0]:x}"
 
 
 def now(process):
@@ -109,7 +116,9 @@ def read(file, most=70, is_first=False):
         start, size, _, _, name = struct.unpack_from("<QIIII", data, at + 4 + 108 * n)
         length = struct.unpack_from("<I", data, name)[0]
         modules.append((start, size, data[name + 4:name + 4 + length].decode("utf-16-le")))
-    names, said = Names(modules), []
+    names, said = Names(modules, asks=WHERE in streams), []
+    if names.knows_windows:
+        said.append("with the names of Windows")
     broken = None
     if WHERE in streams:
         broken, _, code, _, _, address = struct.unpack_from("<IIIIQQ", data, streams[WHERE])

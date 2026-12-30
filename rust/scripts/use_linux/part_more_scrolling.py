@@ -324,7 +324,8 @@ def _(t):
         t.app.calm()
 
 
-@check("the keys of the small bar", "Tab and arrows choose a button, with a ring around it", "Enter or Space presses the chosen button", settings=PLAIN)
+@check("the keys of the small bar", "Tab and arrows choose a button, with a ring around it", "Enter or Space presses the chosen button",
+       "Keys of the capture bar work without the keyboard focus, all of them or none", settings=PLAIN)
 def _(t):
     # Another program has Esc for itself. Then OddSnap cannot take its keys from the page, and its bar has the keyboard.
     from Xlib import error as xerror
