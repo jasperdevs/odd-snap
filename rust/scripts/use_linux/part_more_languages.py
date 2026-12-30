@@ -261,7 +261,7 @@ def _(t):
         same(f"in {code}, after {back}", field().value, wanted)
 
 
-@mine("a list from right to left", "Lists open from the right edge")
+@mine("a list from right to left")
 def _(t):
     edges = {}
     for code in ("en", "he"):
@@ -278,14 +278,11 @@ def _(t):
         time.sleep(0.5)
         # What is drawn of it. Its window has room for a shadow around.
         shown = next(one for one in t.app.windows() if one.handle not in before)
-        rows = [part for part in t.app.parts(window.title) if part.is_row and part.is_shown and part.area[2] > part.area[0]]
-        left, _top, right, _bottom = shown.area
-        edges[code] = left - button.left, right - button.right
-        print("      list", shown.area, "button", button.area, "rows", [row.area for row in rows[:2]])
+        edges[code] = shown.middle[0] - button.middle[0], shown.area[1] - button.bottom
         keys("esc")
         time.sleep(0.4)
-    # The same room at the side where it begins, turned around.
-    true(f"left and right of the button: {edges}", abs(edges["en"][0] + edges["he"][1]) <= 6)
+    # GNOME puts lists in the middle below what opens them, in every direction.
+    true(f"from the middle of the button, and below it: {edges}", all(abs(aside) <= 12 and 0 <= below < 20 for aside, below in edges.values()))
 
 
 # Long words

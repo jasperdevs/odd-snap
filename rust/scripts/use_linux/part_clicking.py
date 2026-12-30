@@ -79,7 +79,21 @@ def clicks_anything(t, seed, seconds):
         keys("esc", "esc", "esc", "esc")
         true("it runs", t.app.is_running())
         true("it answers", wait_or_not(t.app.answers, 30))
-        # A recording that goes on is ended by this.
+        if t.app.find_drawn("Stop"):
+            t.app.press("Stop")
+        # Every editor with changes asks before it closes, so this can take a while.
+        for _ in range(25):
+            if t.app.calm():
+                break
+        else:
+            raise Fail(f"these stay open: {[(window.title, window.area) for window in t.app.windows()]}")
+        # A preview of a recording can still come.
+        time.sleep(12)
+        t.app.calm()
+        left = t.app.memory()
+        print(f"      after everything is closed: memory {left[0] >> 20} MB, open files {left[1]}", flush=True)
+        true(f"nothing stays in memory: {before[0] >> 20} MB before, {left[0] >> 20} after", left[0] < before[0] + (300 << 20))
+        true(f"files that stay open: {before[1]} before, {left[1]} after", left[1] <= before[1] + 12)
         t.app.quit()
         # With the settings that all this left behind.
         t.app.launch()

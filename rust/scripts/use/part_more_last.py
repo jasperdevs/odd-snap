@@ -782,7 +782,8 @@ def _(t):
             part.click()
             keys("ctrl+a")
             write(text)
-            time.sleep(0.5)
+            wait("what was typed", lambda: t.app.part(name, window=title).value == text, 5)
+            time.sleep(0.4)
             # The first line only.
             picture = pixels(screen((part.left + 6, part.top + 5, part.right - 14, part.top + 28))).mean(axis=-1)
             drawn = (abs(picture - numpy.median(picture)) > 60).any(axis=0).nonzero()[0] / picture.shape[1]

@@ -473,8 +473,11 @@ def _(t):
             subprocess.Popen(["explorer.exe"])
             wait("the taskbar", lambda: win32gui.FindWindow("Shell_TrayWnd", None), 30)
         def icon_is_there():
+            """And it stays where it is: a new taskbar moves its icons for a while."""
             try:
-                return t.app.tray_place()
+                before = t.app.tray_place()
+                time.sleep(1.5)
+                return before if t.app.tray_place() == before else None
             except Fail:
                 return None
 
