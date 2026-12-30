@@ -184,6 +184,9 @@ def _(t):
     keys("esc")
     first.typing(e, "abc", 80, 380)
     keys("enter", "esc")
+    # Not where the letters are: the pointer is in pictures of the screen too.
+    move(e.left - 40, e.top + 20)
+    time.sleep(0.2)
     left, top, right, bottom = first.ink(e, 80, 380)
     first.emojis(e)
     e.in_popup(24, 64)
@@ -202,7 +205,7 @@ def _(t):
     close("turned", [one["Rotation"] % 360 for one in done[:4]], [40, 90, 45, 0], 1.2)
     same("snapped", [done[1]["Rotation"] % 360, done[3]["Rotation"] % 360], [90, 0])
     same("the others", [one["$type"] for one in done[4:]], ["drawstroke", "text", "emoji", "image"])
-    same("they are turned", [one["Rotation"] for one in done[5:]], [90, 90, 90])
+    same(f"they are turned (the text was taken to be at {others[1]}, and is {done[5]})", [one["Rotation"] for one in done[5:]], [90, 90, 90])
     xs, ys = zip(*done[4]["Points"])
     true(f"the free line is higher than wide: {max(xs) - min(xs)}, {max(ys) - min(ys)}", max(ys) - min(ys) > max(xs) - min(xs) + 15 or done[4]["Rotation"] == 90)
 

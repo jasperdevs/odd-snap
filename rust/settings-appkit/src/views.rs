@@ -204,7 +204,11 @@ pub fn ns(area: Area) -> NSRect {
 
 /// The edge that can be seen goes there. Some controls have a shadow around it.
 pub fn put(view: &NSView, area: Area) {
-    view.setFrame(view.frameForAlignmentRect(ns(area)));
+    let frame = view.frameForAlignmentRect(ns(area));
+    // The page gets its places again after every change, also while someone selects text in a field that does not move.
+    if view.frame() != frame {
+        view.setFrame(frame);
+    }
 }
 
 /// How large a control wants to be.

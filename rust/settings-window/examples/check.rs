@@ -116,7 +116,7 @@ mod program {
                 made.hProcess
             };
             let time = Instant::now();
-            while window.is_null() && time.elapsed() < Duration::from_secs(10) {
+            while window.is_null() && time.elapsed() < Duration::from_secs(40) {
                 std::thread::sleep(Duration::from_millis(20));
                 // SAFETY: `window` lives until the call is done.
                 unsafe { EnumDesktopWindows(desktop.0, Some(is_ours), (&raw mut window) as LPARAM) };

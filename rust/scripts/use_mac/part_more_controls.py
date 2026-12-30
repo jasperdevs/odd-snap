@@ -334,34 +334,6 @@ class Flashes:
         self.thread.join()
 
 
-@contextmanager
-def movement(t):
-    """The machines of GitHub have "Reduce motion" turned on, and then OddSnap has no flash. A program asks for it when it
-    starts, so this asks with a new one and starts OddSnap again."""
-    names = (("com.apple.universalaccess", "reduceMotion"), ("com.apple.Accessibility", "ReduceMotionEnabled"))
-    ask_macos = "from AppKit import NSWorkspace; print(int(NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion()))"
-    is_less = lambda: subprocess.run([sys.executable, "-c", ask_macos], capture_output=True, text=True).stdout.strip() != "0"
-
-    def to(value):
-        for domain, name in names:
-            subprocess.run(["defaults", "write", domain, name, "-bool", value], capture_output=True)
-        time.sleep(0.5)
-
-    if not is_less():
-        yield
-        return
-    to("false")
-    try:
-        if is_less():
-            raise Fail(f"{NOT_OURS}macOS allows no movement on this machine, so there is no flash")
-        t.app.start(t.app.wanted)
-        t.page.to_front()
-        yield
-    finally:
-        to("true")
-        t.app.stop()
-
-
 @check("the flash comes and goes", "The flash is gone after 0.8 seconds", settings={"DisableAnimations": False})
 def _(t):
     with movement(t), Flashes(t) as seen:
@@ -453,8 +425,10 @@ def _(t):
     near = numpy.zeros(frames[0].shape[:2], bool)
     near[y - top - 40:y - top + 40, x - left - 40:x - left + 40] = True
     # The few colors of a GIF change a pixel a little, and never by this much.
-    other = [abs(frame - frames[0]).max(axis=-1) > 70 for frame in frames]
-    clicks, letters = [int((one & near).sum()) for one in other], [int((one & ~near).sum()) for one in other]
+    off = [abs(frame - frames[0]).max(axis=-1) for frame in frames]
+    # The ring fades from its first moment on. How strong it still is in the first picture that has it is luck, so a weaker
+    # one counts too: then it is 240 to 310 pixels, for about four pictures.
+    clicks, letters = [int((one[near] > 45).sum()) for one in off], [int((one[~near] > 70).sum()) for one in off]
     true(f"the click can be seen: {clicks}", max(clicks) > 120)
     true(f"the keys can be seen: {letters}", max(letters) > 200)
     true("the click was there before the keys", next(n for n, one in enumerate(clicks) if one > 120) < next(n for n, one in enumerate(letters) if one > 200))
@@ -498,7 +472,8 @@ def _(t):
         for picture in ImageSequence.Iterator(film):
             for x, y in (on_page, *places):
                 near.setdefault((x, y), []).append(pixels(picture.convert("RGB").crop((x - left - 40, y - top - 40, x - left + 40, y - top + 40))))
-    other = {at: [abs(one - all_[0]).max(axis=-1) > 70 for one in all_] for at, all_ in near.items()}
+    # 45, because the ring fades from its first moment on.
+    other = {at: [abs(one - all_[0]).max(axis=-1) > 45 for one in all_] for at, all_ in near.items()}
     ring = max(other[on_page], key=lambda one: one.sum())
     true(f"the click on the page can be seen: {ring.sum()}", ring.sum() > 120)
     # Where the ring would be. The bar itself may be in the film, and Pause changes its picture.
@@ -1014,6 +989,17 @@ def field(t, text):
     return part
 
 
+def seen_after(part, seconds=1.0):
+    """What is selected from now on, each time it is something else, and after how many seconds."""
+    began, found = time.time(), []
+    while time.time() < began + seconds:
+        now = str(part.now("AXSelectedText") or ""), str(part.now("AXSelectedTextRange") or "")[-40:]
+        if not found or found[-1][1:] != now:
+            found.append((round(time.time() - began, 2), *now))
+        time.sleep(0.03)
+    return found
+
+
 def is_chosen(part, what, wanted):
     """What is selected, by what the field says and by what Command+C copies."""
     said = lambda: str(part.now("AXSelectedText") or "")
@@ -1046,7 +1032,12 @@ def _(t):
 
     pause()
     click(left + round(12 * scale()), y, times=2)
-    is_chosen(part, "two clicks", "first")
+    seen = seen_after(part)
+    try:
+        is_chosen(part, "two clicks", "first")
+    except Fail as why:
+        # Whether it was never selected, or did not stay so.
+        raise Fail(f"{why}; since the clicks: {seen}") from None
     pause()
     click(left + round(12 * scale()), y, times=3)
     is_chosen(part, "three clicks", text)

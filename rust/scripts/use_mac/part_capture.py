@@ -46,9 +46,10 @@ def _(t):
         t.app.capture()
         x, y = small.window.middle
         move(x, y), time.sleep(0.5)
-        # Beside the window it is dark, and in it as bright as before.
-        inside, beside = (x - 40, y - 40, x + 40, y + 40), (area[0] - 120, y - 40, area[0] - 40, y + 40)
-        true("the window stands out", differs(screen(inside), page_at(inside)) < 0.05 < differs(screen(beside), page_at(beside)))
+        # Beside the window it is dark, and in it as bright as before. Not at the pointer: the magnifier is right below it.
+        inside, beside = (x - 110, y - 110, x - 30, y - 30), (area[0] - 120, y - 40, area[0] - 40, y + 40)
+        off = differs(screen(inside), page_at(inside)), differs(screen(beside), page_at(beside))
+        true(f"the window stands out: {off[0]:.3f} of it is another color, and {off[1]:.3f} beside it", off[0] < 0.05 < off[1])
         click(x, y)
         t.app.no_overlay()
         same("the window", FROM_PAGE(t), area)

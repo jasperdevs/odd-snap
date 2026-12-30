@@ -61,6 +61,8 @@ NAME_OF_KIND = {"AXButton": "button", "AXMenuItem": "menu item", "AXStaticText":
                 "AXPopUpButton": "combo box", "AXImage": "image"}
 TITLED = 1 | 2 | 4 | 8
 SAME_KEYS = {"ctrl": "cmd", "alt": "option", "win": "ctrl"}
+# On Windows these are switches in a small window, and here they are rows of a menu.
+ROWS = {"Search file names": "File name", "Search OCR text": "OCR text", "Exact match search": "Exact match"}
 # What another key does here.
 OTHER_KEYS = {"ctrl+y": "cmd+shift+z", "ctrl+home": "cmd+up", "ctrl+end": "cmd+down"}
 
@@ -84,7 +86,8 @@ class PartLike:
         return float(self.part.now())
 
     def has(self, word):
-        return {"on": lambda: self.part.is_on, "chosen": lambda: self.part.is_on, "disabled": lambda: not self.part.is_enabled,
+        # A row of a menu has a sign instead of a value.
+        return {"on": lambda: bool(self.part.now("AXMenuItemMarkChar")) if self.part.kind == "AXMenuItem" else self.part.is_on, "chosen": lambda: self.part.is_on, "disabled": lambda: not self.part.is_enabled,
                 "keyboard": lambda: bool(self.part.now("AXFocused"))}[word]()
 
     def click(self, button="left", times=1):
@@ -129,6 +132,8 @@ class AppLike:
         return "\n".join(name for part in self._parts(window) for name in [*part.names, *([str(part.value)] if part.kind == "AXButton" and part.value else [])])
 
     def find(self, *names, window=None, kind=None):
+        if names[0] in ROWS:
+            names, kind = (ROWS[names[0]],), "menu item"
         # The rows of a menu are not in any window.
         rows = self.app.rows() if kind == "menu item" else []
         return next((PartLike(part) for part in [*rows, *self._parts(window)] if part.is_shown and part.is_named(*names) and (kind is None or part.kind in KINDS[kind])), None)
@@ -450,7 +455,7 @@ class Shown:
     left as it has to be to fit."""
 
     def __init__(self, t, picture, at=(300, 200)):
-        self.page, self.picture = t.page, picture.convert("RGB")
+        self.app, self.page, self.picture = t.app, t.page, picture.convert("RGB")
         w, h = monitor()
         true(f"a picture of {picture.size} fits", picture.width <= w - 40 and picture.height <= h - 140)
         x, y = min(at[0], w - 20 - picture.width), min(at[1], h - 80 - picture.height)
@@ -459,13 +464,35 @@ class Shown:
     def __enter__(self):
         file = WORK / f"shown-{time.time_ns()}.png"
         self.picture.save(file)
+        # The pointer is in pictures of the screen too, and often still where the last picture ended.
+        move(max(4, self.place[0] - 30), self.place[1] + 20)
         self.process = subprocess.Popen([sys.executable, __file__, str(file), *map(str, self.place[:2])])
+
+        def is_there():
+            self.nothing_above()
+            return is_like(screen(self.place), self.picture)
+
         try:
-            wait("the picture is on the screen", lambda: is_like(screen(self.place), self.picture), 20)
+            wait("the picture is on the screen", is_there, 20)
+        except Fail as why:
+            wrong = numpy.argwhere(abs(pixels(screen(self.place)) - pixels(self.picture)).max(axis=-1) > 4)
+            where = f"{len(wrong)} pixels are others, from {wrong.min(axis=0)[::-1]} to {wrong.max(axis=0)[::-1]} in it" if len(wrong) else "now it is"
+            self.__exit__()
+            raise Fail(f"{why} at {self.place}: {where}; the pointer is at {pointer()}") from None
         except Exception:
             self.__exit__()
             raise
         return self
+
+    def nothing_above(self):
+        """On this small screen the message about the picture before can lie over it."""
+        left, top, right, bottom = self.place
+        if any(one.area[0] < right and one.area[2] > left and one.area[1] < bottom and one.area[3] > top for one in self.app.panels()):
+            cross = self.app.find("Close notification", "Close preview")
+            if cross:
+                cross.click()
+                move(max(4, left - 30), top + 20)
+                time.sleep(0.3)
 
     def __exit__(self, *_):
         self.process.kill()
@@ -717,6 +744,18 @@ preview = borrow("preview", [
     shell_folders=lambda: [], answer_name=save_as)
 
 
+def with_movement(*names):
+    for one in CHECKS:
+        if one.name in names:
+            def act(t, act=one.act):
+                with movement(t):
+                    act(t)
+            one.act = act
+
+
+with_movement("it slides away")
+
+
 @check("the name of a file with parts of the time", *(f"{{{part}}}: " for part in ("datetime", "date", "time", "month", "day", "hour", "min", "sec", "ms", "w", "h", "aspect")),
        settings={"FileNameTemplate": "+".join(f"{{{part}}}" for part in ("datetime", "date", "time", "year", "month", "day", "hour", "min", "sec", "ms", "w", "h", "aspect"))})
 def _(t):
@@ -807,11 +846,163 @@ def do(t, one, action):
 
 past = borrow("history", [
     "own copies when nothing is saved as a file", "an own copy as a JPEG", "a saved capture is only listed", "deleted texts are wiped from the file", "90 days are cleared at the start",
-    "a history file with a broken page", "days, ages and the count", "a click, Enter and Space open a capture", "copying from the menu",
-    "texts are copied, opened and searched", "colors are copied and found by what they are", "codes are copied and found", "the search field for images can be hidden", "the filters of the search",
+    "a history file with a broken page", "a click, Enter and Space open a capture", "copying from the menu",
+    "colors are copied and found by what they are", "the search field for images can be hidden", "the filters of the search",
     "what the search of pictures finds", "the exact words", "what is read again, and what never", "selecting",
 ], choose=choose, cards=cards, rows_of_menu=rows_of_menu, do=do, READER="vision-v1")
+write_shot = past.shot
+
+
+def shot_here(*about, path=None, **more):
+    """What is on a drive that is not there on Windows is on a disk that is not there here."""
+    if path and path[1:3] == ":\\":
+        path = "/Volumes/not there/" + path[3:].replace("\\", "/")
+    return write_shot(*about, path=path, **more)
+
+
+past.shot = shot_here
 next(one for one in CHECKS if one.name == "copying from the menu" and "Menu: copy image, video or GIF" in one.covers).name = "every kind is copied from its menu"
+
+
+# These three are like those of Windows, but not all of their cards fit on this screen at once. AppKit only has those that
+# can be seen.
+
+# Where they are, in the window as `open_page` puts it.
+CARDS = 313, 217, 962, 670
+
+
+def list_top(u):
+    """How far the cards are turned: where the whole list begins on the screen."""
+    return next(part for part in u.app.parts("Settings") if part.kind == "AXList" and part.name == "Captures").top
+
+
+def turn(points):
+    """Over the cards, with the wheel."""
+    left, _, right, _ = CARDS
+    move((left + right) // 2, 450)
+    wheel(points)
+    time.sleep(0.3)
+
+
+def all_the_way(u, look):
+    """Calls `look` with the parts and the top of the list, from its first card to its last."""
+    turn(5000)
+    before = None
+    for _ in range(20):
+        top = list_top(u)
+        if top == before:
+            return
+        look([part for part in u.app.parts("Settings") if part.is_shown], top)
+        before = top
+        turn(-200)
+    raise Fail("the list of cards has no end")
+
+
+@check("days, ages and the count", "Cards are grouped by day: Today, Yesterday, or the date", "Times read \"Just now\", \"5m ago\"", settings={"AutoIndexImages": False})
+def _(t):
+    u, shot = LikeWindows(t), past.shot
+    (yesterday, _), (third, third_day), (old, old_day) = past.noon(1), past.noon(3), past.noon(40)
+    now = datetime.datetime.now()
+    since_midnight = (now - now.replace(hour=0, minute=0, second=0)).total_seconds()
+    past.begin(u, shot("a.png", 2), shot("b.png", 5.5 * 60), shot("c.png", 3.5 * 3600), shot("yesterday.png", yesterday), shot("third.png", third), shot("old.png", old))
+    past.open_page(u, size=(1300, 990))
+    past.says(u, f"6 captures \u00b7 {6 * len(past.png()) / 1024:.1f} KB")
+    places, ages = {}, {}
+
+    def look(parts, top):
+        for part in parts:
+            if part.kind == "AXHeading":
+                places[part.name] = part.top - top
+            elif part.kind == "button" and part.name.startswith("screenshot history item, "):
+                places[part.name.split(", ")[1]], ages[part.name.split(", ")[1]] = part.top - top, part.value
+
+    all_the_way(u, look)
+    date = lambda day: f"{day:%B} {day.day}, {day.year}"
+    days = ["Today", "Yesterday", date(third_day), date(old_day)]
+    tops = [places.get(day) for day in days]
+    true(f"a heading for every day: {places}", None not in tops)
+    same("from the newest", sorted(tops), tops)
+    for name, below in (("a.png", "Today"), ("yesterday.png", "Yesterday"), ("third.png", date(third_day)), ("old.png", date(old_day))):
+        true(f"{name} is below {below}: {places}", places[below] < places[name] and not any(places[below] < other < places[name] for other in tops))
+    if since_midnight > 3.6 * 3600:
+        true("three from today", places["c.png"] < places["Yesterday"])
+    wanted = {"a.png": "Just now", "b.png": "5m ago", "c.png": "3h ago", "third.png": f"{int(third // past.DAY)}d ago", "old.png": f"{old_day:%b} {old_day.day}"}
+    same("how old they are", {name: ages[name] for name in wanted}, wanted)
+
+
+@check("texts are copied, opened and searched", "A click on a text copies all of it", "Long texts (over 220 characters or 3 line breaks) are cut", "Copy all copies the whole text", "Search finds the exact words as typed, in any case")
+def _(t):
+    u = LikeWindows(t)
+    long = "Hello World " + "word " * 700 + "the end"
+    texts = {"a": "a" * 220, "b": "b" * 221, "four": "1\n2\n3\n4", "five": "1\n2\n3\n4\n5", "long": long}
+    past.begin(u, texts=[(text, 60 + 10 * n) for n, text in enumerate(texts.values())])
+    past.open_page(u, past.TEXTS)
+    past.says(u, "5 text captures")
+    _, high_end, _, low_end = CARDS
+
+    def card(name):
+        """This card, once all of it can be seen."""
+        # A card says the first 80 letters.
+        is_it = lambda text: text == texts[name][:80]
+        for by in (5000, *[-120] * 12):
+            turn(by)
+            found = next((one for one in past.cards(u, "text") if is_it(one.name.split(", ", 1)[1])), None)
+            if found and found.top >= high_end - 4 and found.bottom <= low_end:
+                return found
+        raise Fail(f"the card {name} never comes: {[one.name[:40] for one in past.cards(u, 'text')]}")
+
+    def button(name, *of):
+        one = card(name)
+        return next((part for part in u.app.parts("Settings") if part.name in of and part.is_shown and one.top <= part.middle[1] < one.bottom), None)
+
+    same("which can be opened", [name for name in texts if button(name, "Show more text")], ["b", "five", "long"])
+    card("long").click()
+    wait("all of it is copied", lambda: (copied_text() or "").replace("\r\n", "\n") == long)
+    same("what it says", u.app.message("Copied"), "Text copied")
+    copy()
+    true("its button to copy", button("b", "Copy text history item")).click()
+    wait("the second text", lambda: copied_text() == texts["b"])
+    high = lambda: next(one.bottom - one.top for one in past.cards(u, "text") if one.name.endswith(texts["five"]))
+    more = true("its button to open", button("five", "Show more text"))
+    before = high()
+    more.click()
+    wait("it is higher", lambda: high() > before)
+    wait("a button to close it", lambda: button("five", "Show less text")).click()
+    wait("it is as before", lambda: high() == before)
+    turn(5000)
+    past.search(u, "hello wOR")
+    past.says(u, "1 of 5 text captures")
+    past.search(u, "world hello")
+    past.says(u, "0 of 5 text captures")
+    past.says(u, "No text captures match your search")
+    keys("esc")
+    past.says(u, "5 text captures")
+
+
+@check("codes are copied and found", "Codes over 2048 characters have no picture", "A click copies the text", "Text that starts with www. counts as a link", "Search finds text, kind of code, web address, and words like")
+def _(t):
+    u = LikeWindows(t)
+    codes = [("www.example.test/page", "QR_CODE"), ("4006381333931", "EAN_13"), ("x" * 2048, "QR_CODE"), ("y" * 2049, "QR_CODE"), ("just words", "AZTEC")]
+    past.begin(u, codes=[(*code, 60 + 10 * n) for n, code in enumerate(codes)])
+    past.open_page(u, past.CODES)
+    past.says(u, "5 codes")
+    same("links", len([part for part in u.app.parts("Settings") if part.name == "Open code URL"]), 1)
+    # On a Mac a card says its text too.
+    rows = sorted((part for part in u.app.parts("Settings") if part.kind == "button" and part.is_shown and re.match("(QR Code|EAN-13|Aztec) history item, ", part.name)), key=lambda part: part.top)
+    same("cards", [part.name.split(" history item, ")[0] for part in rows], ["QR Code", "EAN-13", "QR Code", "QR Code", "Aztec"])
+    same("what they say", [part.name.split(" history item, ")[1][:200] for part in rows], [text[:200] for text, _ in codes])
+
+    def has_picture(part):
+        # That of an Aztec code is small. Where there is none, nothing is dark.
+        small = pixels(screen((part.left + 12, part.top + 10, part.left + 66, part.bottom - 10))).max(axis=-1)
+        return bool((small < 120).mean() > 0.003 and (small > 200).mean() > 0.1)
+
+    same("which have a picture", [has_picture(part) for part in rows], [True, True, True, False, True])
+    rows[1].click()
+    wait("it is copied", lambda: copied_text() == "4006381333931")
+    for word, count in {"example.test": 1, "link": 1, "qr": 3, "1d": 1, "ean": 1, "words": 1, "qr words": 0}.items():
+        past.search(u, word)
+        past.says(u, f"{count} of 5 codes")
 
 
 @check("clearing by age with the files elsewhere", "Also delete the saved files: on or off", settings={"AutoIndexImages": False, "HistoryRetention": 1, "HistoryRetentionRecyclesFiles": True})

@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 import traceback
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -869,8 +870,9 @@ class App:
 
     def go_to(self, page):
         """Clicks a page at the side."""
+        # By where the name begins: with a larger "UI scale" the side is wider.
         side = wait(f"{page} at the side", lambda: next((part for part in self.parts() if part.kind == "AXStaticText" and part.is_named(page)
-                                                       and part.is_shown and part.area[2] - part.around[0] < 300 * scale() and part.around[2] > part.area[2]), None))
+                                                       and part.is_shown and part.area[0] - part.around[0] < 150 * scale() and part.around[2] > part.area[2]), None))
         side.click()
         window = self.window(page)
         time.sleep(0.5)
@@ -993,6 +995,45 @@ def panel_for_files(t, before):
                  and window.size[1] > 80 * scale() and (window.process == t.app.process.pid or "panel" in window.program.lower())), None), 10)
     time.sleep(1.2)
     return panel
+
+
+@contextmanager
+def movement(t):
+    """The machines of GitHub have "Reduce motion" turned on, and then OddSnap does not move anything and has no flash. A
+    program asks for it when it starts, so this asks with a new one and starts OddSnap again."""
+    names = (("com.apple.universalaccess", "reduceMotion"), ("com.apple.Accessibility", "ReduceMotionEnabled"))
+    ask_macos = "from AppKit import NSWorkspace; print(int(NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion()))"
+    is_less = lambda: subprocess.run([sys.executable, "-c", ask_macos], capture_output=True, text=True).stdout.strip() != "0"
+
+    def to(value):
+        for domain, name in names:
+            subprocess.run(["defaults", "write", domain, name, "-bool", value], capture_output=True)
+        time.sleep(0.5)
+
+    if not is_less():
+        yield
+        return
+    to("false")
+    try:
+        if is_less():
+            raise Fail(f"{NOT_OURS}macOS allows no movement on this machine")
+        t.app.start(t.app.wanted)
+        t.page.to_front()
+        yield
+    finally:
+        to("true")
+        t.app.stop()
+
+
+def about_now():
+    """What a picture of the screen does not tell: the pointer, who has the keyboard, and whether the pointer is a window of
+    its own there. Then a picture could leave it out."""
+    system = AX.AXUIElementCreateSystemWide()
+    has_it = ask(ask(system, "AXFocusedApplication") or system, "AXFocusedUIElement")
+    found = [f"the pointer is at {pointer()}", f"the program with the keyboard is {front()}",
+             f"the part with it is {Part(has_it, '', (0, 0, 0, 0)) if has_it is not None else None}"]
+    high = [(one.program, one.title, one.level, one.area) for one in windows_of() if one.level > 1000 or one.title == "Cursor"]
+    return "\n".join([*found, f"windows above everything: {high}"])
 
 
 # Before the first check
@@ -1119,11 +1160,15 @@ def run_all(bundle, out, only=None):
                 raise Fail("OddSnap wrote down: " + " | ".join(bad))
         except Exception as error:
             why = f"{error}" if isinstance(error, Fail) else traceback.format_exc()
+        try:
+            now = about_now() if why else ""
+        except Exception as error:
+            now = f"{error!r}"
         name = f"{n:03}-{re.sub(r'[^a-z0-9]+', '-', one.name.lower())[:60]}"
         try:
             screen().save(out / f"{name}.jpg", quality=80)
             if why:
-                (out / f"{name}.txt").write_text(f"{why}\n\n" + "\n".join(map(repr, app.windows() + app.parts())) + "\n\n" + tools.new_log()[-6000:], encoding="utf-8")
+                (out / f"{name}.txt").write_text(f"{why}\n\n{now}\n\n" + "\n".join(map(repr, app.windows() + app.parts())) + "\n\n" + tools.new_log()[-6000:], encoding="utf-8")
         except Exception as error:
             print("     no picture:", error)
         let_go()

@@ -66,6 +66,8 @@ pub struct ViewParts {
     card: RefCell<Option<Card>>,
     high: Cell<f64>,
     selecting: Cell<bool>,
+    /// The keys are for this one.
+    is_current: Cell<bool>,
     /// Has no picture yet.
     is_waiting: Cell<bool>,
 }
@@ -128,6 +130,12 @@ define_class!(
                 with_history(|window, history| menu = history.menu_of(window, &key));
                 menu
             })
+        }
+
+        /// The keyboard is in the whole list, so a screen reader has to be told for which card it is.
+        #[unsafe(method(isAccessibilityFocused))]
+        fn is_focused(&self) -> bool {
+            self.ivars().is_current.get()
         }
 
         #[unsafe(method(accessibilityPerformPress))]
@@ -445,6 +453,7 @@ impl CardView {
 
     /// `is_current` is the one that the keys are for.
     pub fn mark(&self, is_selecting: bool, is_selected: bool, is_current: bool) {
+        self.ivars().is_current.set(is_current);
         let Some(parts) = self.ivars().parts.get() else { return };
         if let (Some(ring), Some(chosen)) = (&parts.ring, &parts.chosen) {
             ring.setHidden(!is_selected && !is_current);
