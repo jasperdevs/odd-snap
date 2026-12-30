@@ -55,6 +55,13 @@ public static class CaptureOutputService
         return CaptureImageFormat.Png;
     }
 
+    /// <summary>The same for a picture of this size: a long scrolling capture does not fit in a WebP file.</summary>
+    public static CaptureImageFormat ForNewCapture(CaptureImageFormat chosen, Size size)
+    {
+        chosen = ForNewCapture(chosen);
+        return chosen == CaptureImageFormat.Webp && !WebpCodec.CanHold(size) ? CaptureImageFormat.Png : chosen;
+    }
+
     /// <summary>Whether a file can be written again in its own format.</summary>
     public static bool CanReplace(string path) => FormatOf(path) is not null;
 

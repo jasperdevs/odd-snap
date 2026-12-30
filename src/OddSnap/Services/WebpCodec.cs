@@ -11,6 +11,9 @@ namespace OddSnap.Services;
 /// </summary>
 internal static partial class WebpCodec
 {
+    /// <summary>The format has no room for longer pictures.</summary>
+    public static bool CanHold(Size size) => Math.Max(size.Width, size.Height) <= 16_383;
+
     public static bool IsWebp(string path) => Path.GetExtension(path).Equals(".webp", StringComparison.OrdinalIgnoreCase);
 
     public static void Write(Bitmap bitmap, Stream output)

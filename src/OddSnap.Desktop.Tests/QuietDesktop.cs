@@ -64,7 +64,7 @@ internal sealed class QuietDesktop : IDesktop
     public bool IsKeyDown(uint key) => false;
     public bool CanScrollWheel => true;
 
-    public void ScrollWheel(int amount) { }
+    public void ScrollWheel(int amount, bool sideways = false) { }
     public IScreenStream OpenStream(Rectangle area, bool pointer) => throw new NotSupportedException();
     public IReadOnlyList<Rectangle> GetWindowParts(nint window, Point point) => [];
     public IDisposable KeepAwake(string reason) => new Nothing();

@@ -30,10 +30,10 @@ public sealed class ScrollStitcherTests : IDisposable
     [Fact]
     public void AWidePageMayNotGetAsTallAsANarrowOne()
     {
-        Assert.Equal(ScrollStitcher.LongestPage, ScrollStitcher.MaxHeightFor(800, 600));
-        Assert.True(ScrollStitcher.MaxHeightFor(7_680, 1_000) < ScrollStitcher.LongestPage);
+        Assert.Equal(ScrollStitcher.LongestPage, ScrollStitcher.MaxLengthFor(800, 600));
+        Assert.True(ScrollStitcher.MaxLengthFor(7_680, 1_000) < ScrollStitcher.LongestPage);
         // Never less than what is on the screen already.
-        Assert.Equal(4_000, ScrollStitcher.MaxHeightFor(200_000, 4_000));
+        Assert.Equal(4_000, ScrollStitcher.MaxLengthFor(200_000, 4_000));
     }
 
     [Fact]
@@ -41,11 +41,11 @@ public sealed class ScrollStitcherTests : IDisposable
     {
         using var stitcher = new ScrollStitcher(Frame(0));
         var last = ScrollStitcher.Result.Added;
-        for (int scroll = 12; scroll < 4_000 && last != ScrollStitcher.Result.Full && stitcher.Height < 2_000; scroll += 12)
+        for (int scroll = 12; scroll < 4_000 && last != ScrollStitcher.Result.Full && stitcher.Length < 2_000; scroll += 12)
             last = stitcher.Add(Frame(scroll));
         using var page = stitcher.Finish();
-        Assert.Equal(stitcher.Height, page.Height);
-        Assert.True(page.Height <= stitcher.MaxHeight);
+        Assert.Equal(stitcher.Length, page.Height);
+        Assert.True(page.Height <= stitcher.MaxLength);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class ScrollStitcherTests : IDisposable
         using var stitcher = new ScrollStitcher(Frame(0, caret: true));
         Assert.Equal(ScrollStitcher.Result.NoChange, stitcher.Add(Frame(0, caret: false)));
         Assert.Equal(ScrollStitcher.Result.NoChange, stitcher.Add(Frame(0, caret: true)));
-        Assert.Equal(View, stitcher.Height);
+        Assert.Equal(View, stitcher.Length);
     }
 
     [Fact]
@@ -88,9 +88,9 @@ public sealed class ScrollStitcherTests : IDisposable
     {
         using var stitcher = new ScrollStitcher(Frame(0));
         Assert.Equal(ScrollStitcher.Result.Added, stitcher.Add(Frame(100)));
-        int height = stitcher.Height;
+        int height = stitcher.Length;
         Assert.Equal(ScrollStitcher.Result.NoMatch, stitcher.Add(Frame(900))); // more than a whole screen
-        Assert.Equal(height, stitcher.Height);
+        Assert.Equal(height, stitcher.Length);
         Assert.Equal(ScrollStitcher.Result.Added, stitcher.Add(Frame(250))); // back within reach
     }
 

@@ -174,8 +174,11 @@ public sealed class ReportedIssueRegressionTests : IDisposable
     [InlineData(Keys.Enter, ScrollingCaptureMode.Manual, "Finish")]
     [InlineData(Keys.Space, ScrollingCaptureMode.Manual, "CaptureFrame")]
     [InlineData(Keys.Space, ScrollingCaptureMode.Automatic, "None")]
-    [InlineData(Keys.Down, ScrollingCaptureMode.Automatic, "ScrollDown")]
-    [InlineData(Keys.Down, ScrollingCaptureMode.Manual, "ScrollDown")]
+    [InlineData(Keys.Down, ScrollingCaptureMode.Automatic, "Scroll")]
+    [InlineData(Keys.Down, ScrollingCaptureMode.Manual, "Scroll")]
+    [InlineData(Keys.Up, ScrollingCaptureMode.Automatic, "Scroll")]
+    [InlineData(Keys.Left, ScrollingCaptureMode.Automatic, "Scroll")]
+    [InlineData(Keys.Right, ScrollingCaptureMode.Automatic, "Scroll")]
     public void Issue65_ScrollingCaptureCommandsAreUnambiguous(
         Keys key,
         ScrollingCaptureMode mode,
@@ -185,9 +188,9 @@ public sealed class ReportedIssueRegressionTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ScrollingCaptureMode.Automatic, 0, "Hold \u2193 to scroll, or scroll slowly")]
+    [InlineData(ScrollingCaptureMode.Automatic, 0, "Hold \u2191\u2193\u2190\u2192 to scroll, or scroll slowly")]
     [InlineData(ScrollingCaptureMode.Manual, 0, "Scroll, then capture a frame")]
-    [InlineData(ScrollingCaptureMode.Automatic, 1, "Hold \u2193 to scroll, or scroll slowly")]
+    [InlineData(ScrollingCaptureMode.Automatic, 1, "Hold \u2191\u2193\u2190\u2192 to scroll, or scroll slowly")]
     [InlineData(ScrollingCaptureMode.Manual, 3, "3 frames")]
     public void Issue65_ScrollingCaptureStatusExplainsWhatToDo(
         ScrollingCaptureMode mode,

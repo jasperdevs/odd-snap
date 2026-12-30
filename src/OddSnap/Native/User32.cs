@@ -119,11 +119,15 @@ internal static partial class User32
     [LibraryImport("user32.dll")]
     private static partial void mouse_event(uint flags, int x, int y, int data, nint extraInfo);
 
-    /// <summary>Turns the mouse wheel by <paramref name="amount"/>: 120 is one notch, negative is down. Goes to what is under the pointer.</summary>
     /// <summary>Not every system the app runs on lets it scroll other programs.</summary>
     public static bool CanScrollWheel => true;
 
-    public static void ScrollWheel(int amount) => mouse_event(0x0800, 0, 0, amount, 0); // MOUSEEVENTF_WHEEL
+    /// <summary>Turns the mouse wheel by <paramref name="amount"/>: 120 is one notch, negative is down, or right. Goes to what is under the pointer.</summary>
+    public static void ScrollWheel(int amount, bool sideways = false)
+    {
+        const uint wheel = 0x0800, horizontalWheel = 0x1000; // that one turns the other way
+        mouse_event(sideways ? horizontalWheel : wheel, 0, 0, sideways ? -amount : amount, 0);
+    }
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -135,8 +135,8 @@ public interface IDesktop
     /// <summary>Whether <see cref="ScrollWheel"/> reaches other programs.</summary>
     bool CanScrollWheel { get; }
 
-    /// <summary>Turns the mouse wheel over whatever is under the pointer: 120 is one notch, negative is down. Less than a notch adds up.</summary>
-    void ScrollWheel(int amount);
+    /// <summary>Turns the mouse wheel over whatever is under the pointer: 120 is one notch, negative is down, or right. Less than a notch adds up.</summary>
+    void ScrollWheel(int amount, bool sideways = false);
 
     /// <summary>For many pictures of the same area in a row.</summary>
     /// <param name="pointer">Whether the pointer should be in them, see <see cref="IScreenStream.HasPointer"/>.</param>

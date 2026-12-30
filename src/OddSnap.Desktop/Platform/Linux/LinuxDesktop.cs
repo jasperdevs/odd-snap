@@ -720,12 +720,14 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     public bool CanScrollWheel => !_isWayland;
 
     private int _turned;
+    private bool _turnedSideways;
 
-    public void ScrollWheel(int amount) => _x.Use(() =>
+    public void ScrollWheel(int amount, bool sideways = false) => _x.Use(() =>
     {
         const int notch = 120;
-        _turned = Math.Sign(_turned) == -Math.Sign(amount) ? amount : _turned + amount;
-        uint button = amount > 0 ? 4u : 5u;
+        _turned = Math.Sign(_turned) == -Math.Sign(amount) || sideways != _turnedSideways ? amount : _turned + amount;
+        _turnedSideways = sideways;
+        uint button = (amount > 0 ? 4u : 5u) + (sideways ? 2u : 0u); // up, down, left, right
         for (; Math.Abs(_turned) >= notch; _turned -= Math.Sign(_turned) * notch)
         {
             XTestFakeButtonEvent(_x.Display, button, 1, 0);

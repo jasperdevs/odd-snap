@@ -47,6 +47,17 @@ public sealed class WebpCodecTests
         }
     }
 
+    [Theory]
+    [InlineData(800, 16_383, CaptureImageFormat.Webp)]
+    [InlineData(800, 16_384, CaptureImageFormat.Png)]
+    [InlineData(40_000, 600, CaptureImageFormat.Png)]
+    public void ACaptureTooLongForWebpIsKeptAsPng(int width, int height, CaptureImageFormat expected)
+    {
+        NativePart.PictureLibrary.Ensure();
+        Assert.Equal(expected, CaptureOutputService.ForNewCapture(CaptureImageFormat.Webp, new Size(width, height)));
+        Assert.Equal(CaptureImageFormat.Jpeg, CaptureOutputService.ForNewCapture(CaptureImageFormat.Jpeg, new Size(width, height)));
+    }
+
     [Fact]
     public void EveryFormatHasItsExtension()
     {
