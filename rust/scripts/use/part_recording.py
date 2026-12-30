@@ -466,10 +466,12 @@ def _(t):
     drag(left + 8, (top + bottom) // 2, left + 208, (top + bottom) // 2 + 300)
     there = bar(t.app).area
     true(f"it moved from {left, top} to {there}", abs(there[0] - left - 200) <= 2 and abs(there[1] - top - 300) <= 2)
-    there = middle_of(t.app)
+    # The text gets longer. The buttons stay, so a second click in the same place is no other button.
+    there = t.app.part("Pause").area
     t.app.press("Pause")
-    t.app.part("Resume")
-    stays("where it is after Pause", t.app, there)
+    same("where Resume is after Pause", t.app.part("Resume").area, there)
+    time.sleep(1)
+    same("and later", t.app.part("Resume").area, there)
     t.app.press("Stop")
     saved(t)
 
