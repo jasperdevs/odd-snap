@@ -10,7 +10,7 @@ use windows::Win32::Foundation::{DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, E_NOINTERFA
 use windows::Win32::System::Com::{IDataObject, DVASPECT_CONTENT, FORMATETC, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
 use windows::Win32::System::Ole::*;
 use windows::Win32::System::SystemServices::{MK_LBUTTON, MK_MBUTTON, MK_RBUTTON, MODIFIERKEYS_FLAGS};
-use windows::Win32::UI::Shell::{BHID_DataObject, IShellItem, SHCreateItemFromParsingName};
+use windows::Win32::UI::Shell::{BHID_DataObject, IDataObjectAsyncCapability, IShellItem, SHCreateItemFromParsingName};
 use windows_sys::Win32::Foundation::GlobalFree;
 use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows_sys::Win32::UI::WindowsAndMessaging::{LoadCursorW, SetCursor, IDC_HAND};
@@ -37,7 +37,9 @@ impl Drop for Ole {
 /// Call it while the left button is down. It waits until the button is let go, and other messages are still handled
 /// meanwhile, so nothing may be borrowed. False when it was dropped nowhere.
 pub fn start(path: &Path, picture: Option<&Image>) -> std::result::Result<bool, String> {
-    let _ole = Ole::open();
+    // For good: Explorer can still copy, or ask about a file with the same name, when this is done.
+    thread_local!(static OLE: Ole = Ole::open());
+    OLE.with(|_| {});
     let data = data(path, picture).map_err(|error| error.message())?;
     let mut effect = DROPEFFECT_NONE;
     // SAFETY: both objects live until the call is done.
@@ -54,6 +56,11 @@ fn data(path: &Path, picture: Option<&Image>) -> Result<IDataObject> {
         let file: IShellItem = SHCreateItemFromParsingName(&path, None)?;
         file.BindToHandler(None, &BHID_DataObject)?
     };
+    // Otherwise OddSnap stands still until Explorer has copied it, also while that asks something.
+    // SAFETY: only a switch of the object.
+    if let Ok(later) = data.cast::<IDataObjectAsyncCapability>() {
+        let _ = unsafe { later.SetAsyncMode(true) };
+    }
     if let Some(picture) = picture {
         put(&data, CF_DIB, &picture.dib())?;
     }
@@ -174,6 +181,9 @@ mod tests {
         let path = std::env::temp_dir().join(format!("oddsnap-drag-{}.png", std::process::id()));
         std::fs::write(&path, picture.png().unwrap()).unwrap();
         let both = data(&path, Some(&picture)).unwrap();
+
+        // Nobody has to wait until the other app is done with it.
+        assert!(unsafe { both.cast::<IDataObjectAsyncCapability>().unwrap().GetAsyncMode() }.unwrap().as_bool());
 
         // A header of 20 bytes, then names of two bytes per letter, and an empty one at the end.
         let list = bytes(&both, CF_HDROP).unwrap();

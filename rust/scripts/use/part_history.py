@@ -1342,6 +1342,9 @@ def _(t):
     window = t.app.window(SETTINGS)
     for n, (pause, pressed) in enumerate([(p, k) for p in (0, 0.05, 0.15) for k in (
             ("enter", "tab"), ("esc", "tab", "tab"), ("tab", "tab", "tab", "tab"), ("esc", "shift+tab", "shift+tab"), ("enter", "down", "enter"), ("tab", "enter", "tab", "space"))]):
+        # The keys can have gone to another page.
+        if not wait_or_not(lambda: cards(t), 2):
+            open_page(t)
         do(t, wait("a card", lambda: cards(t))[0], "Delete")
         if n % 2:
             asks(t, "Delete capture?")

@@ -967,6 +967,7 @@ def _(t):
         button.click(times=2)
         says(t, "Installing FFmpeg", "This can take a minute. You can keep working.")
         time.sleep(1.2)
+        same("stopped by the second click", programs.stopped, [])
         row_label(t, "FFmpeg", "Cancel")
         same("installs", programs.installs(), [["install", "--id", FFMPEG, "--exact", "--source", "winget", "--scope", "user", *ALL_QUIET]])
         same("stopped", programs.stopped, [])

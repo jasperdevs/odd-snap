@@ -503,6 +503,10 @@ def _(t):
 
 
 def clicks_anything(t, seed, seconds=360):
+    # A dialog for files can be given anything on the desktop.
+    for link in os.environ.get("GITHUB_ACTIONS") and {Path(os.environ[name]) / "Desktop" for name in ("USERPROFILE", "PUBLIC")} or ():
+        for file in link.glob("*.lnk"):
+            file.unlink(missing_ok=True)
     print("      seed", seed)
     dice = random.Random(seed)
     w, h = monitor()
@@ -573,6 +577,9 @@ def clicks_anything(t, seed, seconds=360):
         time.sleep(1.5)
         if t.app.calm():
             break
+    else:
+        others = [(window.title, window.kind) for window in windows_of() if window.kind in ("OperationStatusWindow", "#32770")]
+        raise Fail(f"its windows do not close: {t.app.windows()}; others ask: {others}; it does this: {crash.now(t.app.process.pid)}")
     # The clicks can have made the page small, or closed it.
     other = None if t.page.window else Page("pattern")
     page = other or t.page

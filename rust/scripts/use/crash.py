@@ -78,7 +78,25 @@ class Names:
         return f"{short}!{name}+{off.value:x}" if off.value < 0x400 else f"{short}+{address - module[0]:x}"
 
 
-def read(file, most=70):
+def now(process):
+    """What a program does that still runs. Only its first thread, the one with the windows."""
+    FOLDER.mkdir(exist_ok=True)
+    file, kernel = FOLDER / "now.mdmp", ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = kernel.CreateFileW.restype = ctypes.c_void_p
+    kernel.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p]
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    write = ctypes.WinDLL("dbghelp", use_last_error=True).MiniDumpWriteDump
+    write.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    opened, to = kernel.OpenProcess(0x1F0FFF, False, process), kernel.CreateFileW(str(file), 0x40000000, 0, None, 2, 0x80, None)
+    worked = write(opened, process, to, 0, None, None, None)
+    why = ctypes.get_last_error()
+    kernel.CloseHandle(to), kernel.CloseHandle(opened)
+    said = read(file, is_first=True) if worked else f"no picture of it: {why & 0xFFFFFFFF:08X}"
+    file.unlink(missing_ok=True)
+    return said
+
+
+def read(file, most=70, is_first=False):
     """What was on the stack of the thread that broke, or of all when none did: the last call first, then what is there most often."""
     data = pathlib.Path(file).read_bytes()
     count, place = struct.unpack_from("<II", data, 8)
@@ -99,7 +117,7 @@ def read(file, most=70):
     at = streams[THREADS]
     for n in range(struct.unpack_from("<I", data, at)[0]):
         number, _, _, _, _, start, size, place = struct.unpack_from("<IIIIQQII", data, at + 4 + 48 * n)
-        if broken not in (None, number):
+        if broken not in (None, number) or is_first and n:
             continue
         stack = struct.unpack_from(f"<{size // 8}Q", data, place)
         calls = [name for name in map(names.of, stack) if name]

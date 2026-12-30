@@ -748,8 +748,8 @@ Not counted above. Copy them only on purpose.
 - [x] Once dragged it stays there (Capture/CaptureControlBar.cs:167; W/M/L) seen: W/L
 - [~] Button texts go away when the bar is too wide (Capture/CaptureControlBar.cs:183; W/M/L)
 - [x] Its width does not jump with every number (Capture/CaptureControlBar.cs:213; W/M/L) seen: L
-- [x] Tab and arrows choose a button, with a ring around it (Capture/CaptureControlBar.cs:420; W/M/L) seen: W
-- [x] Enter or Space presses the chosen button (Capture/CaptureControlBar.cs:437; W/M/L) seen: W
+- [x] Tab and arrows choose a button, with a ring around it (Capture/CaptureControlBar.cs:420; W/M/L) seen: W/L
+- [x] Enter or Space presses the chosen button (Capture/CaptureControlBar.cs:437; W/M/L) seen: W/L
 - [x] A button only acts when the mouse goes up on it (Capture/CaptureControlBar.cs:406; W/M/L) seen: W/L
 - [x] Tooltips show the key (Capture/CaptureControlBar.cs:375; W/M/L) seen: L
 - [x] Screen readers can read it (Capture/CaptureControlBar.cs:95; W/M/L) seen: W/L
@@ -4044,7 +4044,7 @@ Not counted above. Copy them only on purpose.
 - [-] Text is dragged when there is no file (OddSnap.Toolkit/Wpf/DragDrop.cs:89; M/L)
 - [-] Files, text and pictures can be dropped on a window (OddSnap.Toolkit/Wpf/DragDrop.cs:106; M/L)
 - [-] Files can be dropped on capture windows too (OddSnap.Toolkit/Forms/Form.cs:878; M/L)
-- [~] The pointer shows where dropping is not possible (OddSnap.Toolkit/Wpf/DragDrop.cs:145; M/L)
+- [x] The pointer shows where dropping is not possible (OddSnap.Toolkit/Wpf/DragDrop.cs:145; M/L) seen: L
 - [~] A drag starts after 4 pixels (OddSnap.Toolkit/Wpf/Window.cs:587; M/L)
 
 ### Right to left

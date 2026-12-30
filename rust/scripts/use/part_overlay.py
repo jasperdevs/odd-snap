@@ -135,10 +135,14 @@ class Windows:
 
 def bring(handle):
     """To the front, as Page.to_front does it."""
-    user32.keybd_event(0x87, 0, 0, 0)
-    user32.keybd_event(0x87, 0, 2, 0)
-    user32.SetForegroundWindow(handle)
-    time.sleep(0.4)
+    for _ in range(3):
+        user32.keybd_event(0x87, 0, 0, 0)
+        user32.keybd_event(0x87, 0, 2, 0)
+        user32.SetForegroundWindow(handle)
+        time.sleep(0.4)
+        # Windows can say no while the one before is still going away.
+        if front() == handle:
+            break
     same("the window in front", front(), handle)
 
 

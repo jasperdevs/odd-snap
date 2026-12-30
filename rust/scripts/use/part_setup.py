@@ -969,7 +969,8 @@ def _(t):
         before = told(text)
         t.app.start(READY | {"ShowNewsAfterUpdate": True, "LastNewsSeen": "v0.1.0"})
         time.sleep(4)
-        same("messages when there is news", told(text) - before, 0)
+        # Windows can have forgotten older ones meanwhile.
+        true(f"messages when there is news: {told(text) - before}", told(text) <= before)
     t.app.start(READY)
     t.app.quit()
     try:

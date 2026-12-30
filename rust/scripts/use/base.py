@@ -470,10 +470,13 @@ class App:
         self.launch(*arguments)
 
     def launch(self, *arguments):
+        starts = self.log().count("perf.startup")
         self.process = subprocess.Popen([self.program, *arguments], env=os.environ | {"ODDSNAP_IN_PICTURES": "1"})
         wait("the icon by the clock", self.tray_window, 20)
         wait("it answers", self.answers, 20)
         time.sleep(0.7)
+        # On a slow computer it has no shortcuts yet. Not everywhere it writes this down.
+        wait_or_not(lambda: self.log().count("perf.startup") > starts, 2)
 
     def restart(self):
         """As it is after signing in again. Its own way out, so that everything is written."""

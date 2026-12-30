@@ -104,7 +104,7 @@ pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> Ex
     let is_apart = settings.is_some() || made_up;
     let Ok(program) = Program::find(settings) else { return ExitCode::FAILURE };
     if is_apart {
-        return windows_app::run(program, None, false, made_up, |_| {});
+        return windows_app::run(program, Asked::from_arguments(arguments), false, made_up, |_| {});
     }
     let normal = match start(&program.copy, arguments) {
         Start::Hook(hook) => {

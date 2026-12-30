@@ -15,6 +15,7 @@ import pythoncom
 import win32com.client
 import win32com.server.util
 import win32print
+from win32com.shell import shell, shellcon
 from PIL import BmpImagePlugin
 
 from base import *
@@ -1207,6 +1208,43 @@ def _(t):
         wait("the drop", lambda: drop.dropped == 3)
         gone(window, 3)
         same("the file stays as it was", file.read_bytes(), before)
+
+
+@seen("a drop that Explorer asks about", "Dragging more than 5 px takes the file out into another app, as a copy")
+def _(t):
+    # The desktop has a file with that name already. OddSnap goes on while Explorer asks what to do.
+    window = shoot(t)
+    file = t.file()
+    there = Path(shell.SHGetKnownFolderPath(shellcon.FOLDERID_Desktop)) / file.name
+    there.write_bytes(b"the older one")
+    asks = lambda: next((one for one in windows_of() if one.kind == "OperationStatusWindow"), None)
+    try:
+        win32gui.ShowWindow(t.page.window, win32con.SW_MINIMIZE)
+        time.sleep(1)
+        drag(*window.middle, 900, 480, steps=20)
+        question = wait("Explorer asks", asks, 15)
+        time.sleep(1)
+        t.app.capture()
+        keys("esc")
+        t.app.no_overlay()
+        t.app.run("settings")
+        settings = t.app.window(SETTINGS)
+        win32gui.PostMessage(settings.handle, win32con.WM_CLOSE, 0, 0)
+        gone(settings)
+        true("it still asks", asks())
+        # Its answer comes much later, and the file is still given then.
+        user32.SetForegroundWindow(question.handle)
+        time.sleep(0.5)
+        keys("enter")
+        wait("the new one took its place", lambda: there.read_bytes() == file.read_bytes(), 10)
+    finally:
+        for _ in range(3):
+            if asks():
+                win32gui.PostMessage(asks().handle, win32con.WM_CLOSE, 0, 0)
+                time.sleep(0.5)
+        there.unlink(missing_ok=True)
+        win32gui.ShowWindow(t.page.window, win32con.SW_SHOWMAXIMIZED)
+        t.page.to_front()
 
 
 @seen("dragging one that is no file", "An unsaved picture is dragged as a temporary PNG", "The temporary file is deleted when the preview closes", settings={"SaveToFile": False, "SaveHistory": False})

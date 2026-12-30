@@ -801,9 +801,9 @@ def pick_language(t, parts, now, text):
     button = next((part for part in parts if part.name == name and BUTTON(part) and part.is_shown), None)
     true(f"{name} is on the page", button)
     button.click()
-    time.sleep(0.4)
+    time.sleep(0.6)
     write(text, 0.004)
-    time.sleep(0.25)
+    time.sleep(0.5)
     keys("enter")
 
 
