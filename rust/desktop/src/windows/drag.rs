@@ -1,6 +1,7 @@
 //! Dragging a capture out of its preview into another app.
 
 use oddsnap_core::image::Image;
+use std::cell::Cell;
 use std::ffi::c_void;
 use std::path::Path;
 use std::ptr::null_mut;
@@ -10,7 +11,7 @@ use windows::Win32::Foundation::{DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, E_NOINTERFA
 use windows::Win32::System::Com::{IDataObject, DVASPECT_CONTENT, FORMATETC, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
 use windows::Win32::System::Ole::*;
 use windows::Win32::System::SystemServices::{MK_LBUTTON, MK_MBUTTON, MK_RBUTTON, MODIFIERKEYS_FLAGS};
-use windows::Win32::UI::Shell::{BHID_DataObject, IDataObjectAsyncCapability, IShellItem, SHCreateItemFromParsingName};
+use windows::Win32::UI::Shell::{BHID_DataObject, IShellItem, SHCreateItemFromParsingName};
 use windows_sys::Win32::Foundation::GlobalFree;
 use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows_sys::Win32::UI::WindowsAndMessaging::{LoadCursorW, SetCursor, IDC_HAND};
@@ -37,15 +38,110 @@ impl Drop for Ole {
 /// Call it while the left button is down. It waits until the button is let go, and other messages are still handled
 /// meanwhile, so nothing may be borrowed. False when it was dropped nowhere.
 pub fn start(path: &Path, picture: Option<&Image>) -> std::result::Result<bool, String> {
-    // For good: Explorer can still copy, or ask about a file with the same name, when this is done.
-    thread_local!(static OLE: Ole = Ole::open());
-    OLE.with(|_| {});
+    let _ole = Ole::open();
+    // The other app still has the one before.
+    let Some(_awake) = Awake::keep() else { return Ok(false) };
     let data = data(path, picture).map_err(|error| error.message())?;
     let mut effect = DROPEFFECT_NONE;
     // SAFETY: both objects live until the call is done.
     let result = unsafe { DoDragDrop(&data, &Source::make(), DROPEFFECT_COPY, &mut effect) };
     result.ok().map_err(|error| error.message())?;
     Ok(result == DRAGDROP_S_DROP && effect != DROPEFFECT_NONE)
+}
+
+/// An app that gets a file can take its time: Explorer asks what to do when there is one with that name, and only answers
+/// after that. As long as this lives, OddSnap goes on meanwhile.
+struct Awake(*mut c_void);
+
+thread_local!(static IS_AWAKE: Cell<bool> = const { Cell::new(false) });
+
+/// `IMessageFilter`, by hand as below.
+#[repr(C)]
+struct WhileWaiting {
+    base: IUnknown_Vtbl,
+    comes_in: unsafe extern "system" fn(*mut c_void, u32, *mut c_void, u32, *const c_void) -> u32,
+    is_busy: unsafe extern "system" fn(*mut c_void, *mut c_void, u32, u32) -> u32,
+    message: unsafe extern "system" fn(*mut c_void, *mut c_void, u32, u32) -> u32,
+}
+
+#[link(name = "ole32")]
+extern "system" {
+    fn CoRegisterMessageFilter(new: *mut c_void, old: *mut *mut c_void) -> i32;
+}
+
+/// Shorter answers are no reason to do something else in between. In milliseconds.
+const SOON: u32 = 200;
+
+impl Awake {
+    const ID: GUID = GUID::from_u128(0x00000016_0000_0000_c000_000000000046);
+    const METHODS: WhileWaiting = WhileWaiting {
+        base: IUnknown_Vtbl { QueryInterface: Self::query, AddRef: Self::count, Release: Self::count },
+        comes_in: Self::comes_in,
+        is_busy: Self::is_busy,
+        message: Self::message,
+    };
+
+    /// None while there is one already.
+    fn keep() -> Option<Self> {
+        static METHODS: WhileWaiting = Awake::METHODS;
+        static FILTER: &WhileWaiting = &METHODS;
+        if IS_AWAKE.replace(true) {
+            return None;
+        }
+        let mut before = null_mut();
+        // SAFETY: the object is there as long as the program. The one before comes back in drop.
+        unsafe { CoRegisterMessageFilter((&raw const FILTER).cast_mut().cast(), &mut before) };
+        Some(Self(before))
+    }
+
+    unsafe extern "system" fn query(this: *mut c_void, wanted: *const GUID, found: *mut *mut c_void) -> HRESULT {
+        if wanted.is_null() || found.is_null() {
+            return E_POINTER;
+        }
+        let is_it = *wanted == IUnknown::IID || *wanted == Self::ID;
+        *found = if is_it { this } else { null_mut() };
+        if is_it { S_OK } else { E_NOINTERFACE }
+    }
+
+    /// It is never freed.
+    unsafe extern "system" fn count(_: *mut c_void) -> u32 {
+        1
+    }
+
+    /// Calls of others are answered, as without this.
+    unsafe extern "system" fn comes_in(_: *mut c_void, _: u32, _: *mut c_void, _: u32, _: *const c_void) -> u32 {
+        0
+    }
+
+    /// Not again when the other app says that it is busy, as without this.
+    unsafe extern "system" fn is_busy(_: *mut c_void, _: *mut c_void, _: u32, _: u32) -> u32 {
+        u32::MAX
+    }
+
+    unsafe extern "system" fn message(_: *mut c_void, _: *mut c_void, waited: u32, _: u32) -> u32 {
+        const STOP: u32 = 0;
+        const LEAVE: u32 = 1;
+        const USUAL: u32 = 2;
+        if waited < SOON {
+            return USUAL;
+        }
+        // Nobody waits for the answer any more when OddSnap ends.
+        if super::events::handle_waiting() { LEAVE } else { STOP }
+    }
+}
+
+impl Drop for Awake {
+    fn drop(&mut self) {
+        let mut own = null_mut();
+        // SAFETY: the one before was given with a count of its own, which ends here.
+        unsafe {
+            CoRegisterMessageFilter(self.0, &mut own);
+            if !self.0.is_null() {
+                drop(IUnknown::from_raw(self.0));
+            }
+        }
+        IS_AWAKE.set(false);
+    }
 }
 
 /// The file as Explorer gives it, and the picture for apps that take no files.
@@ -56,11 +152,6 @@ fn data(path: &Path, picture: Option<&Image>) -> Result<IDataObject> {
         let file: IShellItem = SHCreateItemFromParsingName(&path, None)?;
         file.BindToHandler(None, &BHID_DataObject)?
     };
-    // Otherwise OddSnap stands still until Explorer has copied it, also while that asks something.
-    // SAFETY: only a switch of the object.
-    if let Ok(later) = data.cast::<IDataObjectAsyncCapability>() {
-        let _ = unsafe { later.SetAsyncMode(true) };
-    }
     if let Some(picture) = picture {
         put(&data, CF_DIB, &picture.dib())?;
     }
@@ -182,9 +273,6 @@ mod tests {
         std::fs::write(&path, picture.png().unwrap()).unwrap();
         let both = data(&path, Some(&picture)).unwrap();
 
-        // Nobody has to wait until the other app is done with it.
-        assert!(unsafe { both.cast::<IDataObjectAsyncCapability>().unwrap().GetAsyncMode() }.unwrap().as_bool());
-
         // A header of 20 bytes, then names of two bytes per letter, and an empty one at the end.
         let list = bytes(&both, CF_HDROP).unwrap();
         let start = u32::from_le_bytes(list[..4].try_into().unwrap()) as usize;
@@ -197,6 +285,20 @@ mod tests {
         assert!(bytes(&data(&path, None).unwrap(), CF_DIB).is_none());
         std::fs::remove_file(&path).unwrap();
         assert!(data(Path::new("C:\\not there\\a.png"), None).is_err());
+    }
+
+    #[test]
+    fn only_one_is_dragged_while_another_app_takes_its_time() {
+        let first = Awake::keep();
+        assert!(first.is_some() && Awake::keep().is_none());
+        drop(first);
+        assert!(Awake::keep().is_some());
+        let mut found = null_mut();
+        unsafe {
+            assert_eq!((Awake::query(null_mut(), &Awake::ID, &mut found), Awake::query(null_mut(), &IDataObject::IID, &mut found)), (S_OK, E_NOINTERFACE));
+            // The usual way for short waits.
+            assert_eq!(Awake::message(null_mut(), null_mut(), 0, 1), 2);
+        }
     }
 
     #[test]

@@ -1231,7 +1231,10 @@ def _(t):
             t.snap("nothing-asks")
             raise Fail(f"nothing asks; the file is {there.read_bytes()[:20]}, windows: {[(one.title, one.kind) for one in windows_of()]}") from None
         time.sleep(1)
-        t.app.capture()
+        try:
+            t.app.capture()
+        except Fail as why:
+            raise Fail(f"{why}; it does this: {crash.now(t.app.process.pid)}") from None
         keys("esc")
         t.app.no_overlay()
         t.app.run("settings")
@@ -1244,6 +1247,11 @@ def _(t):
         time.sleep(0.5)
         keys("enter")
         wait("the new one took its place", lambda: there.read_bytes() == file.read_bytes(), 10)
+        # And it goes on as after any drop.
+        gone(window, 8)
+        t.app.capture()
+        keys("esc")
+        t.app.no_overlay()
     finally:
         for _ in range(3):
             if asks():

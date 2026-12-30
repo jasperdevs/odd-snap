@@ -57,6 +57,23 @@ fn handle(message: &MSG) {
     }
 }
 
+/// What waits now, while the thread waits for something else. False when the program has to end.
+pub fn handle_waiting() -> bool {
+    // SAFETY: an ordinary message loop.
+    unsafe {
+        let mut message: MSG = std::mem::zeroed();
+        while PeekMessageW(&mut message, null_mut(), 0, 0, PM_REMOVE) != 0 {
+            if message.message == WM_QUIT {
+                // For the loop of the program.
+                PostQuitMessage(message.wParam as i32);
+                return false;
+            }
+            handle(&message);
+        }
+    }
+    true
+}
+
 /// Until `quit`.
 pub fn run() {
     // SAFETY: an ordinary message loop.
