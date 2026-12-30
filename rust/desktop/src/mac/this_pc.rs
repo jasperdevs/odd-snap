@@ -12,10 +12,10 @@ pub fn defaults() -> Retained<NSUserDefaults> {
     NSUserDefaults::standardUserDefaults()
 }
 
-/// macOS only asks once. After that it is a switch in its settings, so the page with that is shown.
-pub fn ask_or_show(asked: &NSString, page: &str, ask: impl FnOnce()) {
+/// macOS only asks once, or never for some things. After that it is a switch in its settings, so the page with that is shown.
+pub fn ask_or_show(asked: &NSString, never_asks: bool, page: &str, ask: impl FnOnce()) {
     let kept = defaults();
-    if kept.objectForKey(asked).is_some() {
+    if never_asks || kept.objectForKey(asked).is_some() {
         let page = format!("x-apple.systempreferences:com.apple.preference.security?{page}");
         if let Some(page) = NSURL::URLWithString(&NSString::from_str(&page)) {
             NSWorkspace::sharedWorkspace().openURL(&page);

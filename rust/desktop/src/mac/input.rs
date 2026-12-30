@@ -7,6 +7,7 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::{NSEvent, NSEventMask, NSEventType};
+use objc2_application_services::AXIsProcessTrusted;
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::*;
 use objc2_foundation::ns_string;
@@ -61,15 +62,17 @@ pub fn can_scroll() -> bool {
 
 /// macOS asks the user the first time, and scrolls nothing until it is allowed.
 ///
-/// The page for it was "Accessibility". In macOS 27.4 it is "System & App Protection Override", behind the same link, and
-/// "Accessibility" is another page, where OddSnap can never be. There the user can also allow it for chosen programs only.
-/// What macOS says to the question below is then not known, so it is tried in any case: what is not allowed does nothing.
+/// The page for it was "Accessibility". Since macOS 27.3 it is "System & App Protection Override", behind the same link, and
+/// "Accessibility" is another page, where OddSnap can never be. By what others report, macOS does not ask any more since
+/// then, it only puts OddSnap below the + of that page. The user can also allow it for chosen programs only. Then the first
+/// question below still says no and the second yes, so it is tried in any case: what is not allowed does nothing.
 pub fn scroll(amount: i32) {
     static REST: Mutex<f64> = Mutex::new(0.0);
     static HAS_ASKED: AtomicBool = AtomicBool::new(false);
-    if !CGPreflightPostEventAccess() {
+    // SAFETY: only a question.
+    if !CGPreflightPostEventAccess() && !unsafe { AXIsProcessTrusted() } {
         if !HAS_ASKED.swap(true, Ordering::SeqCst) {
-            ask_or_show(ns_string!("AskedToScroll"), "Privacy_Accessibility", || {
+            ask_or_show(ns_string!("AskedToScroll"), objc2::available!(macos = 27.3), "Privacy_Accessibility", || {
                 CGRequestPostEventAccess();
             });
         }

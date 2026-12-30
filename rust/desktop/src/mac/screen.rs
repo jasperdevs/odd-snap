@@ -55,7 +55,7 @@ pub fn can_capture() -> bool {
 }
 
 pub fn ask_to_capture() {
-    ask_or_show(ns_string!("AskedForScreen"), "Privacy_ScreenCapture", || {
+    ask_or_show(ns_string!("AskedForScreen"), false, "Privacy_ScreenCapture", || {
         CGRequestScreenCaptureAccess();
     });
 }
