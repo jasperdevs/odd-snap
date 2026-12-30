@@ -823,11 +823,12 @@ def _(t):
         time.sleep(1)
         count = lambda: sorted((part for part in t.app.parts() if part.kind == "list item" and part.is_shown and 150 < part.right - part.left < 230), key=lambda part: part.top)
         texts = []
+        wait(f"the pages in {language}", lambda: len(count()) > 8)
         for n in range(len(count())):
             count()[n].click()
             time.sleep(0.6)
             texts += [text for part in t.app.parts() for text in (part.name, part.value or "")]
-        true(f"there are digits in {language}", sum(bool(re.search("[0-9]", text)) for text in texts) > 10)
+        true(f"there are digits in {language}, {len(texts)} texts", sum(bool(re.search("[0-9]", text)) for text in texts) > 10)
         same(f"other digits in {language}", [text for text in texts if any(letter.isdigit() and letter not in "0123456789\u00b2\u00b3" for letter in text)], [])
         win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
 

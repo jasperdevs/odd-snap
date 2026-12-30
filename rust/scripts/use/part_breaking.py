@@ -499,13 +499,16 @@ def _(t):
 
 @check("six minutes of clicking and typing anything")
 def _(t):
-    seed = int(time.time())
+    clicks_anything(t, int(time.time()))
+
+
+def clicks_anything(t, seed, seconds=360):
     print("      seed", seed)
     dice = random.Random(seed)
     w, h = monitor()
     words = ("capture", "fullscreen", "window", "last", "copy", "text", "color", "scan", "scroll", "gif", "pin", "toolbar", "recent", "history", "paste", "pin-copied", "settings")
     some_keys = ("esc", "enter", "tab", "space", "delete", "left", "down", "a", "r", "t", "x", "n", "ctrl+z", "ctrl+y", "ctrl+c", "ctrl+v", "ctrl+a", "ctrl+s", "ctrl+d", "shift+tab", "home")
-    done, end = [], time.time() + 360
+    done, end = [], time.time() + seconds
     while time.time() < end:
         what = dice.choice(("word", "click", "click", "drag", "drag", "key", "key", "key", "part", "part", "right", "wheel", "icon"))
         if what == "word":
@@ -533,7 +536,8 @@ def _(t):
             wheel(how)
         else:
             how = dice.choice(("left", "right", "middle"))
-            t.app.tray_click(how)
+            if t.app.is_running():
+                t.app.tray_click(how)
         done.append(f"{what} {how}")
         time.sleep(dice.choice((0, 0.05, 0.2, 0.5)))
         if len(done) % 10 == 0:
@@ -552,7 +556,7 @@ def _(t):
             if t.app.is_running() and took > 10:
                 raise Fail(f"it hangs for {took:.0f} s, {slow}, after {done[-25:]}")
         if not t.app.is_running():
-            raise Fail(f"it ended after {done[-25:]}")
+            raise Fail(f"{t.app.how_it_ended()} after {done[-25:]}")
     print("     ", len(done), "things done")
     let_go()
     for _ in range(4):

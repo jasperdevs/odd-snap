@@ -1558,7 +1558,9 @@ def _(t):
     has = [camera_in(picture[240:]) is not None for picture in found]
     if has[0]:
         # It can be so fast that there is nothing to wait for.
-        true("the first pictures are with it, and all others", all(has))
+        for n in (0, 1, 2, 5, has.index(False) if False in has else -1):
+            Image.fromarray(numpy.asarray(found[n]).astype(numpy.uint8)).save(t.out / f"{t.number:03}-no-wait-{n}.jpg")
+        true(f"the first pictures are with it, and all others: {[n for n, one in enumerate(has) if not one]} of {len(has)} are not, {[camera_in(picture[240:]) for picture in found[:4]]}", all(has))
         return
     true(f"the first picture is without it: {has[:20]}", not has[0])
     true("the last one is with it", has[-1])

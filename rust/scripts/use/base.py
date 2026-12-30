@@ -497,6 +497,16 @@ class App:
     def is_running(self):
         return self.process is not None and self.process.poll() is None
 
+    def how_it_ended(self):
+        """0 is its own way out. What Windows wrote down says where it broke."""
+        code = self.process.poll() if self.process else None
+        if not code:
+            return f"it ended with {code}"
+        time.sleep(3)
+        asked = "*[System[Provider[@Name='Application Error' or @Name='Windows Error Reporting' or @Name='Application Hang'] and TimeCreated[timediff(@SystemTime) <= 60000]]]"
+        said = subprocess.run(["wevtutil", "qe", "Application", f"/q:{asked}", "/f:text", "/rd:true", "/c:3"], capture_output=True, text=True, errors="replace").stdout
+        return f"it broke with {code & 0xFFFFFFFF:08X}: {' '.join(said.split())[:1500]}"
+
     def run(self, *arguments, wait_for=True):
         """A command, as from a terminal."""
         started = subprocess.Popen([self.program, *arguments])
@@ -642,6 +652,8 @@ class App:
         return found[0] if found else None
 
     def tray_place(self):
+        if not self.is_running():
+            raise Fail(f"there is no icon, {self.how_it_ended()}")
         class Which(ctypes.Structure):
             _fields_ = [("size", wintypes.DWORD), ("window", wintypes.HWND), ("id", wintypes.UINT), ("guid", ctypes.c_ubyte * 16)]
 

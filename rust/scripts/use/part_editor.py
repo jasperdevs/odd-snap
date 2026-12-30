@@ -138,6 +138,7 @@ def editors(t):
 
 class Editor:
     """The editor with this picture. Places are counted in pixels of the picture."""
+    saved_at = 0
 
     def __init__(self, t, picture, start):
         self.t, self.picture = t, picture
@@ -299,6 +300,7 @@ class Editor:
     def save(self, count=1):
         keys("ctrl+s")
         wait("the editor closes after saving", self.is_gone, 12)
+        Editor.saved_at = time.time()
         self.file = self.t.file(count=count)
         with Image.open(self.file) as picture:
             picture.load()
@@ -329,6 +331,9 @@ def opened(t, picture=None, choices=None, look=None):
     """A copied picture in the editor."""
     ready(t, choices, look)
     picture = picture or flat()
+    if time.time() < Editor.saved_at + 2:
+        # What was saved is copied too, a moment after the editor is gone.
+        time.sleep(0.7)
     copy(picture)
     return Editor(t, picture, lambda: t.app.run("paste"))
 
@@ -1477,7 +1482,8 @@ def _(t):
     e = opened(t)
     typing(e, "first")
     keys("enter", "l")
-    true("L is a letter for tools again", e.is_on("Line"))
+    # The first text of all takes a moment.
+    wait("L is a letter for tools again", lambda: e.is_on("Line"), 3)
     typing(e, "wrong", 60, 200)
     keys("ctrl+a")
     write("second")

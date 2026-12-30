@@ -1640,7 +1640,8 @@ def _(t):
         click(middle, y, times=3)
         same("three clicks", chosen(), "first second third")
         time.sleep(0.6)
-        click(begins + 1, y)
+        # Left of the first letter. On it the cursor can also come behind it.
+        click(begins - 3, y)
         time.sleep(0.6)
         key_down("shift"), click(end + 20, y), key_up("shift")
         same("a click with Shift", chosen(), "first second third")

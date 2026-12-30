@@ -346,11 +346,16 @@ def _(t):
             before = screen(bar(t.app).area)
             near = lambda at, place: at is not None and abs(at - middle(place)) < 30
             # The window manager can give it to the page for a moment.
-            wait_or_not(lambda: getattr(x().get_input_focus().focus, "id", None) == bar(t.app).handle, 3)
+            had, until = [], time.time() + 3
+            while time.time() < until and (not had or had[-1] != bar(t.app).handle):
+                now = x().get_input_focus().focus
+                if not had or had[-1] != getattr(now, "id", now):
+                    had.append(getattr(now, "id", now))
+                time.sleep(0.004)
             keys("tab")
             time.sleep(0.2)
             has = x().get_input_focus().focus
-            true(f"a ring around Finish: {ringed(before)}; the keyboard is with {getattr(has, 'id', has)}, the bar is {bar(t.app).handle} and the page {t.page.window}", near(ringed(before), finish))
+            true(f"a ring around Finish: {ringed(before)}; the keyboard is with {getattr(has, 'id', has)}, the bar is {bar(t.app).handle} and the page {t.page.window}, before that {had}", near(ringed(before), finish))
             keys("right")
             time.sleep(0.2)
             true(f"a ring around Cancel: {ringed(before)}", near(ringed(before), cancel))

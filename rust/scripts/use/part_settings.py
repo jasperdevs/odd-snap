@@ -1275,6 +1275,8 @@ def _(t):
     layout, wrong = Layout(t), []
     for n in range(12):
         for wanted in (True, False):
+            # Also when the words over the button are just about to come, or are there.
+            time.sleep(n * 0.12)
             layout.button("Close").click()
             if not wait_or_not(lambda: bool(layout.spots()) == wanted, 4):
                 wrong.append((n, wanted))

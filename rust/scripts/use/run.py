@@ -27,6 +27,8 @@ options.add_argument("--shares", action="store_true")
 options.add_argument("--tick", nargs="*", type=Path)
 asked = options.parse_args()
 AT_ONCE = 25
+# Minutes each.
+ALONE = ["clicking"]
 
 
 # Needs the monitor, the sound card and the camera of devices.ps1, so it only runs where they are.
@@ -64,7 +66,7 @@ if asked.tick is not None:
 elif asked.shares:
     all_shares = []
     for part in [asked.part] if asked.part else PARTS:
-        count = -(-checks_of(part) // AT_ONCE)
+        count = -(-checks_of(part) // (1 if part in ALONE else AT_ONCE))
         all_shares += [f"{part} {i + 1} of {count}" for i in range(count)] if count > 1 else [part]
     print(json.dumps(all_shares))
 elif asked.look:
