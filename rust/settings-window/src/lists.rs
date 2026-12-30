@@ -12,7 +12,7 @@ use oddsnap_core::tools::icon_of;
 use oddsnap_languages::Texts;
 use oddsnap_pages::{words, List, ToolRow, BUTTONS, DRAG_HERE, DROP_HERE, SPOTS};
 use std::fmt::Write;
-use windows_core::{Interface, Ref, Result, HSTRING};
+use windows_core::{IInspectable, Interface, Ref, Result, HSTRING};
 use windows_numerics::Vector3;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_DOWN, VK_UP};
 
@@ -402,13 +402,13 @@ impl Window {
     }
 
     /// A click on a button picks it, and the next click says where it goes.
-    fn pick(&self, button: Button) -> Result<()> {
+    fn pick(&self, button: Button, how: FocusState) -> Result<()> {
         match self.picked.take() {
             Some(picked) if picked == button => self.refresh()?,
             Some(picked) => {
                 let slot = self.values().button_place(button);
                 match slot {
-                    Some(slot) => self.put(picked, Some(slot))?,
+                    Some(slot) => self.put(picked, Some(slot), how)?,
                     None => self.picked.set(Some(button)),
                 }
                 self.refresh()?;
@@ -418,12 +418,19 @@ impl Window {
                 self.refresh()?;
             }
         }
+        self.focus_button(button, how)
+    }
+
+    /// After a click of the mouse without the frame of the keyboard. That would also show the words over it, and then the
+    /// next click on it only takes those away.
+    fn focus_button(&self, button: Button, how: FocusState) -> Result<()> {
         self.root.borrow().UpdateLayout()?;
-        focus(&self.in_list(&format!("b{}", number_of(button)))?)
+        self.in_list::<Control>(&format!("b{}", number_of(button)))?.Focus(how)?;
+        Ok(())
     }
 
     /// `None` takes it off the preview.
-    fn put(&self, button: Button, slot: Option<Slot>) -> Result<()> {
+    fn put(&self, button: Button, slot: Option<Slot>, how: FocusState) -> Result<()> {
         self.picked.set(None);
         self.change(|values| {
             match slot {
@@ -432,8 +439,7 @@ impl Window {
             }
             true
         })?;
-        self.root.borrow().UpdateLayout()?;
-        focus(&self.in_list(&format!("b{}", number_of(button)))?)
+        self.focus_button(button, how)
     }
 
     /// The button itself follows the pointer.
@@ -496,14 +502,14 @@ impl Window {
             let corner = corner(&place.cast()?, &self.room()?)?;
             let (x, y) = (moving.to.X - corner.X, moving.to.Y - corner.Y);
             if (0.0..place.ActualWidth()?).contains(&f64::from(x)) && (0.0..place.ActualHeight()?).contains(&f64::from(y)) {
-                return self.put(moving.button, (name == "preview").then(|| nearest(x, y)));
+                return self.put(moving.button, (name == "preview").then(|| nearest(x, y)), FocusState::Pointer);
             }
         }
         self.refresh()
     }
 
-    fn put_picked(&self, slot: Option<Slot>) -> Result<()> {
-        self.picked.get().map_or(Ok(()), |button| self.put(button, slot))
+    fn put_picked(&self, slot: Option<Slot>, how: FocusState) -> Result<()> {
+        self.picked.get().map_or(Ok(()), |button| self.put(button, slot, how))
     }
 }
 
@@ -534,10 +540,16 @@ fn nearest(x: f32, y: f32) -> Slot {
     SPOTS.iter().map(|(slot, _)| *slot).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap_or(Slot::TopLeft)
 }
 
+/// How a button that was just pressed got the keyboard. A screen reader presses without that.
+fn pressed_with(button: &IInspectable) -> Result<FocusState> {
+    let state = button.cast::<Control>()?.FocusState()?;
+    Ok(if state == FocusState::Pointer { state } else { FocusState::Keyboard })
+}
+
 fn listen_to_buttons(made: &FrameworkElement) -> Result<()> {
     for (n, button) in BUTTONS.iter().map(|b| b.button).enumerate() {
         let Ok(element) = find::<ButtonBase>(made, &format!("b{n}")) else { continue };
-        on_click(&element, move |_| with(|window| window.pick(button)))?;
+        on_click(&element, move |pressed| with(|window| window.pick(button, pressed_with(&pressed)?)))?;
         // Not the dragging of XAML: that does nothing when OddSnap runs as administrator.
         element.PointerMoved(&PointerEventHandler::new(move |element, pointer: Ref<PointerRoutedEventArgs>| {
             let (element, pointer) = (element.ok()?.cast::<UIElement>()?, pointer.ok()?);
@@ -554,11 +566,11 @@ fn listen_to_buttons(made: &FrameworkElement) -> Result<()> {
     }
     for (n, (slot, _)) in SPOTS.iter().enumerate() {
         if let Ok(spot) = find::<ButtonBase>(made, &format!("s{n}")) {
-            on_click(&spot, |_| with(|window| window.put_picked(Some(*slot))))?;
+            on_click(&spot, |pressed| with(|window| window.put_picked(Some(*slot), pressed_with(&pressed)?)))?;
         }
     }
     if let Ok(off) = find::<ButtonBase>(made, "off") {
-        on_click(&off, |_| with(|window| window.put_picked(None)))?;
+        on_click(&off, |pressed| with(|window| window.put_picked(None, pressed_with(&pressed)?)))?;
     }
     Ok(())
 }

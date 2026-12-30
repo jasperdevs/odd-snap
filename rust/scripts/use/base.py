@@ -26,6 +26,8 @@ import win32gui
 import win32process
 from PIL import Image, ImageGrab
 
+import crash
+
 HERE = Path(__file__).parent
 user32, shell32, kernel32 = ctypes.windll.user32, ctypes.windll.shell32, ctypes.windll.kernel32
 WORK = Path("C:/use")
@@ -451,6 +453,7 @@ class Page:
 class App:
     def __init__(self, program, names):
         self.program, self.names, self.process, self.wanted = str(program), str(names), None, None
+        crash.listen()
 
     # Starting and ending
 
@@ -502,10 +505,22 @@ class App:
         code = self.process.poll() if self.process else None
         if not code:
             return f"it ended with {code}"
-        time.sleep(3)
+        for _ in range(20):
+            time.sleep(1)
+            if crash.newest():
+                break
         asked = "*[System[Provider[@Name='Application Error' or @Name='Windows Error Reporting' or @Name='Application Hang'] and TimeCreated[timediff(@SystemTime) <= 60000]]]"
         said = subprocess.run(["wevtutil", "qe", "Application", f"/q:{asked}", "/f:text", "/rd:true", "/c:3"], capture_output=True, text=True, errors="replace").stdout
-        return f"it broke with {code & 0xFFFFFFFF:08X}: {' '.join(said.split())[:1500]}"
+        said = f"it broke with {code & 0xFFFFFFFF:08X}: {' '.join(said.split())[:1500]}"
+        file = crash.newest()
+        if file:
+            time.sleep(2)  # it can still be written
+            try:
+                said += "\n" + crash.read(file) + "\n"
+            except Exception as why:
+                said += f" and {file} could not be read: {why!r}"
+            file.unlink(missing_ok=True)
+        return said
 
     def run(self, *arguments, wait_for=True):
         """A command, as from a terminal."""

@@ -1,4 +1,4 @@
-"""Anything, in any order, for minutes. Each on a machine of its own, and every time with other dice."""
+"""Anything, in any order, for minutes. Each on a machine of its own, and half of them every time with other dice."""
 from base import *
 
 BEFORE = len(CHECKS)
@@ -10,7 +10,8 @@ del CHECKS[BEFORE:]
 def once(n):
     @check(f"clicking and typing anything, {n}")
     def _(t):
-        clicks_anything(t, int(time.time()) * 10 + n, 900)
+        # With the first number OddSnap broke once, after three minutes. The dice are the same then, the time is not.
+        clicks_anything(t, 17985932641 if n < 4 else int(time.time()) * 10 + n, 900)
 
 
 for n in range(1, 7):

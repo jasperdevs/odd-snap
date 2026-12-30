@@ -306,9 +306,7 @@ impl VideoRecorder {
     pub fn discard(mut self) {
         self.stop_sources();
         self.process.kill();
-        if let Some(thread) = self.capturing.take() {
-            let _ = thread.join();
-        }
+        self.join_pictures();
         delete(&self.path, "discarded video", &self.shared.report);
         // The sound is deleted by drop.
     }
@@ -320,6 +318,13 @@ impl VideoRecorder {
             if let Some(Err(error)) = track.file.lock().unwrap().take().map(RecordedSound::finish) {
                 self.log("recording.audio-write", &format!("{}: {error}", track.path.display()));
             }
+        }
+    }
+
+    /// Only once nothing takes pictures any more, or the last one is without the camera.
+    fn join_pictures(&mut self) {
+        if let Some(thread) = self.capturing.take() {
+            let _ = thread.join();
         }
         *self.shared.camera.lock().unwrap() = None;
     }
@@ -404,9 +409,7 @@ impl Drop for VideoRecorder {
         self.stop_sources();
         // Killing it also frees a thread that waits for it.
         self.process.kill();
-        if let Some(thread) = self.capturing.take() {
-            let _ = thread.join();
-        }
+        self.join_pictures();
         for path in &self.sounds {
             delete(path, "recorded sound", &self.shared.report);
         }
@@ -468,6 +471,8 @@ impl Shared {
         }
         // Before the channel closes: the last picture lasts until then.
         *self.recorded.lock().unwrap() = self.pause.active(start);
+        // Its light goes out now, not when the file is ready.
+        *self.camera.lock().unwrap() = None;
     }
 
     /// As `take_frames`, for pictures that are read a moment after they were taken.

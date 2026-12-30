@@ -197,6 +197,35 @@ fn a_pause_is_left_out_and_the_camera_is_in_its_corner() {
     assert_eq!(names(&folder.0), ["paused.mp4"]);
 }
 
+/// Takes so long for a picture that a recording always stops in the middle of one.
+struct Slow(Bar);
+
+impl FrameSource for Slow {
+    fn take(&mut self, pixels: &mut [u32]) -> Result<()> {
+        std::thread::sleep(Duration::from_millis(250));
+        self.0.take(pixels)
+    }
+}
+
+#[test]
+fn the_camera_is_in_the_last_picture_too() {
+    let Some(ffmpeg) = installed() else { return };
+    let folder = Folder::new("oddsnap_test_").unwrap();
+    let path = folder.0.join("last.mp4");
+    let mut sources = Sources::silent(Box::new(|| Ok(Box::new(Slow(Bar(0))))));
+    let options = CameraOptions { corner: Corner::TopLeft, size: CameraSize::Large, mirror: true };
+    sources.camera = Some((Box::new(|| Ok(Box::new(Red))), options));
+    let what = What { path: path.clone(), format: Format::Mp4, size: SIZE };
+    let settings = settings(json!({ "RecordingFps": 30 }));
+    let session = Session::start(Some(ffmpeg.clone()), what, &settings, sources, SystemClock::shared(), no_report()).unwrap();
+    std::thread::sleep(WARM_UP + Duration::from_millis(1100));
+    session.finish().unwrap();
+    let info = export::read(&ffmpeg, &path).unwrap();
+    let frame = player::read_one(&ffmpeg, &path, info.duration - Duration::from_millis(40), SIZE).unwrap();
+    let pixel = frame.pixels[(40 * SIZE.w + 40) as usize];
+    assert!(pixel >> 16 & 255 > 200 && pixel >> 8 & 255 < 60, "{pixel:x}");
+}
+
 #[test]
 fn a_discarded_or_failed_recording_leaves_nothing() {
     let Some(ffmpeg) = installed() else { return };

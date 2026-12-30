@@ -27,6 +27,18 @@ def open_picture(t, name="picture", size=(700, 460), color="white"):
     return file
 
 
+@check("a program that breaks says where")
+def _(t):
+    # The checks themselves: without this nobody would know why OddSnap ended.
+    crash.listen("python.exe")
+    subprocess.run([sys.executable, "-c", "import ctypes; ctypes.windll.kernel32.RaiseFailFastException(None, None, 0)"], capture_output=True)
+    file = wait("what Windows wrote down", crash.newest, 30)
+    time.sleep(2)
+    said = crash.read(file)
+    file.unlink()
+    true(f"it names the call: {said[:600]}", "RaiseFailFastException" in said)
+
+
 @check("a capture while the menu of the icon is open")
 def _(t):
     t.app.open_tray()
@@ -508,8 +520,10 @@ def clicks_anything(t, seed, seconds=360):
     w, h = monitor()
     words = ("capture", "fullscreen", "window", "last", "copy", "text", "color", "scan", "scroll", "gif", "pin", "toolbar", "recent", "history", "paste", "pin-copied", "settings")
     some_keys = ("esc", "enter", "tab", "space", "delete", "left", "down", "a", "r", "t", "x", "n", "ctrl+z", "ctrl+y", "ctrl+c", "ctrl+v", "ctrl+a", "ctrl+s", "ctrl+d", "shift+tab", "home")
-    done, end = [], time.time() + seconds
+    done, end, before = [], time.time() + seconds, []
     while time.time() < end:
+        if len(done) % 4 == 0:
+            before = [*before[-4:], (len(done), screen().convert("RGB"))]
         what = dice.choice(("word", "click", "click", "drag", "drag", "key", "key", "key", "part", "part", "right", "wheel", "icon"))
         if what == "word":
             how = dice.choice(words)
@@ -556,6 +570,8 @@ def clicks_anything(t, seed, seconds=360):
             if t.app.is_running() and took > 10:
                 raise Fail(f"it hangs for {took:.0f} s, {slow}, after {done[-25:]}")
         if not t.app.is_running():
+            for n, picture in before:
+                picture.save(t.out / f"{t.number:03}-before-{len(done) - n:02}.jpg", quality=80)
             raise Fail(f"{t.app.how_it_ended()} after {done[-25:]}")
     print("     ", len(done), "things done")
     let_go()
@@ -564,7 +580,11 @@ def clicks_anything(t, seed, seconds=360):
     if t.app.find("Discard recording", "Discard") and t.app.find("Stop"):
         t.app.press("Stop")
         time.sleep(3)
-    t.app.calm()
+    # The last commands can still be on their way, and there can be many editors that ask something.
+    for _ in range(6):
+        time.sleep(1.5)
+        if t.app.calm():
+            break
     # The clicks can have made the page small, or closed it.
     other = None if t.page.window else Page("pattern")
     page = other or t.page
