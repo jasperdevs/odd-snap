@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*'
+      # beta.yml makes those.
+      - '!v*-beta'
   workflow_dispatch:
 
 permissions:
