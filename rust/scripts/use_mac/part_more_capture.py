@@ -541,8 +541,8 @@ reading = borrow("reading", [
     "text of several sizes and colors", "paragraphs and indents", "nothing to read", "texts in history, or not", "the lens",
     "private info stays by default", "private info is painted over", "keys and what follows a password", "passwords in four languages", "numbers that are not private",
     "the cover", "names have to be typed in", "own words", "own words with mistakes",
-# macOS says a little more roughly where a word is.
-], MOST_AROUND=0.8, Shown=Shown, read=read_here, private_page=private_page, font=lambda size: letters("", size))
+# macOS says a little more roughly where a word is, and now and then gives one the place of its whole line.
+], MOST_AROUND=0.8, MOST_BESIDE=1, Shown=Shown, read=read_here, private_page=private_page, font=lambda size: letters("", size))
 in_colors_of_the_screen(reading, "the lens")
 READ = reading.READ
 

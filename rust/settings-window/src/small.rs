@@ -4,7 +4,7 @@ use crate::bindings::*;
 use crate::dialogs;
 use crate::filter;
 use crate::keys::{is_modifier, modifiers, SHIFT};
-use crate::look::{stay_flat, Look};
+use crate::look::{self, stay_flat, Look};
 use crate::motion::{self, Held};
 use crate::page::{own_picture, quoted};
 use crate::window::{colour, free_area, host, kept_inside, pointed_at, wide, Hosted};
@@ -281,6 +281,7 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
                 return 0;
             }
             (WM_ACTIVATE, Some(_)) if w & 0xFFFF == WA_INACTIVE as usize => {
+                reported(look::close_list());
                 PostMessageW(handle, LEFT, 0, 0);
             }
             (LEFT, Some(window)) => {

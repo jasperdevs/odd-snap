@@ -407,6 +407,7 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             // Another program came during a drag. Letting go there means nothing here.
             (WM_ACTIVATE, Some(window)) => {
                 reported(window.drop_tool(false).and_then(|()| window.drop_button(false)));
+                reported(look::close_list().and_then(|()| window.close_results()));
             }
             (history::MAIL, Some(window)) => {
                 window.mail.open(&window);
@@ -1352,6 +1353,13 @@ impl Window {
         look::flatten(&search_box)?;
         self.found.replace(lines);
         Ok(())
+    }
+
+    /// They would stay over the window that was clicked.
+    fn close_results(&self) -> Result<()> {
+        let root = self.root.borrow().clone();
+        let search_box: AutoSuggestBox = find(&root, "search")?;
+        search_box.SetIsSuggestionListOpen(false)
     }
 
     /// From the results it goes back to what was typed, and from there it empties the field.

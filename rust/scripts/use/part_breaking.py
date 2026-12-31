@@ -486,6 +486,55 @@ def _(t):
     still_works(t)
 
 
+@check("what is open closes when another window is clicked", errors=True)
+def _(t):
+    """A list stayed open over the other window, and a click into it broke OddSnap."""
+    t.app.run("settings")
+    pane = t.app.window("Settings")
+    left, top, right, bottom = pane.area
+    outside = right + 60, top + 40
+    wrong = []
+    for page, what, opens, inside in (
+            ("Stickers", "a list", lambda: t.app.part("Sticker CPU model", kind="combo box").click(), ("BiRefNet Lite (High quality)", None)),
+            ("Tools", "the menu of a tool", lambda: t.app.part("More options: Select").click(), (None, "menu item")),
+            ("Tools", "what a search finds", lambda: (t.app.press("Search settings", kind="edit"), write("desktop audio")), ("Record desktop audio", None))):
+        t.app.press(page)
+        time.sleep(0.8)
+        is_open = lambda: [part for part in t.app.parts() if part.is_shown and part.name != "System" and inside[0] in (None, part.name.split(",")[0]) and inside[1] in (None, part.kind)]
+        for n in range(4):
+            opens()
+            found = wait(f"{what} is open", is_open)
+            time.sleep(0.4)
+            click(*outside)
+            is_gone = wait_or_not(lambda: not is_open(), 3)
+            if not is_gone:
+                wrong.append(f"{what} stays open")
+            # Where it was. With it still there this ended OddSnap.
+            click(*found[0].middle)
+            time.sleep(0.4)
+            true(f"it runs after {what}", t.app.is_running() and wait_or_not(t.app.answers, 10))
+            click(*outside)
+            time.sleep(0.3)
+            true(f"the other window keeps the keyboard after {what}", front() != pane.handle)
+            pane = t.app.window("Settings")
+            win32gui.PostMessage(pane.handle, win32con.WM_CLOSE, 0, 0)
+            t.app.no_window("Settings")
+            t.app.run("settings")
+            pane = t.app.window("Settings")
+            t.app.press(page)
+            time.sleep(0.5)
+    # The capture screen comes over it by a shortcut, and has the keys.
+    t.app.press("Stickers")
+    time.sleep(0.5)
+    t.app.part("Sticker CPU model", kind="combo box").click()
+    time.sleep(0.5)
+    t.app.capture()
+    same("the capture screen has the keyboard", front(), t.app.overlay().handle)
+    keys("esc")
+    t.app.no_overlay()
+    same("what stays open", sorted(set(wrong)), [])
+
+
 @check("a list of the settings while something else is clicked", errors=True)
 def _(t):
     """Once OddSnap broke when a list was open, another program was clicked, and then the list again at once."""
@@ -493,7 +542,7 @@ def _(t):
     pane = t.app.window("Settings")
     t.app.press("Stickers")
     time.sleep(0.8)
-    lists = [t.app.part(name, kind="combo box") for name in ("CPU model", "Run on", "Sticker provider")]
+    lists = [t.app.part(name, kind="combo box") for name in ("Sticker CPU model", "Sticker execution mode", "Sticker provider")]
     dice = random.Random(5)
     left, top, right, bottom = pane.area
     outside = right + 60, top + 40

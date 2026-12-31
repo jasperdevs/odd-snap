@@ -2082,6 +2082,7 @@ def _(t):
         key_down("down")
         try:
             wait("it ends by itself", lambda: not bar(t.app), 25)
+            ended = time.time()
         finally:
             key_up("down")
         same("the pointer", win32api.GetCursorPos(), (650, 450))
@@ -2090,7 +2091,8 @@ def _(t):
         moving = [one for one in turns if one["moved"]]
         a_second = (len(moving) - 1) / (moving[-1]["time"] - moving[0]["time"])
         true(f"{a_second:.0f} times a second", 30 < a_second < 70)
-        true(f"it waited at the end: {turns[-1]['time'] - moving[-1]['time']:.2f} s", turns[-1]["time"] - moving[-1]["time"] > 0.9)
+        # It turns no further than half of the area ahead of what it has seen, so the wheel stops before that.
+        true(f"it waited at the end: {ended - moving[-1]['time']:.2f} s", 0.9 < ended - moving[-1]["time"] < 4)
         same_page(t.picture(seconds=20), page.expected(0, 3000))
         same("the page behind", [event for event in t.page.heard(began, "key")], [])
     # The other way is chosen, and then nothing is taken by itself.

@@ -119,9 +119,11 @@ def read(file, most=70, is_first=False):
     names, said = Names(modules, asks=WHERE in streams), []
     if names.knows_windows:
         said.append("with the names of Windows")
-    broken = None
+    broken, top = None, 0
     if WHERE in streams:
         broken, _, code, _, _, address = struct.unpack_from("<IIIIQQ", data, streams[WHERE])
+        # Below this is only what Windows did after it broke.
+        top = struct.unpack_from("<Q", data, struct.unpack_from("<I", data, streams[WHERE] + 164)[0] + 0x98)[0]
         said.append(f"{code:08X} in {names.of(address + 1)}, thread {broken}")
     at = streams[THREADS]
     for n in range(struct.unpack_from("<I", data, at)[0]):
@@ -129,6 +131,8 @@ def read(file, most=70, is_first=False):
         if broken not in (None, number) or is_first and n:
             continue
         stack = struct.unpack_from(f"<{size // 8}Q", data, place)
+        if start <= top < start + size:
+            stack = stack[(top - start) // 8:]
         calls = [name for name in map(names.of, stack) if name]
         said.append(f"thread {number}: {size // 1024} KB of stack, {len(calls)} calls")
         said += [f"  {name}" for name in calls[:most]]

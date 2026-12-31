@@ -3911,6 +3911,16 @@ impl ComboBox {
             .map(|| result__)
         }
     }
+    pub fn SetIsDropDownOpen(&self, value: bool) -> windows_core::Result<()> {
+        let this = self;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetIsDropDownOpen)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn SetPlaceholderText(&self, value: &windows_core::HSTRING) -> windows_core::Result<()> {
         let this = &windows_core::Interface::cast::<IComboBox2>(self)?;
         unsafe {

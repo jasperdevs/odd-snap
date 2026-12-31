@@ -4,9 +4,9 @@
 use crate::bindings::*;
 use crate::xaml::boxed;
 use oddsnap_core::look::{readable_accent, Color as Rgb};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ptr::null_mut;
-use windows_core::{h, w, Interface, Result, HSTRING};
+use windows_core::{h, w, Interface, Result, Weak, HSTRING};
 use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::Graphics::Gdi::{GetSysColor, COLOR_WINDOW};
 use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_BINARY};
@@ -376,13 +376,24 @@ pub fn flatten(control: &impl Interface) -> Result<()> {
     Ok(())
 }
 
+thread_local! {
+    /// The list that was opened last.
+    static OPENED: RefCell<Weak<ComboBox>> = const { RefCell::new(Weak::new()) };
+}
+
 /// Each time the list opens, because Windows puts the shadow there then.
 pub fn stay_flat(list: &ComboBox) -> Result<()> {
     list.DropDownOpened(&EventHandler::new(|list: windows_core::Ref<windows_core::IInspectable>, _| {
         crate::xaml::reported(flatten(list.ok()?));
+        OPENED.set(list.ok()?.cast::<ComboBox>()?.downgrade()?);
         Ok(())
     }))?;
     Ok(())
+}
+
+/// Another window was clicked. Windows leaves the list open then, and a click into it breaks the program.
+pub fn close_list() -> Result<()> {
+    OPENED.replace(Weak::new()).upgrade().map_or(Ok(()), |list| list.SetIsDropDownOpen(false))
 }
 
 #[cfg(test)]

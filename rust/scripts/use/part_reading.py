@@ -870,7 +870,7 @@ def hides(t, rows, stay=()):
     """`rows`: texts before and after the second one, which has to be covered. `stay`: rows where nothing is."""
     picture, places = private_page([*rows, *stay])
     found = capture_page(t, picture)
-    wrong = []
+    wrong, beside = [], []
     for n, (row, boxes) in enumerate(zip([*rows, *stay], places)):
         for i, (text, place) in enumerate(zip(row, boxes)):
             should = n < len(rows) and i == 1
@@ -878,8 +878,8 @@ def hides(t, rows, stay=()):
                 wrong.append(f"{text!r} can be seen")
             # What stands right before it can lose an edge.
             if not should and not text.endswith(" ") and not is_like(found.crop(place), picture.crop(place), 0):
-                wrong.append(f"{text!r} is covered")
-    same("mistakes", wrong, [])
+                (beside if n < len(rows) else wrong).append(f"{text!r} is covered")
+    same("mistakes", wrong + beside * (len(beside) > MOST_BESIDE), [])
     return found, places
 
 
@@ -939,6 +939,8 @@ def _(t):
     ])
 
 
+# So many words next to a private one may be covered with it.
+MOST_BESIDE = 0
 # Of the height of a text.
 MOST_AROUND = 0.6
 

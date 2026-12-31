@@ -94,11 +94,16 @@ jobs:
           name: Built
           path: built
       - name: What a desktop has
+        # Now and then a server gives nothing any more, and that would last until the end of the job.
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends libgtk-4-1 libadwaita-1-0 xvfb xauth openbox picom xdotool xclip dbus dbus-x11 libglib2.0-bin librsvg2-common \
+          for time in 1 2 3; do
+            sudo dpkg --configure -a || true
+            sudo timeout 60 apt-get update -q || true
+            sudo timeout 240 apt-get install -yq --no-install-recommends libgtk-4-1 libadwaita-1-0 xvfb xauth openbox picom xdotool xclip dbus dbus-x11 libglib2.0-bin librsvg2-common \
             tesseract-ocr tesseract-ocr-eng pulseaudio pulseaudio-utils x11-xserver-utils fonts-cantarell fonts-noto-core fonts-dejavu-core adwaita-icon-theme \
-            python3-xlib python3-gi gir1.2-atspi-2.0 python3-numpy python3-pil python3-pil.imagetk python3-tk at-spi2-core ffmpeg desktop-file-utils procps gdb
+            python3-xlib python3-gi gir1.2-atspi-2.0 python3-numpy python3-pil python3-pil.imagetk python3-tk at-spi2-core ffmpeg desktop-file-utils procps gdb && break
+            [ $time != 3 ]
+          done
       - name: Use it
         timeout-minutes: 30
         env:

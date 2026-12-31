@@ -1947,12 +1947,12 @@ Not counted above. Copy them only on purpose.
 - [x] There is no undo or restore in the app itself; files come back only from the bin (Services/HistoryService.cs:518; W/M/L) seen: W
 
 ### History page: text
-- [x] A click on a text copies all of it (UI/Settings/SettingsWindow.TextColorHistory.cs:375; W/M/L) seen: W/L
-- [x] Long texts (over 220 characters or 3 line breaks) are cut, with Show more and Show less (UI/Settings/SettingsWindow.TextColorHistory.cs:247; W/M/L) seen: W/L
+- [x] A click on a text copies all of it (UI/Settings/SettingsWindow.TextColorHistory.cs:375; W/M/L) seen: W/M/L
+- [x] Long texts (over 220 characters or 3 line breaks) are cut, with Show more and Show less (UI/Settings/SettingsWindow.TextColorHistory.cs:247; W/M/L) seen: W/M/L
 - [x] A cut text shows up to 1200 characters (UI/Settings/SettingsWindow.TextColorHistory.cs:18; W/M/L) seen: L
 - [x] The tooltip shows up to 1800 characters (UI/Settings/SettingsWindow.TextColorHistory.cs:19; W/M/L) seen: W
-- [x] Copy all copies the whole text (UI/Settings/SettingsWindow.TextColorHistory.cs:326; W/M/L) seen: W/L
-- [x] Search finds the exact words as typed, in any case (UI/Settings/SettingsWindow.TextColorHistory.cs:69; W/M/L) seen: W/L
+- [x] Copy all copies the whole text (UI/Settings/SettingsWindow.TextColorHistory.cs:326; W/M/L) seen: W/M/L
+- [x] Search finds the exact words as typed, in any case (UI/Settings/SettingsWindow.TextColorHistory.cs:69; W/M/L) seen: W/M/L
 
 ### History page: colors
 - [x] Each color has a round swatch, its hex code and RGB numbers (UI/Settings/SettingsWindow.TextColorHistory.cs:457; W/M/L) seen: M/L
@@ -3645,7 +3645,7 @@ Not counted above. Copy them only on purpose.
 - [x] The flash ends before the next picture, so it is never in it (OddSnap.Desktop/Capture/CaptureWindows.cs:135; M/L) seen: L
 - [~] A problem with the flash does not stop the screenshot (OddSnap.Desktop/Capture/CaptureWindows.cs:127; M/L)
 - [x] Escape cancels while another program has the keyboard (OddSnap.Desktop/Capture/CaptureWindows.cs:159; M/L) seen: M/L
-- [~] Keys of the capture bar work without the keyboard focus, all of them or none (OddSnap.Desktop/Capture/CaptureWindows.cs:186; L)
+- [x] Keys of the capture bar work without the keyboard focus, all of them or none (OddSnap.Desktop/Capture/CaptureWindows.cs:186; L) seen: L
 - [x] The keyboard goes back to the program used before (OddSnap.Desktop/Capture/CaptureWindows.cs:27; M/L) seen: M/L
 - [x] Notices when a program is full screen (OddSnap.Desktop/Capture/CaptureWindows.cs:206; M/L) seen: L
 - [x] Window detection takes the topmost window under the mouse (OddSnap.Desktop/Capture/WindowDetector.cs:62; M/L) seen: M/L
@@ -3727,7 +3727,7 @@ Not counted above. Copy them only on purpose.
 - [~] A bad download says "The download was damaged. Try again." (OddSnap.Desktop/Services/FfmpegDownload.cs:57; M/L)
 - [~] Says when there is no FFmpeg for this processor (OddSnap.Desktop/Services/FfmpegDownload.cs:27; M/L)
 - [x] Clicks and keys can be shown in the recording (OddSnap.Desktop/Capture/Recording.cs:39; M/L) seen: M
-- [~] Clicks on Stop and Pause are not shown (OddSnap.Desktop/Capture/Recording.cs:49; M/L)
+- [x] Clicks on Stop and Pause are not shown (OddSnap.Desktop/Capture/Recording.cs:49; M/L) seen: M
 - [x] Camera picture is 1280 by 720 at 30 frames (OddSnap.Desktop/Capture/Recording.cs:113; M/L) seen: L
 - [x] When the chosen camera is gone, the first one is used (OddSnap.Desktop/Capture/Recording.cs:96; M/L) seen: M/L
 - [x] Says "No camera was found." without one (OddSnap.Desktop/Capture/Recording.cs:96; M/L) seen: M/L
@@ -3896,7 +3896,7 @@ Not counted above. Copy them only on purpose.
 - [~] Linux: the close button is always there (OddSnap.Toolkit/Wpf/WindowFrame.cs:75; L)
 - [x] Linux: windows are resized at their edges (OddSnap.Toolkit/Wpf/Hosting.cs:353; L) seen: L
 - [x] Title text is light or dark after the window color (OddSnap.Toolkit/Wpf/WindowFrame.cs:126; L) seen: L
-- [~] What's new, questions and the toolbar are round panels without title bar (OddSnap.Desktop/UI/OddSnapWindowChrome.cs:28; M/L)
+- [~] What's new, questions and the toolbar are round panels without title bar (OddSnap.Desktop/UI/OddSnapWindowChrome.cs:28; M/L) **Partly:** the news and the toolbar are; a question has the title bar of the desktop
 - [x] Tray popups do not take the keyboard (OddSnap.Desktop/UI/OddSnapWindowChrome.cs:120; M/L) seen: M
 - [x] A window opens in the middle of the monitor with the mouse (OddSnap.Toolkit/Wpf/Window.cs:316; M/L) seen: M/L
 - [x] A window opens inside the free area, not under panels (OddSnap.Toolkit/Wpf/Window.cs:331; M/L) seen: L
@@ -3930,8 +3930,8 @@ Not counted above. Copy them only on purpose.
 - [~] Glass follows the macOS setting for less transparency (OddSnap.Desktop/Platform/Mac/MacGlass.cs:6; M)
 - [~] A light veil over Liquid Glass keeps text readable (OddSnap.Toolkit/Wpf/Glass.cs:16; M)
 - [~] Linux: popups have a drawn shadow of 18 (OddSnap.Toolkit/Wpf/Hosting.cs:669; L)
-- [~] Linux: no popup shadow without window effects (OddSnap.Toolkit/Wpf/Hosting.cs:669; L)
-- [~] Tips have no shadow (OddSnap.Toolkit/Wpf/Hosting.cs:669; M/L)
+- [x] Linux: no popup shadow without window effects (OddSnap.Toolkit/Wpf/Hosting.cs:669; L) seen: L
+- [x] Tips have no shadow (OddSnap.Toolkit/Wpf/Hosting.cs:669; M/L) seen: L
 
 ### Scaling and monitors
 - [x] Mac: everything is as sharp as the densest display (OddSnap.Desktop/Platform/Mac/MacDesktop.cs:24; M) seen: M

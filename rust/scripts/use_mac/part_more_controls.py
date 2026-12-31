@@ -894,7 +894,9 @@ def _(t):
     wait("the next click puts it back", lambda: not spots(), 3)
     pull(8)
     same("after 8 pixels it was a drag, and no click", spots(), [])
-    same("where the button is", frame(t.app.part("Save button", kind="AXButton").element), part.area)
+    now = frame(t.app.part("Save button", kind="AXButton").element)
+    # The next spot is a whole button away. A scroll bar that comes or goes moves all of the page by half of its width.
+    true(f"where the button is: {now}, and before {part.area}", now[1] == part.area[1] and abs(now[0] - part.area[0]) <= 9 * scale())
 
 
 @check("the icons of the pages", "General has a gear icon")
