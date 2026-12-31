@@ -200,7 +200,10 @@ def _(t):
     e = opened_file(t, file)
     true("Select", e.is_on("Select"))
     e.close()
-    # Another program has the capture or its drawings for itself for a moment.
+    # Another program has the capture or its drawings for itself for a moment, which only Windows knows.
+    import sys
+    if sys.platform != "win32":
+        return
     kernel32 = ctypes.WinDLL("kernel32")
     kernel32.CreateFileW.restype = ctypes.c_void_p
     drawing = DATA / "drawings" / f"{hashlib.sha256(file.read_bytes()).hexdigest().upper()}.drawing"

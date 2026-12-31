@@ -2208,7 +2208,8 @@ def _(t):
         time.sleep(0.4)
         drag(*VIEW)
         wait("two bars", lambda: len(bars()) == 2, 8)
-        stop(t)
+        # Not `stop`, which waits until there is no bar at all.
+        keys("alt+shift+r")
         file = saved(t)
         wait("the bar of the recording is gone", lambda: len(bars()) == 1, 8)
         click(650, 450)

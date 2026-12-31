@@ -614,6 +614,9 @@ def _(t):
 def _(t):
     colors = lambda: [row["hex"].lstrip("#").upper() for row in t.app.history("color_entries")]
     for x, y in ((777, 555), (778, 555), (3, 600), (1010, 420)):
+        # The mouse is in the picture of the screen too.
+        move(300, 300)
+        time.sleep(0.3)
         wanted = hex_at(x, y)
         copy()
         t.app.capture("color")

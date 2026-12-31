@@ -107,7 +107,8 @@ def _(t):
             keys("ctrl+a", pause=0.03)
             write(text, 0.004)
             typed[key] = (2222 if key == "SftpPort" else text, is_secret)
-            if not is_secret:
+            # On Linux the port only tells its number when the keyboard leaves it. What is saved is compared below.
+            if not is_secret and key != "SftpPort":
                 has = lambda: next((one for one in pane.read() if one.name == name and EDIT(one)), None)
                 if not wait_or_not(lambda: (has() or part).value == text, 3):
                     raise Fail(f"{name} is {has()!r} with {(has() or part).value!r}, clicked at {part.area}; the keyboard is in {[one for one in pane.all if one.has('keyboard')]}")

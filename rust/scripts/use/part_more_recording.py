@@ -8,7 +8,7 @@ from part_more_capture import ACTIVE_LENS, handles_are, is_above_again  # noqa: 
 from part_more_editor import READS, says  # noqa: E402
 from part_overlay import lens_is_right, point_at  # noqa: E402
 from part_reading import HeldClipboard  # noqa: E402
-from part_recording import (ADJUST, AREA, CLICKS, CLOCK, COUNT, EDITING, EDITOR, PLAIN, SIX, WIDE, Clock, about, bar, chooser, clocks, counting, edited, is_long, keys_in,  # noqa: E402
+from part_recording import (ADJUST, AREA, CLICKS, CLOCK, COUNT, EDITING, EDITOR, PLAIN, SIX, WIDE, Clock, about, bar, chooser, clocks, counting, edited, is_in_time, is_long, keys_in,  # noqa: E402
                             kill_ffmpeg, made, moments, new_one, on_preview, pictures, record, save, saved, short, status, stop, sum_of, tell, videos)
 from part_settings import MEGABYTES, SECONDS, UP_TO, Pane, begin  # noqa: E402
 del CHECKS[BEFORE:]
@@ -396,8 +396,7 @@ def _(t):
         file = saved(t)
     shown = clocks(file)
     true(f"{shown[-1][0]:.1f} of 15 seconds can be played", shown[-1][0] > 5)
-    late = [n / 100 - at for at, n in shown]
-    true("in the right order and time", max(late) - min(late) < 0.4)
+    is_in_time([n / 100 - at for at, n in shown])
 
 
 @check("a recording that cannot be copied", "If a recording can't be copied, the message says it was saved but not copied", "Failed copy: \"Saved; clipboard copy failed\"", errors=True, settings=PLAIN)

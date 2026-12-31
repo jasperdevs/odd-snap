@@ -1020,7 +1020,13 @@ def _(t):
     whole = [at for at, value in zip(times, strong) if value > most * 0.95]
     some = [at for at, value in zip(times, strong) if value > most * 0.08]
     true(f"all of it for {whole[-1] - whole[0]:.2f} seconds", 1.0 < whole[-1] - whole[0] < 1.45)
-    true(f"then it takes {some[-1] - whole[-1]:.2f} seconds to go", 0.1 < some[-1] - whole[-1] < 0.36)
+    if not 0.1 < some[-1] - whole[-1] < 0.36:
+        late = frames[times.index(some[-1])]
+        for name, frame in (("late", late), ("last", frames[-1])):
+            Image.fromarray(frame.astype(numpy.uint8)).save(t.out / f"keys-fade-{name}.png")
+        where = numpy.argwhere(abs(late.astype(int) - frames[-1].astype(int)).max(axis=2) > 24)
+        steps = [(round(at, 2), round(float(value / most), 2)) for at, value in zip(times, strong)][::6]
+        raise Fail(f"it takes {some[-1] - whole[-1]:.2f} seconds to go; at {some[-1]:.2f} s {len(where)} pixels differ from {where.min(axis=0)[::-1] if len(where) else None} to {where.max(axis=0)[::-1] if len(where) else None}; {steps}")
     between = [value for at, value in zip(times, strong) if whole[-1] < at < some[-1]]
     true(f"weaker and weaker: {[round(value / most, 2) for value in between]}", len(between) >= 2 and all(b <= a + most * 0.05 for a, b in zip(between, between[1:])))
 
