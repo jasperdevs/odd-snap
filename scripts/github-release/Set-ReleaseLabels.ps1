@@ -20,7 +20,6 @@ function Get-Label([string] $name) {
         '-delta\.nupkg$' { return "Automatic updates: small update for $pc" }
         '-full\.nupkg$' { return "Automatic updates: full update for $pc" }
         '^releases\.' { return "Automatic updates: list for $pc" }
-        '\.winget' { return "For winget: $name" }
     }
 }
 

@@ -114,28 +114,6 @@ jobs:
             -Arm64InstallerUrl "$baseUrl/$($arm64Setup.Name)" `
             -Arm64InstallerSha256 ((Get-FileHash -Algorithm SHA256 $arm64Setup.FullName).Hash.ToUpperInvariant())
 
-      - name: Prepare release manifest filenames
-        shell: pwsh
-        run: |
-          $version = "${{ steps.version.outputs.version }}"
-          $sourceDir = Join-Path $PWD "dist\winget-manifests\$version"
-          $releaseDir = Join-Path $PWD "dist\release-winget-manifests\$version"
-          New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
-
-          $manifestMap = @{
-            'JasperDevs.OddSnap.yaml' = 'OddSnap.winget.yaml'
-            'JasperDevs.OddSnap.locale.en-US.yaml' = 'OddSnap.winget.locale.en-US.yaml'
-            'JasperDevs.OddSnap.installer.yaml' = 'OddSnap.winget.installer.yaml'
-          }
-
-          foreach ($entry in $manifestMap.GetEnumerator()) {
-            $source = Join-Path $sourceDir $entry.Key
-            if (-not (Test-Path -LiteralPath $source)) {
-              throw "Expected WinGet manifest '$($entry.Key)' was not found in $sourceDir."
-            }
-            Copy-Item -LiteralPath $source -Destination (Join-Path $releaseDir $entry.Value) -Force
-          }
-
       - name: Build release body
         shell: pwsh
         run: |
@@ -155,7 +133,6 @@ jobs:
             dist/App-OddSnap-Mac-*.dmg
             dist/OddSnap-Update-*.nupkg
             dist/releases.*.json
-            dist/release-winget-manifests/**/*.yaml
           append_body: false
           body_path: dist/RELEASE_BODY.md
 

@@ -1,7 +1,7 @@
 name: Submit to WinGet
 
-# Re-submits an already published release to microsoft/winget-pkgs, using the WinGet
-# manifests attached to that release. Use it when the release workflow's submission failed.
+# Re-submits an already published release to microsoft/winget-pkgs. The WinGet manifests are made again from the
+# installers of that release. Use it when the release workflow's submission failed.
 on:
   workflow_dispatch:
     inputs:
@@ -20,30 +20,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download release manifests
+      - name: Make the manifests from the published installers
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
         run: |
-          $version = '${{ inputs.version }}'
-          $download = Join-Path $env:RUNNER_TEMP 'release-manifests'
-          $manifestDir = Join-Path $env:RUNNER_TEMP "winget-manifests\$version"
-          New-Item -ItemType Directory -Path $download, $manifestDir -Force | Out-Null
-          gh release download "v$version" --repo '${{ github.repository }}' --pattern 'OddSnap.winget*.yaml' --dir $download
+          $version = $env:VERSION
+          $download = Join-Path $env:RUNNER_TEMP 'installers'
+          gh release download "v$version" --repo '${{ github.repository }}' --pattern 'App-OddSnap-Setup-*.exe' --dir $download
+          if ($LASTEXITCODE) { throw "The installers of v$version could not be downloaded." }
 
-          $names = @{
-            'OddSnap.winget.yaml' = 'JasperDevs.OddSnap.yaml'
-            'OddSnap.winget.installer.yaml' = 'JasperDevs.OddSnap.installer.yaml'
-            'OddSnap.winget.locale.en-US.yaml' = 'JasperDevs.OddSnap.locale.en-US.yaml'
+          $about = @{ PackageVersion = $version; OutputDirectory = Join-Path $env:RUNNER_TEMP 'winget-manifests' }
+          foreach ($kind in 'X64', 'X86', 'Arm64') {
+            $name = "App-OddSnap-Setup-$($kind.ToLowerInvariant()).exe"
+            $about["${kind}InstallerUrl"] = "https://github.com/${{ github.repository }}/releases/download/v$version/$name"
+            $about["${kind}InstallerSha256"] = (Get-FileHash -Algorithm SHA256 (Join-Path $download $name)).Hash
           }
-          foreach ($entry in $names.GetEnumerator()) {
-            $source = Join-Path $download $entry.Key
-            if (-not (Test-Path -LiteralPath $source)) {
-              throw "Release v$version has no $($entry.Key)."
-            }
-            Copy-Item -LiteralPath $source -Destination (Join-Path $manifestDir $entry.Value) -Force
-          }
-          Add-Content -Path $env:GITHUB_ENV -Value "MANIFEST_DIR=$manifestDir" -Encoding utf8
+          & scripts/winget/New-WingetManifests.ps1 @about
+          Add-Content -Path $env:GITHUB_ENV -Value "MANIFEST_DIR=$(Join-Path $about.OutputDirectory $version)" -Encoding utf8
 
       - name: Submit to WinGet
         shell: pwsh
