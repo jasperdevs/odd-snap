@@ -10,7 +10,9 @@ use windows_sys::core::{GUID, HRESULT};
 use windows_sys::Win32::Foundation::RECT;
 use windows_sys::Win32::Graphics::Gdi::HMONITOR;
 
-#[link(name = "d3d11", kind = "raw-dylib")]
+// Without this 32-bit Windows is asked for a name with the size of the arguments in it, which it does not have.
+#[cfg_attr(target_arch = "x86", link(name = "d3d11", kind = "raw-dylib", import_name_type = "undecorated"))]
+#[cfg_attr(not(target_arch = "x86"), link(name = "d3d11", kind = "raw-dylib"))]
 extern "system" {
     fn D3D11CreateDevice(
         adapter: *mut c_void, driver: i32, software: *mut c_void, flags: u32, levels: *const i32, level_count: u32,
