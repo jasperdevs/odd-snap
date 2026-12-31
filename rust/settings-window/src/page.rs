@@ -1,7 +1,7 @@
 //! Writes pages as XAML, the text format for the controls of Windows. What has a name in it is filled in, shown and
 //! hidden later, by `window.rs`.
 
-use crate::{filter, logos, wave};
+use crate::{filter, logos, wave, wheel};
 use oddsnap_languages::Texts;
 use oddsnap_pages::{picture_of, words, Choice, Control, Group, Icon, Kind, List, More, Page, Row, NO_LANGUAGES, PLAY_SOUND};
 use std::fmt::Write;
@@ -107,8 +107,9 @@ impl Writer<'_> {
         }
         format!(
             "<ScrollViewer IsTabStop=\"False\" HorizontalScrollMode=\"Disabled\" VerticalScrollBarVisibility=\"Auto\">\
-             <Grid Margin=\"24,0,24,24\"><Grid.ColumnDefinitions><ColumnDefinition MaxWidth=\"1000\"/></Grid.ColumnDefinitions>\
-             <StackPanel>{groups}</StackPanel></Grid></ScrollViewer>"
+             <Grid x:Name=\"{}\" Background=\"Transparent\" Padding=\"24,0,24,24\"><Grid.ColumnDefinitions><ColumnDefinition MaxWidth=\"1000\"/></Grid.ColumnDefinitions>\
+             <StackPanel>{groups}</StackPanel></Grid></ScrollViewer>",
+            wheel::AREAS[0]
         )
     }
 

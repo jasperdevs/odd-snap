@@ -24,6 +24,7 @@ const COLOURS: &[(&str, &str, &str)] = &[
     ("#FF99A4", "#C42B1C", "DangerText"),
     ("#FFFFFF", "#0B2FB8", "LogoFill"),
     ("#12FFFFFF", "#0D000000", "TagFill"),
+    ("#8BFFFFFF", "#72000000", "ScrollFill"),
     ("#2C2C2C", "#F3F3F3", "PaneFill"),
     ("#2C2C2C", "#F9F9F9", "ContentDialogBackground"),
     // Without a shadow or a line, what opens over a window needs a shade of its own to be seen.
@@ -167,7 +168,7 @@ const COLOURS: &[(&str, &str, &str)] = &[
 /// Only what no control of Windows has.
 const HIGH_CONTRAST: &[(&str, &str)] = &[
     ("Window", "WindowFill CardFill PaneFill TagFill Subtle AccentText"),
-    ("WindowText", "CardStroke PaneStroke ControlStroke LineFill TextFirst TextSecond DangerText LogoFill"),
+    ("WindowText", "CardStroke PaneStroke ControlStroke LineFill TextFirst TextSecond DangerText LogoFill ScrollFill"),
     ("Highlight", "Accent CardFillPointerOver CardFillPressed SubtlePointerOver SubtlePressed"),
 ];
 
@@ -269,8 +270,124 @@ thread_local! {
     static FONTS: Cell<&'static str> = Cell::new(fonts(language_here()));
 }
 
+/// The bar of Windows 11: a thin line that becomes a round one with small arrows when the pointer is there. That of these
+/// controls is a grey block, and only its colours could be changed. The names of its parts and states are those that
+/// Windows looks for.
+fn scroll_bar() -> String {
+    let way = |way: &str, [along, across]: [&str; 2], at: &str, scale: &str, middle: &str, arrows: [&str; 2]| {
+        let root = |name: &str| format!("<Grid x:Name=\"{way}{name}\" {across}=\"12\" {at} Opacity=\"0\"");
+        let line = |n: usize| if way == "Vertical" { format!("Grid.Row=\"{n}\"") } else { format!("Grid.Column=\"{n}\"") };
+        let (all, one) = if way == "Vertical" { ("RowDefinitions", "RowDefinition") } else { ("ColumnDefinitions", "ColumnDefinition") };
+        let sizes = ["Auto", "Auto", "Auto", "*", "Auto"].map(|size| format!("<{one} {along}=\"{size}\"/>")).concat();
+        let arrow = |name: &str, n: usize, glyph: &str| {
+            format!(
+                "<RepeatButton x:Name=\"{way}Small{name}\" {} Content=\"&#x{glyph};\" Template=\"{{StaticResource Arrow}}\" \
+                 Width=\"12\" Height=\"12\" Margin=\"{middle}\" Opacity=\"0\" IsTabStop=\"False\" Interval=\"50\"/>",
+                line(n)
+            )
+        };
+        let rest = |name: &str, n: usize, more: &str| {
+            format!(
+                "<RepeatButton x:Name=\"{way}Large{name}\" {}{more} Template=\"{{StaticResource Nothing}}\" \
+                 HorizontalAlignment=\"Stretch\" VerticalAlignment=\"Stretch\" IsTabStop=\"False\" Interval=\"50\"/>",
+                line(n)
+            )
+        };
+        // Windows moves it from there.
+        let start = if way == "Vertical" { "VerticalAlignment=\"Top\"" } else { "HorizontalAlignment=\"Left\"" };
+        let origin = if way == "Vertical" { "0.75,0.5" } else { "0.5,0.75" };
+        [
+            format!("{} IsHitTestVisible=\"False\"><Grid.{all}>{sizes}</Grid.{all}>", root("Root")),
+            format!(
+                "<Rectangle x:Name=\"{way}TrackRect\" Grid.{one}Span=\"5\" RadiusX=\"6\" RadiusY=\"6\" \
+                 Fill=\"{{ThemeResource PaneFill}}\" Opacity=\"0\"/>"
+            )
+            .replace("DefinitionSpan", "Span"),
+            arrow("Decrease", 0, arrows[0]),
+            rest("Decrease", 1, &format!(" {along}=\"0\"")),
+            format!(
+                "<Thumb x:Name=\"{way}Thumb\" {} Min{along}=\"30\" {across}=\"12\" Template=\"{{StaticResource {way}Bar}}\" \
+                 RenderTransformOrigin=\"{origin}\" AutomationProperties.AccessibilityView=\"Raw\"><Thumb.RenderTransform>\
+                 <ScaleTransform x:Name=\"{way}Scale\" {scale}=\"0.334\"/></Thumb.RenderTransform></Thumb>",
+                line(2)
+            ),
+            rest("Increase", 3, ""),
+            arrow("Increase", 4, arrows[1]),
+            "</Grid>".to_owned(),
+            // For a finger, which cannot take it.
+            format!("{} IsHitTestVisible=\"False\">", root("PanningRoot")),
+            format!(
+                "<Border x:Name=\"{way}PanningThumb\" {across}=\"2\" Min{along}=\"32\" {at} {start} Margin=\"3\" CornerRadius=\"1\" \
+                 Background=\"{{ThemeResource ScrollFill}}\"/></Grid>"
+            ),
+        ]
+        .concat()
+    };
+    let both = |each: &dyn Fn(&str, &str) -> String| each("Vertical", "ScaleX") + &each("Horizontal", "ScaleY");
+    // How wide it is, and whether the rest of it is there.
+    let changes = |scale: f64, rest: u8, begin: &str, length: &str| {
+        both(&|way, axis| {
+            let one = |name: &str, what: &str, to: String| {
+                format!(
+                    "<DoubleAnimation Storyboard.TargetName=\"{way}{name}\" Storyboard.TargetProperty=\"{what}\" To=\"{to}\" \
+                     BeginTime=\"{begin}\" Duration=\"{length}\"/>"
+                )
+            };
+            let parts = ["TrackRect", "SmallDecrease", "SmallIncrease"].map(|name| one(name, "Opacity", rest.to_string()));
+            one("Scale", axis, scale.to_string()) + &parts.concat()
+        })
+    };
+    let shown = |name: &str, opacity: u8, length: &str| {
+        both(&|way, _| {
+            format!(
+                "<DoubleAnimation Storyboard.TargetName=\"{way}{name}\" Storyboard.TargetProperty=\"Opacity\" To=\"{opacity}\" \
+                 Duration=\"{length}\"/>"
+            )
+        })
+    };
+    let state = |name: &str, setters: String, moves: String| {
+        format!(
+            "<VisualState x:Name=\"{name}\"><VisualState.Setters>{setters}</VisualState.Setters><Storyboard>{moves}</Storyboard></VisualState>"
+        )
+    };
+    let can_take = both(&|way, _| format!("<Setter Target=\"{way}Root.IsHitTestVisible\" Value=\"True\"/>"));
+    let bar = |way: &str, size: &str| {
+        format!(
+            "<ControlTemplate x:Key=\"{way}Bar\" TargetType=\"Thumb\"><Grid Background=\"Transparent\"><Rectangle {size} RadiusX=\"3\" \
+             RadiusY=\"3\" Fill=\"{{ThemeResource ScrollFill}}\"/></Grid></ControlTemplate>"
+        )
+    };
+    [
+        "<Style TargetType=\"ScrollBar\"><Setter Property=\"MinWidth\" Value=\"12\"/><Setter Property=\"MinHeight\" Value=\"12\"/>\
+         <Setter Property=\"IsTabStop\" Value=\"False\"/><Setter Property=\"Template\"><Setter.Value><ControlTemplate TargetType=\"ScrollBar\">\
+         <Grid x:Name=\"Root\"><Grid.Resources>"
+            .to_owned(),
+        bar("Vertical", "Width=\"6\""),
+        bar("Horizontal", "Height=\"6\""),
+        "<ControlTemplate x:Key=\"Nothing\" TargetType=\"RepeatButton\"><Grid Background=\"Transparent\"/></ControlTemplate>\
+         <ControlTemplate x:Key=\"Arrow\" TargetType=\"RepeatButton\"><Grid Background=\"Transparent\"><TextBlock Text=\"{TemplateBinding Content}\" \
+         FontFamily=\"{StaticResource Icons}\" FontSize=\"8\" IsTextScaleFactorEnabled=\"False\" Foreground=\"{ThemeResource ScrollFill}\" \
+         HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" AutomationProperties.AccessibilityView=\"Raw\"/></Grid></ControlTemplate>\
+         </Grid.Resources><VisualStateManager.VisualStateGroups><VisualStateGroup x:Name=\"ScrollingIndicatorStates\">"
+            .to_owned(),
+        state("TouchIndicator", String::new(), shown("PanningRoot", 1, "0") + &shown("Root", 0, "0")),
+        state("MouseIndicator", can_take, shown("Root", 1, "0")),
+        state("NoIndicator", String::new(), shown("Root", 0, "0:0:0.15") + &shown("PanningRoot", 0, "0:0:0.15")),
+        "</VisualStateGroup><VisualStateGroup x:Name=\"ConsciousStates\">".to_owned(),
+        state("Collapsed", String::new(), changes(0.334, 0, "0:0:0.5", "0:0:0.167")),
+        state("Expanded", String::new(), changes(1.0, 1, "0:0:0.2", "0:0:0.167")),
+        state("ExpandedWithoutAnimation", String::new(), changes(1.0, 1, "0:0:0.2", "0")),
+        state("CollapsedWithoutAnimation", String::new(), changes(0.334, 0, "0:0:0.5", "0")),
+        "</VisualStateGroup></VisualStateManager.VisualStateGroups>".to_owned(),
+        way("Vertical", ["Height", "Width"], "HorizontalAlignment=\"Right\"", "ScaleX", "0,2", ["EDDB", "EDDC"]),
+        way("Horizontal", ["Width", "Height"], "VerticalAlignment=\"Bottom\"", "ScaleY", "2,0", ["EDD9", "EDDA"]),
+        "</Grid></ControlTemplate></Setter.Value></Setter></Style>".to_owned(),
+    ]
+    .concat()
+}
+
 fn styles() -> String {
-    include_str!("styles.xaml").replace("FONTS", FONTS.get())
+    include_str!("styles.xaml").replace("SCROLLBAR", &scroll_bar()).replace("FONTS", FONTS.get())
 }
 
 /// Puts the styles with the fonts of now where new controls look for them. The colours stay as they are, because controls

@@ -28,6 +28,7 @@ mod page;
 mod small;
 mod tags;
 mod wave;
+mod wheel;
 mod window;
 mod xaml;
 
@@ -41,6 +42,8 @@ pub use keys::when_listening;
 #[doc(hidden)]
 pub use look::try_fonts;
 pub use dialogs::try_question;
+#[doc(hidden)]
+pub use wheel::{offset as try_offset, turn_page as try_wheel};
 #[doc(hidden)]
 pub use motion::{try_slides, try_to_hold};
 #[doc(hidden)]

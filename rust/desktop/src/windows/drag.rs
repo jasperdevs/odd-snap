@@ -252,7 +252,7 @@ impl Source {
 #[cfg(test)]
 mod tests {
     use super::*;
-        use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED, COINIT_MULTITHREADED};
     use windows_sys::Win32::System::Memory::GlobalSize;
 
     fn picture(width: i32, height: i32) -> Image {
@@ -295,6 +295,8 @@ mod tests {
 
     #[test]
     fn only_one_is_dragged_while_another_app_takes_its_time() {
+        // As `start` does with `Ole`. Newer versions of Windows crash without it.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.unwrap();
         let first = Awake::keep();
         assert!(first.is_some() && Awake::keep().is_none());
         drop(first);

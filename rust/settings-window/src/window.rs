@@ -4,7 +4,7 @@ use crate::bindings::*;
 use crate::cards;
 use crate::drag::{self, Drag};
 use crate::lists::Moving;
-use crate::{filter, logos, wave};
+use crate::{filter, logos, wave, wheel};
 use crate::page::{self, name, At, Writer};
 use crate::xaml::{boxed, count_every_click, find, focus, load, on_click, reported, routed, set_text, show, to_middle, Room};
 use crate::dialogs::choose_folder;
@@ -138,7 +138,7 @@ thread_local! {
     static CONTROLS: RefCell<Option<ManuallyDrop<WindowsXamlManager>>> = const { RefCell::new(None) };
 }
 
-fn current() -> Option<Rc<Window>> {
+pub(crate) fn current() -> Option<Rc<Window>> {
     OPEN.with_borrow(Clone::clone)
 }
 
@@ -825,6 +825,7 @@ impl Window {
             text = cards::frame(&text, &texts);
         }
         let page: FrameworkElement = load(&text)?;
+        reported(wheel::listen(&page));
         for (at, row, control) in controls(&pages()[p]) {
             if let Kind::Choice { more: Some(more), .. } = control.kind {
                 self.more.borrow_mut().insert((p, at), app.more(more));

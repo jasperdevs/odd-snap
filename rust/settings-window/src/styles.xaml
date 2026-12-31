@@ -53,4 +53,5 @@
 </VisualStateGroup></VisualStateManager.VisualStateGroups>
 <Grid Height="36" Margin="0,2"><Grid x:Name="Item" CornerRadius="4" Background="{ThemeResource Subtle}"><ContentPresenter Margin="12,0"/></Grid>
 <Canvas Width="3" Height="16" HorizontalAlignment="Left" IsHitTestVisible="False"><Rectangle x:Name="Mark" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="{ThemeResource Accent}" Opacity="0"/></Canvas></Grid></Border></ControlTemplate></Setter.Value></Setter></Style>
+SCROLLBAR
 </ResourceDictionary>

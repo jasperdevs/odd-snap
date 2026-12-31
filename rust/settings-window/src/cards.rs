@@ -1,6 +1,6 @@
 //! Writes the History page and its cards as XAML. What has a name in it is used by `history.rs`.
 
-use crate::logos;
+use crate::{logos, wheel};
 use crate::page::quoted;
 use oddsnap_gallery::{ago, code_name, code_shape, color_of, color_text, link_in, long_text, Code, Info, Menu, MenuItem, Tab, Uploads, Words};
 use oddsnap_gallery::{Action, Dates};
@@ -74,8 +74,8 @@ pub fn frame(settings: &str, texts: &Texts) -> String {
          <StackPanel Grid.Row=\"2\" Margin=\"24,0,24,0\"><Button x:Name=\"h_index\" Margin=\"0,0,0,8\" Visibility=\"Collapsed\"/>\
          <ProgressBar x:Name=\"h_busy\" Width=\"112\" HorizontalAlignment=\"Left\" Margin=\"0,0,0,8\" Visibility=\"Collapsed\"/></StackPanel>\
          <ScrollViewer x:Name=\"h_scroll\" Grid.Row=\"3\" IsTabStop=\"False\" HorizontalScrollMode=\"Disabled\" \
-         VerticalScrollBarVisibility=\"Auto\" TabFocusNavigation=\"Local\"><Canvas x:Name=\"{CARDS}\" Margin=\"24,0,24,16\" \
-         HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"/></ScrollViewer>\
+         VerticalScrollBarVisibility=\"Auto\" TabFocusNavigation=\"Local\"><Grid x:Name=\"{area}\" Background=\"Transparent\"><Canvas x:Name=\"{CARDS}\" Margin=\"24,0,24,16\" \
+         HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"/></Grid></ScrollViewer>\
          <StackPanel x:Name=\"h_empty\" Grid.Row=\"3\" MaxWidth=\"300\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" \
          Margin=\"0,0,0,40\" Visibility=\"Collapsed\"><TextBlock x:Name=\"h_empty_title\" Style=\"{{StaticResource Section}}\" \
          TextAlignment=\"Center\" AutomationProperties.LiveSetting=\"Polite\"/><TextBlock x:Name=\"h_empty_detail\" \
@@ -85,6 +85,7 @@ pub fn frame(settings: &str, texts: &Texts) -> String {
          <TextBlock x:Name=\"h_count\" Style=\"{{StaticResource Small}}\"/><TextBlock x:Name=\"h_status\" Style=\"{{StaticResource Small}}\" \
          AutomationProperties.LiveSetting=\"Polite\"/></StackPanel></Grid>\
          <Grid x:Name=\"h_settings\" Grid.Row=\"1\" Visibility=\"Collapsed\">{settings}</Grid></Grid>",
+        area = wheel::AREAS[1],
         captures = t.text("Captures"),
         own = t.text("Settings"),
         of_tab = t.all("Choose the history category", "History category", ""),

@@ -15,6 +15,7 @@ use oddsnap_core::look::{Color, Look, Style};
 use oddsnap_recording::windows::screen::{can_read_windows, read_monitor};
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{LPARAM, RECT};
 use windows_sys::Win32::Graphics::Gdi::*;
@@ -126,7 +127,7 @@ fn copy_part(picture: &[u32], place: Rect, to: &mut [u32], area: Rect, part: Rec
 
 pub fn grab_quickly(area: Rect, pointer: bool) -> Result<Image, String> {
     let Some(mut pixels) = copy_from_screen(area).filter(|_| !is_compatible()) else { return grab(area, pointer) };
-    let full = front_window_area();
+    let (full, is_ordinary) = front_window();
     for monitor in monitors() {
         let part = monitor.area.intersect(area);
         if part.is_empty() {
@@ -134,9 +135,15 @@ pub fn grab_quickly(area: Rect, pointer: bool) -> Result<Image, String> {
         }
         // A plain copy has wrong colors with HDR, and misses some games that have the screen to themselves.
         let misses_game = || {
-            let mut own = vec![0; part.w as usize * part.h as usize];
-            copy_part(&pixels, area, &mut own, part, part);
-            super::this_pc::has_game() || is_black(&own, part.w as usize)
+            let mut own = Vec::new();
+            let shown = if part == area {
+                &pixels
+            } else {
+                own.resize(part.w as usize * part.h as usize, 0);
+                copy_part(&pixels, area, &mut own, part, part);
+                &own
+            };
+            is_black(shown, part.w as usize) || !is_ordinary && may_have_game()
         };
         let is_wrong = info_of(monitor.id as usize as HMONITOR).is_some_and(|info| white::mixes_light(&info.szDevice));
         if is_wrong || full.intersect(monitor.area) == monitor.area && misses_game() {
@@ -152,12 +159,24 @@ pub fn grab_quickly(area: Rect, pointer: bool) -> Result<Image, String> {
     Ok(Image { pixels, width: area.w, height: area.h })
 }
 
-/// Of the window that has the keyboard, in any program.
-fn front_window_area() -> Rect {
+/// The place of the window that has the keyboard, in any program, and whether it is only maximized. Such a window also
+/// fills the monitor when the taskbar hides itself, but it is no game that has the screen to itself.
+fn front_window() -> (Rect, bool) {
     let mut area = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     // SAFETY: Windows writes one rectangle, or nothing when there is no such window.
-    unsafe { GetWindowRect(GetForegroundWindow(), &mut area) };
-    rect(area)
+    unsafe {
+        let window = GetForegroundWindow();
+        GetWindowRect(window, &mut area);
+        (rect(area), IsZoomed(window) != 0 && GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION)
+    }
+}
+
+/// Windows asks the taskbar, which can need half a second when it has something else to do, as right after a capture.
+/// Without an answer the graphics card is asked for the picture: it is right with a game and without one.
+fn may_have_game() -> bool {
+    let (answer, has_game) = std::sync::mpsc::channel();
+    std::thread::spawn(move || answer.send(super::this_pc::has_game()));
+    has_game.recv_timeout(Duration::from_millis(40)).unwrap_or(true)
 }
 
 fn grab_monitor(card: &mut Option<GraphicsCard>, monitor: &Monitor) -> Option<Vec<u32>> {
