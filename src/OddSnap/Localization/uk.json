@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Дозволити знімки екрана",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME один раз запитає, чи може OddSnap робити знімки екрана.",
   "Sound volume": "Гучність звуків",
-  "How loud all sounds of OddSnap are.": "Гучність усіх звуків OddSnap."
+  "How loud all sounds of OddSnap are.": "Гучність усіх звуків OddSnap.",
+  "Audio files": "Аудіофайли",
+  "All files": "Усі файли",
+  "Invalid color": "Недійсний колір"
 }

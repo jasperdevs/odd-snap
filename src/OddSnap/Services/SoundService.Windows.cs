@@ -21,9 +21,11 @@ public static partial class SoundService
         var clipped = resampler.ToSampleProvider().Take(MaxCustomSoundLength);
         using var output = new MemoryStream();
         WaveFileWriter.WriteWavFileToStream(output, clipped.ToWaveProvider16());
-        if (output.Length <= 44)
+        var wav = output.ToArray();
+        // The file is never empty: what describes the sound is always there.
+        if (GetLength(wav) == TimeSpan.Zero)
             throw new InvalidDataException("The audio file has no sound.");
-        return output.ToArray();
+        return wav;
     }
 
     /// <summary>Plays the sound to its end, or until the next one is waiting and enough of it was heard.</summary>
@@ -37,7 +39,7 @@ public static partial class SoundService
                 return;
             // The clock is ahead of the sound, most of all with Bluetooth.
             var end = length + TimeSpan.FromMilliseconds(400);
-            for (var playing = Stopwatch.StartNew(); playing.Elapsed < end && !(playing.Elapsed > HeardEnough && nextIsWaiting());)
+            for (var playing = Stopwatch.StartNew(); playing.Elapsed < end && !Queue.MustStop && !(playing.Elapsed > HeardEnough && nextIsWaiting());)
                 Thread.Sleep(10);
         }
         finally

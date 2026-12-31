@@ -95,7 +95,12 @@ internal sealed class ShrinkWindow : Window
 
         _save.IsEnabled = _choices.IsEnabled = false;
         _status.Text = T("Saving...");
-        var progress = new Progress<double>(done => _status.Text = string.Format(T("Saving, {0}%"), (int)(done * 100)));
+        bool saving = true;
+        var progress = new Progress<double>(done =>
+        {
+            if (saving) // the last one can arrive after the end
+                _status.Text = string.Format(T("Saving, {0}%"), Percent.Of(done));
+        });
         try
         {
             ResultPath = await Task.Run(() => _recording ? ShrinkRecording(limit, progress) : ShrinkPicture(limit));
@@ -107,6 +112,7 @@ internal sealed class ShrinkWindow : Window
         }
         catch (Exception ex)
         {
+            saving = false;
             if (ex is not RecordingTooLongException)
                 AppDiagnostics.LogError("shrink", ex);
             _save.IsEnabled = _choices.IsEnabled = true;

@@ -74,6 +74,7 @@ public static class BackgroundRuntimeJobService
         Func<IProgress<string>, CancellationToken, Task> work)
     {
         CancellationTokenSource cancellation;
+        JobState job;
         lock (Gate)
         {
             EnsureInitialized_NoLock();
@@ -81,7 +82,7 @@ public static class BackgroundRuntimeJobService
                 return false;
 
             cancellation = new CancellationTokenSource();
-            Jobs[options.Key] = new JobState
+            Jobs[options.Key] = job = new JobState
             {
                 Key = options.Key,
                 Label = options.Label,
@@ -102,7 +103,7 @@ public static class BackgroundRuntimeJobService
         {
             var progress = new Progress<string>(message =>
             {
-                UpdateStatus(options.Key, BuildRuntimeJobProgressStatus(message, options.StartingStatus));
+                UpdateStatus(job, BuildRuntimeJobProgressStatus(message, options.StartingStatus));
             });
 
             try
@@ -170,19 +171,19 @@ public static class BackgroundRuntimeJobService
         }
     }
 
-    private static void UpdateStatus(string key, string status)
+    private static void UpdateStatus(JobState job, string status)
     {
         lock (Gate)
         {
-            EnsureInitialized_NoLock();
-            if (!Jobs.TryGetValue(key, out var state))
+            // Messages arrive on their own time, also after the end or while it is already done again.
+            if (!job.IsRunning)
                 return;
 
-            state.Status = status;
+            job.Status = status;
             Persist_NoLock();
         }
 
-        NotifyChanged(key);
+        NotifyChanged(job.Key);
     }
 
     private static void Complete(BackgroundRuntimeJobOptions options, bool success, Exception? error)

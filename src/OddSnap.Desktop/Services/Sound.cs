@@ -228,7 +228,7 @@ public static partial class SoundService
         using var stream = AudioService.Open(SoundSource.Speaker, reader.WaveFormat);
         var buffer = new byte[reader.WaveFormat.BlockAlign * 2048];
         var playing = Stopwatch.StartNew();
-        bool Enough() => playing.Elapsed > HeardEnough && nextIsWaiting();
+        bool Enough() => Queue.MustStop || playing.Elapsed > HeardEnough && nextIsWaiting();
         for (int read; !Enough() && (read = reader.Read(buffer, 0, buffer.Length)) > 0;)
             stream.Write(buffer, read);
         while (!Enough() && playing.Elapsed < reader.TotalTime)

@@ -11,6 +11,8 @@ internal static class RecordingTrimmer
     /// <summary>Less than this is not worth calling a recording, so automatic trimming leaves those alone.</summary>
     private static readonly TimeSpan ShortestResult = TimeSpan.FromSeconds(0.5);
 
+    private static readonly TimeSpan ReplacePatience = TimeSpan.FromSeconds(5);
+
     /// <summary>What to keep after cutting the given amounts, or null when too little would be left.</summary>
     internal static (TimeSpan Start, TimeSpan Length)? GetAutomaticRange(TimeSpan duration, double startSeconds, double endSeconds)
     {
@@ -35,12 +37,34 @@ internal static class RecordingTrimmer
             Run(ffmpeg, BuildArguments(path, temporary, start, length, start > TimeSpan.Zero ? RecordingExporter.Read(path) : null), cancellation);
             if (!File.Exists(temporary) || new FileInfo(temporary).Length == 0)
                 throw new InvalidOperationException("FFmpeg made no file.");
-            File.Move(temporary, output, overwrite: true);
+            Replace(temporary, output, cancellation);
         }
         finally
         {
             try { File.Delete(temporary); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>
+    /// Puts the finished file in its place. Whatever still reads the one that is there, such as a preview that was just
+    /// stopped or a virus scanner, gets a moment to let go of it.
+    /// </summary>
+    internal static void Replace(string made, string output, CancellationToken cancellation)
+    {
+        var patience = Stopwatch.StartNew();
+        while (true)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            try
+            {
+                File.Move(made, output, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && patience.Elapsed < ReplacePatience && File.Exists(made) && File.Exists(output))
+            {
+                Thread.Sleep(50);
+            }
         }
     }
 

@@ -1,5 +1,64 @@
 [
  {
+  "id": 500322254,
+  "tag_name": "v0.11.4",
+  "published_at": "2026-12-28T03:51:20Z",
+  "body": "<p>\n  <a href=\"https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Setup-x64.exe\"><img src=\"https://raw.githubusercontent.com/jasperdevs/odd-snap/v0.11.4/assets/readme/windows.svg\" alt=\"Windows: most PCs (x64)\" height=\"48\" /></a>\n  &nbsp;\n  <a href=\"https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Mac-arm64.dmg\"><img src=\"https://raw.githubusercontent.com/jasperdevs/odd-snap/v0.11.4/assets/readme/mac.svg\" alt=\"Mac with Apple silicon\" height=\"48\" /></a>\n  &nbsp;\n  <a href=\"https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Linux-x64.AppImage\"><img src=\"https://raw.githubusercontent.com/jasperdevs/odd-snap/v0.11.4/assets/readme/linux.svg\" alt=\"Linux: most computers (x64)\" height=\"48\" /></a>\n</p>\n\nThese are for most computers. For others, see [Other downloads](#other-downloads).\n\nAlready installed? Go to **Settings** and select **Check for updates**.\n\n## What's new\n\n### New\n- White flash when you take a screenshot\n- New sounds\n- Volume slider for sounds\n\n### Performance\n- Capture bar opens 3x faster the first time\n- Preview shows up 3x faster on Windows\n- Recording uses half the CPU on Windows\n- Trimming the end of a long recording takes seconds, not minutes\n- History with 50,000 captures loads in 0.3 seconds, down from 6.7\n- Drawing no longer lags on big screenshots\n\n### Fixed\n- First shortcut press after startup was ignored with Fast capture on\n- Escape didn't work while the capture bar was opening\n- Editor froze when opening captions on long recordings\n- Magnifier left a circle at every click\n- Uploads kept waiting on hosts that were down\n- Sound wave in Settings was flat with animations off\n- Mac and Linux: couldn't drag the recording timeline\n- Linux: flickering buttons and wrong pointer on COSMIC\n\nFound a bug? [Report it here](https://github.com/jasperdevs/odd-snap/issues/new/choose).\n\n## Other downloads\n\n| Your PC | Installer | Portable |\n| --- | --- | --- |\n| Most PCs (x64) | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Setup-x64.exe) | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Portable-x64.zip) |\n| Windows on ARM | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Setup-arm64.exe) | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Portable-arm64.zip) |\n| Older 32-bit PCs | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Setup-x86.exe) | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Portable-x86.zip) |\n\n| Your Mac or Linux computer | Download |\n| --- | --- |\n| Mac with Apple silicon | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Mac-arm64.dmg) |\n| Mac with Intel | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Mac-x64.dmg) |\n| Linux (x64) | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Linux-x64.AppImage) |\n| Linux (Arm64) | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Linux-arm64.AppImage) |\n\nWith winget: `winget install --id JasperDevs.OddSnap -e`\n\n",
+  "html_url": "https://github.com/jasperdevs/odd-snap/releases/tag/v0.11.4",
+  "assets": [
+   {
+    "name": "App-OddSnap-Linux-arm64.AppImage",
+    "size": 68055424,
+    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Linux-arm64.AppImage"
+   },
+   {
+    "name": "App-OddSnap-Linux-x64.AppImage",
+    "size": 72606912,
+    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Linux-x64.AppImage"
+   },
+   {
+    "name": "App-OddSnap-Mac-arm64.dmg",
+    "size": 74721613,
+    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Mac-arm64.dmg"
+   },
+   {
+    "name": "App-OddSnap-Mac-x64.dmg",
+    "size": 75465878,
+    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Mac-x64.dmg"
+   },
+   {
+    "name": "App-OddSnap-Portable-arm64.zip",
+    "size": 16199485,
+    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Portable-arm64.zip"
+   },
+   {
+    "name": "App-OddSnap-Portable-x64.zip",
+    "size": 16495965,
+    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Portable-x64.zip"
+   },
+   {
+    "name": "App-OddSnap-Portable-x86.zip",
+    "size": 15618420,
+    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Portable-x86.zip"
+   },
+   {
+    "name": "App-OddSnap-Setup-arm64.exe",
+    "size": 18809448,
+    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Setup-arm64.exe"
+   },
+   {
+    "name": "App-OddSnap-Setup-x64.exe",
+    "size": 19105926,
+    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Setup-x64.exe"
+   },
+   {
+    "name": "App-OddSnap-Setup-x86.exe",
+    "size": 18228382,
+    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Setup-x86.exe"
+   }
+  ]
+ },
+ {
   "id": 497774023,
   "tag_name": "v0.11.3",
   "published_at": "2026-12-25T22:12:51Z",
@@ -271,45 +330,6 @@
     "name": "App-OddSnap-Setup-x86.exe",
     "size": 18217689,
     "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.10.24/App-OddSnap-Setup-x86.exe"
-   }
-  ]
- },
- {
-  "id": 494266189,
-  "tag_name": "v0.10.23",
-  "published_at": "2026-12-23T08:45:15Z",
-  "body": "<p>\r\n  <a href=\"https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Setup-x64.exe\"><img src=\"https://raw.githubusercontent.com/jasperdevs/odd-snap/v0.10.23/assets/readme/setup-x64.png\" alt=\"Setup for most PCs (x64)\" height=\"48\" /></a>\r\n  &nbsp;\r\n  <a href=\"https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Setup-arm64.exe\"><img src=\"https://raw.githubusercontent.com/jasperdevs/odd-snap/v0.10.23/assets/readme/setup-arm64.png\" alt=\"Setup for Arm64\" height=\"48\" /></a>\r\n  &nbsp;\r\n  <a href=\"https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Setup-x86.exe\"><img src=\"https://raw.githubusercontent.com/jasperdevs/odd-snap/v0.10.23/assets/readme/setup-x86.png\" alt=\"Setup for x86\" height=\"48\" /></a>\r\n  &nbsp;\r\n  <a href=\"https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Portable-x64.zip\"><img src=\"https://raw.githubusercontent.com/jasperdevs/odd-snap/v0.10.23/assets/readme/portable.png\" alt=\"Portable ZIP (x64)\" height=\"48\" /></a>\r\n</p>\r\n\r\nAlready installed? Go to **Settings** and select **Check for updates**.\r\n\r\n## What's new\r\n\r\n### New\r\n- **New design.** A redesigned logo, and one consistent Windows 11 style across every window.\r\n- **New Settings.** Organized like Windows 11 Settings, with all upload services in one list.\r\n- **New backgrounds and frames.** Pick a look in the editor and use it for every screenshot.\r\n- **More accurate History search.** Finds about 90% of the words in wide screenshots, up from under 40%, and forgives more typos.\r\n- **Release notes in the app.** See what changed after each update, or turn it off in Settings.\r\n- **New website.** Visit [getoddsnap.com](https://getoddsnap.com/).\r\n\r\n### Performance\r\n- **80% smaller installer.** Down from 93 MB to 19 MB.\r\n- **Lower memory use.** About 23 MB while idle in the tray, down from 63 MB.\r\n- **Faster throughout.** Quicker startup, captures on large and multiple monitors, and PNG saving.\r\n- **Smoother History.** Stays responsive with thousands of captures.\r\n\r\n### Fixed\r\n- Settings and other windows no longer flash white when they open.\r\n- The first tooltip during a capture no longer flickers.\r\n- Windows stay sharp on monitors with different scaling.\r\n- Recordings with sound can be made smaller again.\r\n\r\n### Requirements\r\n- OddSnap now runs on Microsoft .NET 10. The installer adds it if needed. For the portable version, [install it first](https://dotnet.microsoft.com/download/dotnet/10.0).\r\n\r\nFound a bug? [Report it here](https://github.com/jasperdevs/odd-snap/issues/new/choose).\r\n\r\n## Other downloads\r\n\r\n| Your PC | Installer | Portable |\r\n| --- | --- | --- |\r\n| Most PCs (x64) | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Setup-x64.exe) | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Portable-x64.zip) |\r\n| Windows on ARM | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Setup-arm64.exe) | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Portable-arm64.zip) |\r\n| Older 32-bit PCs | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Setup-x86.exe) | [Download](https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Portable-x86.zip) |\r\n\r\nWith winget: `winget install --id JasperDevs.OddSnap -e`\r\n",
-  "html_url": "https://github.com/jasperdevs/odd-snap/releases/tag/v0.10.23",
-  "assets": [
-   {
-    "name": "App-OddSnap-Portable-arm64.zip",
-    "size": 16170672,
-    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Portable-arm64.zip"
-   },
-   {
-    "name": "App-OddSnap-Portable-x64.zip",
-    "size": 16472011,
-    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Portable-x64.zip"
-   },
-   {
-    "name": "App-OddSnap-Portable-x86.zip",
-    "size": 15603505,
-    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Portable-x86.zip"
-   },
-   {
-    "name": "App-OddSnap-Setup-arm64.exe",
-    "size": 18780480,
-    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Setup-arm64.exe"
-   },
-   {
-    "name": "App-OddSnap-Setup-x64.exe",
-    "size": 19081817,
-    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Setup-x64.exe"
-   },
-   {
-    "name": "App-OddSnap-Setup-x86.exe",
-    "size": 18213311,
-    "browser_download_url": "https://github.com/jasperdevs/odd-snap/releases/download/v0.10.23/App-OddSnap-Setup-x86.exe"
    }
   ]
  }

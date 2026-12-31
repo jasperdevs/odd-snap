@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Luba ekraanipildid",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME küsib ühe korra, kas OddSnap tohib ekraanist pilte teha.",
   "Sound volume": "Helitugevus",
-  "How loud all sounds of OddSnap are.": "Kui valjud on kõik OddSnapi helid."
+  "How loud all sounds of OddSnap are.": "Kui valjud on kõik OddSnapi helid.",
+  "Audio files": "Helifailid",
+  "All files": "Kõik failid",
+  "Invalid color": "Kehtetu värv"
 }

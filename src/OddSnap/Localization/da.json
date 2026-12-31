@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Tillad skærmbilleder",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME spørger én gang, om OddSnap må tage billeder af skærmen.",
   "Sound volume": "Lydstyrke",
-  "How loud all sounds of OddSnap are.": "Hvor høje alle lyde i OddSnap er."
+  "How loud all sounds of OddSnap are.": "Hvor høje alle lyde i OddSnap er.",
+  "Audio files": "Lydfiler",
+  "All files": "Alle filer",
+  "Invalid color": "Ugyldig farve"
 }

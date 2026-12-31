@@ -54,6 +54,152 @@ public class RecordingPlaybackTests
         }
     });
 
+    /// <summary>Long enough that its small pictures and its sound are still being read when it is saved.</summary>
+    private static void Edit(int seconds, Action<RecordingEditorWindow, TimelineBar, string> test) => AppThread.Run(() =>
+    {
+        if (VideoRecorder.FindFfmpeg() is not { } ffmpeg)
+            return;
+        AppThread.UseLook(mac: false, dark: true);
+        using var settings = AppThread.NewSettings(out var folder);
+        string film = Path.Combine(folder, "film.mp4");
+        using (var make = Process.Start(new ProcessStartInfo(ffmpeg, $"-v error -f lavfi -i testsrc2=size=1280x720:rate=30:duration={seconds} -f lavfi -i sine=duration={seconds} -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac \"{film}\"") { UseShellExecute = false, CreateNoWindow = true })!)
+            make.WaitForExit();
+
+        var window = new RecordingEditorWindow(film, RecordingExporter.Read(film)!, settings.Settings);
+        try
+        {
+            window.Show();
+            AppThread.Settle();
+            test(window, AppThread.Inside<TimelineBar>(window).Single(), film);
+        }
+        finally
+        {
+            window.Close();
+            AppThread.Settle();
+        }
+    });
+
+    private static void WaitUntil(Func<bool> done)
+    {
+        var patience = Stopwatch.StartNew();
+        while (!done() && patience.Elapsed.TotalSeconds < 40)
+            AppThread.Wait(50);
+        Assert.True(done());
+    }
+
+    [Fact]
+    public void ARecordingCanBeSavedAsSoonAsItIsOpen_AndLeavesNoFilesBehind() => Edit(40, (window, bar, film) =>
+    {
+        long before = new FileInfo(film).Length;
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.Change(bar.Timeline.WithEnd(TimeSpan.FromSeconds(10)));
+        Assert.True(Directory.Exists(window.Folder));
+        _ = window.SaveAsync(copy: false);
+        WaitUntil(() => closed);
+
+        Assert.True(window.Saved);
+        Assert.InRange(new FileInfo(film).Length, 1, before / 2);
+        Assert.True(RecordingEditorWindow.CleanedUp.Wait(TimeSpan.FromSeconds(20)));
+        Assert.False(Directory.Exists(window.Folder));
+    });
+
+    /// <summary>Saving a copy that failed asks for the sound again, while it may still be read.</summary>
+    [Fact]
+    public void TheSoundIsReadOnce_AndAgainOnlyAfterItWasStopped() => Edit(20, (window, _, film) =>
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(film)!, "sound")).FullName;
+        using var sound = new RecordingSound(film, folder, hasSound: true);
+        sound.Prepare(new CancellationToken(canceled: true));
+        var stopped = sound.Making;
+        Assert.True(stopped.Wait(TimeSpan.FromSeconds(20)));
+
+        sound.Prepare(CancellationToken.None);
+        var reading = sound.Making;
+        Assert.NotSame(stopped, reading);
+        sound.Prepare(CancellationToken.None);
+        var asked = sound.Making;
+        Assert.True(Task.WaitAll([reading, asked], TimeSpan.FromSeconds(20)));
+        Assert.Same(reading, asked);
+    });
+
+    [Fact]
+    public void ClosingRightAfterTheRecordingWasReplaced_StillSaysSo() => Edit(4, (window, bar, film) =>
+    {
+        long before = new FileInfo(film).Length;
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.Change(bar.Timeline.WithEnd(TimeSpan.FromSeconds(1)));
+        WaitUntil(() => window.HasReadRecording); // so that nothing of saving waits for this thread
+        var saving = window.SaveAsync(copy: false);
+
+        // The window does not hear about it before it is closed.
+        Assert.True(SpinWait.SpinUntil(() => new FileInfo(film) is { Exists: true } file && file.Length < before, TimeSpan.FromSeconds(30)));
+        window.Close();
+        WaitUntil(() => closed && saving.IsCompleted);
+        Assert.True(window.Saved);
+    });
+
+    [Fact]
+    public void ClosingWhileSaving_KeepsTheRecording() => Edit(20, (window, bar, film) =>
+    {
+        var before = File.ReadAllBytes(film);
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.Change(bar.Timeline.WithStart(TimeSpan.FromSeconds(1))); // has to be encoded again
+        _ = window.SaveAsync(copy: false);
+        window.Close();
+        WaitUntil(() => closed);
+        Assert.False(window.Saved);
+        Assert.Equal(before, File.ReadAllBytes(film));
+    });
+
+    [Fact]
+    public void AltGrTypesALetterAndSavesNothing() => Edit(2, (window, bar, film) =>
+    {
+        window.Change(bar.Timeline.WithEnd(TimeSpan.FromSeconds(1)));
+        long before = new FileInfo(film).Length;
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        AppThread.Press(window, PhysicalKey.S, RawInputModifiers.Control | RawInputModifiers.Alt);
+        AppThread.Wait(1500);
+        Assert.False(closed);
+        Assert.Equal(before, new FileInfo(film).Length);
+
+        AppThread.Press(window, PhysicalKey.S, AppThread.CommandKey);
+        WaitUntil(() => closed);
+        Assert.True(window.Saved);
+    });
+
+    [Fact]
+    public void ADragIsOneStepToUndo_AlsoWithAPauseInIt() => Edit(2, (window, bar, _) =>
+    {
+        void Drag(double from, double[] over)
+        {
+            (Avalonia.Controls.TopLevel Top, Avalonia.Point At) Place(double fraction) => AppThread.Place(bar, new System.Windows.Point(14 + fraction * (bar.RenderSize.Width - 28), 20));
+            var (top, at) = Place(from);
+            top.MouseMove(at);
+            top.MouseDown(at, MouseButton.Left);
+            foreach (double fraction in over)
+            {
+                top.MouseMove(Place(fraction).At, RawInputModifiers.LeftMouseButton);
+                AppThread.Wait(1100);
+            }
+
+            top.MouseUp(Place(over[^1]).At, MouseButton.Left);
+            AppThread.Settle();
+        }
+
+        Drag(1, [0.9, 0.8]);
+        var once = bar.Timeline;
+        Drag(0.8, [0.6]);
+        Assert.NotEqual(once, bar.Timeline);
+        AppThread.Press(window, PhysicalKey.Z, AppThread.CommandKey);
+        Assert.Equal(once, bar.Timeline);
+        AppThread.Press(window, PhysicalKey.Z, AppThread.CommandKey);
+        Assert.True(bar.Timeline.IsWhole);
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

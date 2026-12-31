@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Povolit snímky obrazovky",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME se jednou zeptá, zda OddSnap smí pořizovat snímky obrazovky.",
   "Sound volume": "Hlasitost zvuků",
-  "How loud all sounds of OddSnap are.": "Jak hlasité jsou všechny zvuky OddSnap."
+  "How loud all sounds of OddSnap are.": "Jak hlasité jsou všechny zvuky OddSnap.",
+  "Audio files": "Zvukové soubory",
+  "All files": "Všechny soubory",
+  "Invalid color": "Neplatná barva"
 }

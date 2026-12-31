@@ -71,7 +71,7 @@ internal static partial class RecordingExporter
             try
             {
                 File.Copy(result, temporary);
-                File.Move(temporary, output, overwrite: true);
+                RecordingTrimmer.Replace(temporary, output, cancellation);
             }
             finally
             {

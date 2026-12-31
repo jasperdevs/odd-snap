@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Permite capturile de ecran",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME întreabă o singură dată dacă OddSnap poate face imagini ale ecranului.",
   "Sound volume": "Volumul sunetelor",
-  "How loud all sounds of OddSnap are.": "Cât de tari sunt toate sunetele OddSnap."
+  "How loud all sounds of OddSnap are.": "Cât de tari sunt toate sunetele OddSnap.",
+  "Audio files": "Fișiere audio",
+  "All files": "Toate fișierele",
+  "Invalid color": "Culoare invalidă"
 }

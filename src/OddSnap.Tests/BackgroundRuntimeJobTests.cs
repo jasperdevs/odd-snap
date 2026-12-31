@@ -36,6 +36,25 @@ public sealed class BackgroundRuntimeJobTests
     }
 
     [Fact]
+    public async Task AMessageAfterTheEndDoesNotReplaceTheResult()
+    {
+        var key = $"test:{Guid.NewGuid():N}";
+        IProgress<string>? late = null;
+        BackgroundRuntimeJobService.Start(Options(key, canCancel: false) with { SuccessStatus = "Installed" }, (progress, _) =>
+        {
+            late = progress;
+            return Task.CompletedTask;
+        });
+        for (int i = 0; i < 100 && BackgroundRuntimeJobService.TryGetSnapshot(key, out var running) && running.IsRunning; i++)
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+
+        late!.Report("Downloading");
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.True(BackgroundRuntimeJobService.TryGetSnapshot(key, out var job));
+        Assert.Equal("Installed", job.Status);
+    }
+
+    [Fact]
     public async Task RemovingSomethingCannotBeCancelled()
     {
         var key = $"test:{Guid.NewGuid():N}";

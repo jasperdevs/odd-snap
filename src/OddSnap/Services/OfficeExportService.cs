@@ -14,7 +14,8 @@ public enum OfficeExportTarget
 
 public static class OfficeExportService
 {
-    internal const int OpenWithTemporaryFileCleanupDelayMilliseconds = 10 * 60 * 1000;
+    /// <summary>How long another app gets to read a temporary file it was given. Tests wait for less.</summary>
+    internal static int OpenWithTemporaryFileCleanupDelayMilliseconds { get; set; } = 10 * 60 * 1000;
     internal const int OpenWithTemporaryFileCleanupRetryDelayMilliseconds = 60 * 1000;
     internal const int OpenWithTemporaryFileCleanupAttempts = 3;
 
@@ -81,12 +82,13 @@ public static class OfficeExportService
         if (normalized is null || settings.OpenWithApps is null)
             return false;
 
-        if (!settings.OpenWithApps.TryGetValue(normalized, out var configured) ||
-            string.IsNullOrWhiteSpace(configured) ||
-            !File.Exists(configured))
-        {
+        if (!settings.OpenWithApps.TryGetValue(normalized, out var configured) || string.IsNullOrWhiteSpace(configured))
             return false;
-        }
+
+        // As Windows copies a path: in quotes.
+        configured = NormalizeAppPath(configured);
+        if (!File.Exists(configured))
+            return false;
 
         appPath = configured;
         return true;
@@ -200,16 +202,36 @@ public static class OfficeExportService
         }
     }
 
-    public static void ShowOpenWithDialog(string imagePath)
+    private const int CancelledError = 1223;
+    private const int CancelledResult = unchecked((int)0x800704C7);
+
+    /// <returns>False when the user closed it without choosing an app.</returns>
+    public static bool ShowOpenWithDialog(string imagePath) => ShowOpenWithDialog(imagePath, ShowOpenWithDialogApi, StartShellOpenAs);
+
+    internal static bool ShowOpenWithDialog(string imagePath, Func<string, int> show, Action<string> showOther)
     {
         try
         {
-            ShowOpenWithDialogApi(imagePath);
-            return;
+            int result = show(imagePath);
+            if (result == CancelledResult)
+                return false;
+            if (result >= 0)
+                return true;
+            AppDiagnostics.LogWarning("office.open-with", $"The Open with window did not open: 0x{result:X8}.");
         }
-        catch
+        catch (Exception ex)
         {
-            StartShellOpenAs(imagePath);
+            AppDiagnostics.LogWarning("office.open-with", ex.Message, ex);
+        }
+
+        try
+        {
+            showOther(imagePath);
+            return true;
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == CancelledError)
+        {
+            return false;
         }
     }
 
@@ -223,7 +245,7 @@ public static class OfficeExportService
         });
     }
 
-    private static void ShowOpenWithDialogApi(string imagePath)
+    private static int ShowOpenWithDialogApi(string imagePath)
     {
         var info = new OpenAsInfo
         {
@@ -232,9 +254,7 @@ public static class OfficeExportService
             Flags = OpenAsInfoFlags.AllowRegistration | OpenAsInfoFlags.Exec
         };
 
-        var result = SHOpenWithDialog(IntPtr.Zero, ref info);
-        if (result < 0)
-            Marshal.ThrowExceptionForHR(result);
+        return SHOpenWithDialog(IntPtr.Zero, ref info);
     }
 
     private static void SendImageFile(string imagePath, OfficeExportTarget target)
