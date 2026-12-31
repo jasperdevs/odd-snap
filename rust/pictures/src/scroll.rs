@@ -629,7 +629,7 @@ mod tests {
 
     #[test]
     fn a_wide_page_may_not_get_as_tall_as_a_narrow_one() {
-        assert_eq!(most_height(800, 600), LONGEST_PAGE);
+        assert_eq!(most_height(400, 600), LONGEST_PAGE); // also with the smaller limit of 32-bit Windows
         assert!(most_height(7680, 1000) < LONGEST_PAGE);
         // Never less than what is on the screen already.
         assert_eq!(most_height(200_000, 4000), 4000);

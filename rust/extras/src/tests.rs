@@ -140,6 +140,7 @@ fn an_install_of_ffmpeg_can_fail_or_be_canceled() {
 
 /// Linux and macOS download FFmpeg themselves.
 #[test]
+#[cfg_attr(target_arch = "x86", ignore = "Linux and macOS have no 32-bit version")]
 fn ffmpeg_elsewhere_is_downloaded_and_only_kept_when_it_is_the_right_one() {
     for kind in [Kind::Linux, Kind::Mac] {
         let server = Server::new(|path| {
