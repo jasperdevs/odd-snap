@@ -11,6 +11,7 @@ mod graphics_card;
 pub(crate) mod input;
 pub mod letters;
 pub(crate) mod letters_typed;
+mod long;
 pub(crate) mod menu;
 pub(crate) mod open_with;
 pub(crate) mod picture;

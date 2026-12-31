@@ -1,6 +1,7 @@
 //! Menus of Windows itself, so the keys and screen readers work as in every program, but the rows are drawn here.
 
 use super::letters::SystemFonts;
+use super::long::{GetClassLongPtrW, GetWindowLongPtrW, SetClassLongPtrW, SetWindowLongPtrW};
 use super::picture::Picture;
 use super::surface::of;
 use crate::handle::Handle;

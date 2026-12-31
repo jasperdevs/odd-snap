@@ -12,13 +12,14 @@ pub const MESSAGE: u32 = WM_APP + 1;
 
 pub struct Tray(NOTIFYICONDATAW);
 
-/// As much of the text as there is room for, and a zero at the end.
-fn fill(to: &mut [u16], text: &str) {
-    let room = to.len() - 1;
-    to.fill(0);
-    for (to, from) in to[..room].iter_mut().zip(text.encode_utf16()) {
+/// As much of the text as there is room for, and a zero at the end. Not written in place: on 32-bit Windows the fields
+/// are not where numbers usually are.
+fn filled<const N: usize>(text: &str) -> [u16; N] {
+    let mut all = [0; N];
+    for (to, from) in all[..N - 1].iter_mut().zip(text.encode_utf16()) {
         *to = from;
     }
+    all
 }
 
 /// The logo in one color, as large as Windows wants it here, with a dot while something is recorded.
@@ -72,7 +73,7 @@ impl Tray {
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         data.uCallbackMessage = MESSAGE;
         data.hIcon = icon(false);
-        fill(&mut data.szTip, tip);
+        data.szTip = filled(tip);
         Self(data)
     }
 
@@ -90,7 +91,7 @@ impl Tray {
     pub fn change(&mut self, tip: &str, dot: bool) {
         let old = self.0.hIcon;
         self.0.hIcon = icon(dot);
-        fill(&mut self.0.szTip, tip);
+        self.0.szTip = filled(tip);
         // SAFETY: as in add. The old icon is not shown any more after the first call.
         unsafe {
             Shell_NotifyIconW(NIM_MODIFY, &self.0);
@@ -106,8 +107,8 @@ impl Tray {
         let mut data = self.0;
         data.uFlags = NIF_INFO;
         data.dwInfoFlags = NIIF_USER | NIIF_NOSOUND;
-        fill(&mut data.szInfoTitle, title);
-        fill(&mut data.szInfo, text);
+        data.szInfoTitle = filled(title);
+        data.szInfo = filled(text);
         // SAFETY: as in add.
         unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
     }

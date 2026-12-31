@@ -1,3 +1,4 @@
+use super::long::{GetWindowLongPtrW, SetWindowLongPtrW};
 use super::frames::FRAME;
 use super::letters_typed::{self, letter};
 use super::picture::Picture;

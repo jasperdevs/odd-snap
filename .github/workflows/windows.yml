@@ -23,8 +23,14 @@ env:
 
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, target: x86_64-pc-windows-msvc }
+          - { arch: x86, target: i686-pc-windows-msvc }
     runs-on: windows-latest
-    name: Windows tests
+    name: Windows tests ${{ matrix.arch }}
     timeout-minutes: 60
     defaults:
       run:
@@ -32,16 +38,17 @@ jobs:
         working-directory: rust
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.95.0 --profile minimal --component clippy
+      - run: rustup toolchain install 1.95.0 --profile minimal --component clippy --target ${{ matrix.target }}
       - name: Make a key for the tests of secure connections
         working-directory: rust/uploads/test-data
         run: MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout localhost-key.pem -out localhost.pem
       - name: Clippy
+        if: matrix.arch == 'x64'
         run: |
           cargo clippy --locked --workspace --all-targets -- -D warnings
           cargo clippy --locked -p oddsnap-windows -- -D warnings
       - name: Tests
-        run: cargo test --locked --workspace --no-fail-fast
+        run: cargo test --locked --workspace --no-fail-fast --target ${{ matrix.target }}
 
   package:
     strategy:
