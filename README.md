@@ -7,7 +7,7 @@
   <br />
   Free and open source. No account, no ads.
   <br />
-  Only 19 MB to download on Windows, about 35 MB of memory when idle, and ready to capture in 0.1 seconds.
+  Only 17 MB to download on Windows, under 25 MB of memory when idle, and ready to capture in 0.1 seconds.
 </p>
 
 <p align="center">
@@ -400,16 +400,16 @@ OddSnap comes in 40 languages and follows the language of your computer. The tex
 
 ## Build from source
 
-You need the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) or newer.
+For Windows you need [Rust](https://rustup.rs) and the C++ build tools of Visual Studio. For Linux and macOS you need the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) or newer.
 
 ```bash
 git clone https://github.com/jasperdevs/odd-snap.git
 cd odd-snap
-dotnet run --project src/OddSnap/OddSnap.csproj    # Windows
-dotnet run --project src/OddSnap.Desktop           # Linux and macOS
+cargo run --release --manifest-path rust/Cargo.toml -p oddsnap-windows    # Windows
+dotnet run --project src/OddSnap.Desktop                                  # Linux and macOS
 ```
 
-All three come from the same code. [ARCHITECTURE.md](ARCHITECTURE.md) explains how that works.
+OddSnap is moving to Rust. Windows is done, and Linux and macOS follow. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the C# code works.
 
 ## Contributing
 

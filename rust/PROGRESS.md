@@ -144,10 +144,7 @@ ahead like in 0.11.4. Opened and closed 16 times, what stays stops growing at ab
 `measure.ps1` looks at the window itself, because the logs of the two stop their clocks at different moments.
 
 ## To do for the release files, at the switch
-- `release.yml` can use `scripts/pack.sh`, which already signs and names the files. For small updates give it the last package as `LAST`.
-- Take the version from somewhere else than `OddSnap.csproj`.
-- `scripts/windows/try.ps1` waits for "perf.startup" in the log. The winget script asks for .NET. `Build-Msix.ps1` runs
-  `dotnet publish`.
+- `Build-Msix.ps1` still runs `dotnet publish`, so the Store package is still the C# app.
 - Needs the user: signing, releases, winget and Store.
 
 ## Found in the C# app, not fixed there

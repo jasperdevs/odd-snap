@@ -1,22 +1,17 @@
 ### New
-- White flash when you take a screenshot
-- New sounds
-- Volume slider for sounds
+- Windows: OddSnap is rebuilt in Rust
+- Windows: .NET is no longer needed
 
 ### Performance
-- Capture bar opens 3x faster the first time
-- Preview shows up 3x faster on Windows
-- Recording uses half the CPU on Windows
-- Trimming the end of a long recording takes seconds, not minutes
-- History with 50,000 captures loads in 0.3 seconds, down from 6.7
-- Drawing no longer lags on big screenshots
+- Windows: starts 7x faster
+- Windows: uses 6 MB of memory after starting, down from 29
+- Windows: takes 24 MB on your disk, down from 38
+- Windows: Settings opens 1.7x faster the first time
 
 ### Fixed
-- First shortcut press after startup was ignored with Fast capture on
-- Escape didn't work while the capture bar was opening
-- Editor froze when opening captions on long recordings
-- Magnifier left a circle at every click
-- Uploads kept waiting on hosts that were down
-- Sound wave in Settings was flat with animations off
-- Mac and Linux: couldn't drag the recording timeline
-- Linux: flickering buttons and wrong pointer on COSMIC
+- AltGr+S in the recording editor saved over your recording
+- Closing the recording editor could cut off a save
+- Capture sounds ended up in recordings with desktop sound
+- Files dragged or shared to another app could disappear too soon
+- An interrupted history repair could lose your history
+- Windows: blacked out parts of pasted pictures came back after reopening
