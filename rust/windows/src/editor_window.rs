@@ -138,7 +138,7 @@ fn edited(saved: Saved, from: Option<PathBuf>) -> (Edited, bool) {
         // What was blacked out would still be in it.
         Some(path) if !blacked_out => {
             let ending = path.extension().map_or(String::new(), |ending| format!(".{}", ending.to_string_lossy()));
-            document.original = document.original.or_else(|| Some((std::fs::read(path).ok()?, ending)));
+            document.original = document.original.or_else(|| Some((oddsnap_core::patient::read(path).ok()?, ending)));
         }
         _ => document.original = None,
     }

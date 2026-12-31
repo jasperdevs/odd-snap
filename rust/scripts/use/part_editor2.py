@@ -2,6 +2,8 @@
 
 Uses the helpers of the first half, without its checks.
 """
+import threading
+
 from base import *
 
 BEFORE = len(CHECKS)
@@ -197,6 +199,22 @@ def _(t):
     file = first_file(t, draw=lambda e: (keys("l"), e.draw(60, 60, 200, 60)))
     e = opened_file(t, file)
     true("Select", e.is_on("Select"))
+    e.close()
+    # Another program has the capture or its drawings for itself for a moment.
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.CreateFileW.restype = ctypes.c_void_p
+    drawing = DATA / "drawings" / f"{hashlib.sha256(file.read_bytes()).hexdigest().upper()}.drawing"
+    with Image.open(file) as picture:
+        seen = picture.convert("RGB")
+    for held in (file, drawing):
+        handle = kernel32.CreateFileW(str(held), 0x80000000, 0, None, 3, 0, None)
+        true(f"{held.suffix} is held", handle not in (None, ctypes.c_void_p(-1).value))
+        released = threading.Timer(0.35, kernel32.CloseHandle, [ctypes.c_void_p(handle)])
+        released.start()
+        e = Editor(t, seen, lambda: t.app.run("open", str(file)))
+        released.join()
+        true(f"the drawings are there though its {held.suffix} was held", e.is_on("Select"))
+        e.close()
 
 
 @check("sizes of the window", "Window can be resized, minimised and maximised", "Window can't be made so small that buttons are lost; the picture keeps 240 pixels",

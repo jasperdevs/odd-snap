@@ -370,7 +370,10 @@ class Pane:
                 found = [part.name for part in self.t.app.parts() if part.kind == "list item" and part.is_shown and part.name in labels and (part.name, part.area) not in before]
                 rest = lambda names: [one for one in names if one != shown]
                 same(f"the list of {name}", rest(found), rest(labels))
-            keys("home", *["down"] * place, "enter", pause=0.03)
+            keys("home", *["down"] * place, pause=0.03)
+            # On a busy computer Windows leaves out an Enter that comes before the list has moved.
+            time.sleep(0.15)
+            keys("enter", pause=0.03)
             is_saved(self.t, key, value)
             time.sleep(0.15)
 

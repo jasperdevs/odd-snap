@@ -2196,6 +2196,29 @@ def _(t):
         same("files", t.files(), [])
 
 
+@check("Esc after a recording ended beside it", "Escape or Cancel throws it away", settings=PLAIN)
+def _(t):
+    """A recording has Esc for its countdown. When it ends, that of a scrolling capture stays."""
+    bars = lambda: [one for one in t.app.windows("OddSnap") if 30 < one.size[1] < 60 and 2 * one.size[1] < one.size[0] < 1000]
+    with Scroller(t):
+        record(t, (1100, 300, 1500, 700))
+        same("one bar", len(bars()), 1)
+        t.app.run("scroll")
+        wait("the screen to choose an area", t.app.overlay)
+        time.sleep(0.4)
+        drag(*VIEW)
+        wait("two bars", lambda: len(bars()) == 2, 8)
+        stop(t)
+        file = saved(t)
+        wait("the bar of the recording is gone", lambda: len(bars()) == 1, 8)
+        click(650, 450)
+        time.sleep(0.3)
+        keys("esc")
+        wait("the scrolling ends", lambda: not bars(), 5)
+        time.sleep(1.5)
+        same("files", t.files(), [file])
+
+
 @check("the longest picture", "Longest result is 50,000 px", settings=PLAIN)
 def _(t):
     for again in range(3):

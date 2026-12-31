@@ -27,7 +27,7 @@ fn has_ending(path: &Path, endings: &[&str]) -> bool {
 
 /// The error is for the user, below "OddSnap could not open this image."
 pub fn file(path: &Path) -> Result<Image, String> {
-    read(&std::fs::read(path).map_err(|error| error.to_string())?)
+    read(&oddsnap_core::patient::read(path).map_err(|error| error.to_string())?)
 }
 
 /// What the file is counts, not its name. The first picture, if it moves. Turned as the camera was held.

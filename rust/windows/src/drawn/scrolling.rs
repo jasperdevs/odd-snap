@@ -77,7 +77,7 @@ struct Run {
 impl Drop for Run {
     fn drop(&mut self) {
         self.is_over.store(true, Ordering::Relaxed);
-        shortcuts::release(LAST_KEY);
+        shortcuts::release(FIRST_KEY..=LAST_KEY);
     }
 }
 

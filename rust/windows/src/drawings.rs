@@ -1,10 +1,11 @@
 //! The drawings of captures, in files next to history, so they can still be changed later.
 
 use oddsnap_core::log::Log;
+use oddsnap_core::patient;
 use oddsnap_drawing::Document;
 use oddsnap_history::drawings;
 use std::fs::{self, File};
-use std::io::{BufReader, BufWriter, Write};
+use std::io::{BufReader, BufWriter, ErrorKind, Write};
 use std::path::Path;
 use std::time::SystemTime;
 
@@ -24,7 +25,7 @@ pub fn save(folder: &Path, capture: &Path, document: &mut Document) -> Result<()
     document.write(&mut file).map_err(|why| why.to_string())?;
     file.flush().map_err(text)?;
     drop(file);
-    oddsnap_core::patient::rename(temporary, place).map_err(text)
+    patient::rename(temporary, place).map_err(text)
 }
 
 /// None when the capture has no drawings that can be changed. The finished picture can still be edited then.
@@ -32,8 +33,11 @@ pub fn load(folder: &Path, capture: &Path, log: &Log) -> Option<Document> {
     if !folder.is_dir() {
         return None;
     }
-    let place = drawings::place(folder, capture).ok().filter(|place| place.is_file())?;
-    let read = File::open(place).map_err(|why| why.to_string()).and_then(|file| Document::read(BufReader::new(file)).map_err(|why| why.to_string()));
+    let read = match drawings::place(folder, capture).and_then(patient::open) {
+        Err(why) if why.kind() == ErrorKind::NotFound => return None,
+        Err(why) => Err(why.to_string()),
+        Ok(file) => Document::read(BufReader::new(file)).map_err(|why| why.to_string()),
+    };
     read.map_err(|why| log.warning(&format!("drawings.load: {why}"))).ok()
 }
 

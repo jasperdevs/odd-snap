@@ -51,7 +51,7 @@ def where_it_is(t):
 
 
 def ended(t):
-    return f"it ended with {t.app.process.returncode}: {t.app.output.read_text(errors='replace')[-1500:]}"
+    return t.app.how_it_ended()
 
 
 def clicks_anything(t, seed, seconds):
@@ -111,7 +111,8 @@ def clicks_anything(t, seed, seconds):
         print(f"      {len(done)} things done, memory {before[0] >> 20} to {t.app.memory()[0] >> 20} MB, open files {before[1]} to {t.app.memory()[1]}", flush=True)
         let_go()
         keys("esc", "esc", "esc", "esc")
-        true("it runs", t.app.is_running())
+        if not t.app.is_running():
+            raise Fail(f"{ended(t)} after {done[-25:]}")
         true("it answers", wait_or_not(t.app.answers, 30))
         if t.app.find_drawn("Stop"):
             t.app.press("Stop")
@@ -119,6 +120,8 @@ def clicks_anything(t, seed, seconds):
         for _ in range(25):
             if t.app.calm():
                 break
+            if not t.app.is_running():
+                raise Fail(f"{ended(t)} while everything is closed, after {done[-25:]}")
         else:
             raise Fail(f"these stay open: {[(window.title, window.area) for window in t.app.windows()]}")
         # A preview of a recording can still come.

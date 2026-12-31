@@ -406,9 +406,7 @@ pub mod tray {
 pub mod shortcuts {
     pub fn listen(_starts: bool) {}
 
-    pub fn release(_most: i32) {}
-
-    pub fn release_one(_id: i32) {}
+    pub fn release(_ids: std::ops::RangeInclusive<i32>) {}
 
     pub fn can_take_for_now() -> bool {
         true

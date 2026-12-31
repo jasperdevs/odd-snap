@@ -77,14 +77,6 @@ pub fn can_take_for_now() -> bool {
     !is_wayland() || is_desktop("KDE")
 }
 
-pub fn release(most: i32) {
-    release_all(|id| id <= most);
-}
-
-pub fn release_one(id: i32) {
-    release_all(|other| other == id);
-}
-
 /// OddSnap is removed. Nothing may be left that starts it.
 pub fn forget() {
     if is_from_a_build() || !is_wayland() {
@@ -97,9 +89,9 @@ pub fn forget() {
     }
 }
 
-fn release_all(which: impl Fn(i32) -> bool) {
+pub fn release(ids: std::ops::RangeInclusive<i32>) {
     let gone: Vec<Taken> = STATE.with_borrow_mut(|state| {
-        let (gone, stay) = std::mem::take(&mut state.all).into_iter().partition(|taken| which(taken.id));
+        let (gone, stay) = std::mem::take(&mut state.all).into_iter().partition(|taken| ids.contains(&taken.id));
         state.all = stay;
         gone
     });

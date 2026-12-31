@@ -71,12 +71,12 @@ impl Client for Internet {
 
     fn ftp(&self, upload: &FtpUpload, limits: &Limits) -> Result<(), Failure> {
         // Before connecting, so a file that can't be read is not a problem of the server.
-        let file = File::open(upload.file).map_err(Failure::File)?;
+        let file = oddsnap_core::patient::open(upload.file).map_err(Failure::File)?;
         send_ftp(upload, file, limits, TlsConnector::new().map_err(other)?)
     }
 
     fn sftp(&self, upload: &SftpUpload, limits: &Limits) -> Result<(), Failure> {
-        let file = File::open(upload.file).map_err(Failure::File)?;
+        let file = oddsnap_core::patient::open(upload.file).map_err(Failure::File)?;
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(other)?;
         runtime.block_on(async {
             let stopped = async {

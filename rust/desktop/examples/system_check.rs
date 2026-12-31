@@ -257,7 +257,7 @@ fn try_shortcut() -> Checked {
     press('K', ALT | SHIFT)?;
     pump(1000);
     let first = PRESSED.get();
-    shortcuts::release(1);
+    shortcuts::release(1..=1);
     shortcuts::update();
     pump(300);
     press('K', ALT | SHIFT)?;

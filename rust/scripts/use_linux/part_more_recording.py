@@ -1008,6 +1008,13 @@ def _(t):
     file = saved(t)
     frames, times = pictures(file), moments(file)
     plain_ = frames[-1][250:].astype(int)
+    # The last picture has to be like those just before it.
+    before = next(frame for frame, at in zip(frames[::-1], times[::-1]) if at < times[-1] - 0.2)
+    other = numpy.argwhere(abs(before.astype(int) - frames[-1].astype(int)).max(axis=2) > 24)
+    if len(other):
+        for name, frame in (("before", before), ("last", frames[-1])):
+            Image.fromarray(frame.astype(numpy.uint8)).save(t.out / f"keys-fade-{name}.png")
+        raise Fail(f"the last picture, at {times[-1]:.2f} s, is another in {len(other)} pixels from {other.min(axis=0)[::-1]} to {other.max(axis=0)[::-1]}")
     strong = numpy.array([abs(frame[250:].astype(int) - plain_).mean() for frame in frames])
     most = float(numpy.median(strong[strong > strong.max() * 0.8]))
     whole = [at for at, value in zip(times, strong) if value > most * 0.95]

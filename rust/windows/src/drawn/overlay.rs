@@ -291,7 +291,7 @@ fn finish(outcome: Outcome) {
     for timer in [TIP, TICK, NEVER_MIND] {
         surface::stop_timer(window, timer);
     }
-    shortcuts::release(CANCEL);
+    shortcuts::release(CANCEL..=CANCEL);
     surface::hide(window);
     surface::set_caret(window, None);
     caught::run(|| open.capture.finish());

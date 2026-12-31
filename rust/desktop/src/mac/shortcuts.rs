@@ -72,12 +72,8 @@ pub fn can_take_for_now() -> bool {
     true
 }
 
-pub fn release_one(id: i32) {
-    TAKEN.with_borrow_mut(|taken| taken.remove(&id));
-}
-
-pub fn release(most: i32) {
-    TAKEN.with_borrow_mut(|taken| taken.retain(|id, _| *id > most));
+pub fn release(ids: std::ops::RangeInclusive<i32>) {
+    TAKEN.with_borrow_mut(|taken| taken.retain(|id, _| !ids.contains(id)));
 }
 
 pub fn take(id: i32, _word: &'static str, modifiers: u32, key: u32, _name: &str) -> bool {

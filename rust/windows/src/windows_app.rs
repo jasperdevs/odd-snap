@@ -361,7 +361,7 @@ fn take_shortcuts(app: &App) -> bool {
         return true;
     }
     let mut failed = Vec::new();
-    shortcuts::release(COMMANDS.len() as i32);
+    shortcuts::release(1..=COMMANDS.len() as i32);
     for (i, command) in COMMANDS.iter().enumerate() {
         let (modifiers, key) = app.values.borrow().shortcut_everywhere(command);
         if key == 0 {

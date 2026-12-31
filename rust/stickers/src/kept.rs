@@ -3,6 +3,7 @@
 
 use crate::document::Document;
 use crate::Result;
+use oddsnap_core::patient;
 use sha2::Sha256;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Write};
@@ -10,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 /// `folder` is the one for drawings.
 fn path(folder: &Path, sticker: &Path) -> io::Result<PathBuf> {
-    let hash = crate::download::hash::<Sha256>(File::open(sticker)?)?;
+    let hash = crate::download::hash::<Sha256>(patient::open(sticker)?)?;
     Ok(folder.join(format!("{}.sticker", hash.to_uppercase())))
 }
 
@@ -22,16 +23,19 @@ pub fn save(folder: &Path, sticker: &Path, document: &Document) -> Result<()> {
     document.write(&mut file, Some(&sticker.to_string_lossy()))?;
     file.flush()?;
     drop(file);
-    Ok(oddsnap_core::patient::rename(temporary, path)?)
+    Ok(patient::rename(temporary, path)?)
 }
 
 /// `None` when it is not known what a sticker was cut from. An error is only for the log: the sticker itself can still
 /// be edited.
 pub fn load(folder: &Path, sticker: &Path) -> Result<Option<Document>> {
-    if !has(folder, sticker) {
+    if !folder.is_dir() {
         return Ok(None);
     }
-    Document::read(BufReader::new(File::open(path(folder, sticker)?)?)).map(Some)
+    match patient::open(path(folder, sticker)?) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        file => Document::read(BufReader::new(file?)).map(Some),
+    }
 }
 
 pub fn has(folder: &Path, sticker: &Path) -> bool {

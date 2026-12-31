@@ -110,7 +110,7 @@ struct Whole {
 
 impl Whole {
     fn open(path: &Path) -> io::Result<Self> {
-        let file = File::open(path)?;
+        let file = oddsnap_core::patient::open(path)?;
         let left = file.metadata()?.len();
         Ok(Self { file, left })
     }

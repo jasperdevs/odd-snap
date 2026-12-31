@@ -15,7 +15,7 @@ const TICK: usize = 1;
 /// While it counts down, and while it records.
 const SECOND: u32 = 1000;
 const MOMENT: u32 = 200;
-/// Smaller than those of the app, so they can be given back alone.
+/// The app has those from 1 on.
 const START_NOW: i32 = -2;
 const CANCEL: i32 = -1;
 const ENTER: u32 = 0x0D;
@@ -159,7 +159,7 @@ fn begin() {
                 return None;
             }
         };
-        shortcuts::release(CANCEL);
+        shortcuts::release(START_NOW..=CANCEL);
         run.windows.set_over(None);
         Some((make, run.behind))
     });
@@ -182,7 +182,7 @@ fn begin() {
 /// Takes all windows away first.
 fn end(how: impl FnOnce(Option<Session>) -> End) {
     let Some(mut run) = RUN.with(|run| run.try_borrow_mut().ok()?.take()) else { return };
-    shortcuts::release(CANCEL);
+    shortcuts::release(START_NOW..=CANCEL);
     let session = match run.step.take() {
         Some(Step::Recording(running)) => Some(running.0),
         _ => None,

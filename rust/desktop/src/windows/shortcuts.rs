@@ -52,17 +52,9 @@ pub fn can_take_for_now() -> bool {
     true
 }
 
-pub fn release(most: i32) {
-    release_all(|id| id <= most);
-}
-
-pub fn release_one(id: i32) {
-    release_all(|other| other == id);
-}
-
-fn release_all(which: impl Fn(i32) -> bool) {
+pub fn release(ids: std::ops::RangeInclusive<i32>) {
     let mut own = lock(&OWN);
-    for (id, keys) in own.extract_if(.., |(id, _)| which(*id)) {
+    for (id, keys) in own.extract_if(.., |(id, _)| ids.contains(id)) {
         lock(&TAKEN).retain(|(taken, _)| *taken != keys);
         // SAFETY: the window belongs to this thread. That there is none is fine.
         unsafe { UnregisterHotKey(super::events::window(), id) };

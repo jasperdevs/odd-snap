@@ -7,7 +7,6 @@ use crate::time::utc;
 use crate::uploader::Job;
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
-use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
 use url::Url;
@@ -64,7 +63,7 @@ fn is_amazon(host: &str) -> bool {
 }
 
 fn hash_of(path: &Path) -> io::Result<String> {
-    let mut file = File::open(path)?;
+    let mut file = oddsnap_core::patient::open(path)?;
     let mut hash = Sha256::new();
     let mut piece = vec![0; 256 * 1024];
     loop {

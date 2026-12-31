@@ -1221,6 +1221,16 @@ class App:
     def is_running(self):
         return self.process is not None and self.process.poll() is None
 
+    def how_it_ended(self):
+        """The code, what it wrote, and where it was when the system ended it."""
+        code = self.process.poll()
+        said = f"it ended with {code}: {self.output.read_text(errors='replace')[-1500:]}"
+        core = Path(f"/tmp/use/core.{self.process.pid}")
+        if code and code < 0 and core.exists():
+            done = subprocess.run(["sudo", "-n", "gdb", str(self.program), str(core), "-batch", "-ex", "bt 40", "-ex", "info threads"], capture_output=True, text=True, timeout=180)
+            said += "\n" + done.stdout[-7000:]
+        return said
+
     def run(self, *arguments, wait_for=True, cwd=WORK):
         """A command, as from a terminal."""
         started = subprocess.Popen([self.program, *map(str, arguments)], env=self.environment(), cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1267,6 +1277,8 @@ class App:
 
     def memory(self):
         """Bytes of its own, and open files."""
+        if not self.is_running():
+            raise Fail(self.how_it_ended())
         about = Path(f"/proc/{self.process.pid}/smaps_rollup").read_text()
         own = sum(int(found) for found in re.findall(r"^Private_\w+:\s+(\d+) kB", about, re.M))
         return own * 1024, len(os.listdir(f"/proc/{self.process.pid}/fd"))
@@ -1984,7 +1996,7 @@ def run_all(program, out, only=None):
             if bad:
                 raise Fail("OddSnap wrote down: " + " | ".join(bad))
             if app.process.poll() not in (None, 0, -signal.SIGKILL, -signal.SIGTERM):
-                raise Fail(f"OddSnap ended with {app.process.returncode}")
+                raise Fail(app.how_it_ended())
         except Exception as error:
             why = f"{error}" if isinstance(error, Fail) else traceback.format_exc()
             seen, then = getattr(error, "seen", None), getattr(error, "windows", ())

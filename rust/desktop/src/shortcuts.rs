@@ -2,6 +2,7 @@
 //! Windows 8. On macOS Ctrl is Command, and the Windows key is Control.
 
 use crate::system::shortcuts as system;
+use std::ops::RangeInclusive;
 
 /// Someone chooses a shortcut now: those that are taken do nothing, and what is pressed comes as `Event::Keys` where a
 /// window does not hear it by itself.
@@ -9,9 +10,9 @@ pub fn listen(starts: bool) {
     system::listen(starts);
 }
 
-/// Gives back all with an `id` up to this.
-pub fn release(most: i32) {
-    system::release(most);
+/// Gives back those with these numbers. Each part has its own, so none takes away what another still needs.
+pub fn release(ids: RangeInclusive<i32>) {
+    system::release(ids);
 }
 
 /// Takes them out of the settings of a desktop that keeps them. For uninstalling.
@@ -37,7 +38,7 @@ pub fn take_for_now(keys: &[ForNow]) -> bool {
     }
     let done = keys.iter().all(|(id, word, key, name)| system::take(*id, word, 0, *key, name));
     if !done {
-        keys.iter().for_each(|(id, ..)| system::release_one(*id));
+        keys.iter().for_each(|(id, ..)| system::release(*id..=*id));
     }
     done
 }

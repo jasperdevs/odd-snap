@@ -98,8 +98,8 @@ jobs:
         run: |
           for time in 1 2 3; do
             sudo dpkg --configure -a || true
-            sudo timeout 60 apt-get update -q || true
-            sudo timeout 240 apt-get install -yq --no-install-recommends libgtk-4-1 libadwaita-1-0 xvfb xauth openbox picom xdotool xclip dbus dbus-x11 libglib2.0-bin librsvg2-common \
+            sudo timeout 120 apt-get update -q -o Acquire::Retries=3 || true
+            sudo timeout 240 apt-get install -yq -o Acquire::Retries=3 --no-install-recommends libgtk-4-1 libadwaita-1-0 xvfb xauth openbox picom xdotool xclip dbus dbus-x11 libglib2.0-bin librsvg2-common \
             tesseract-ocr tesseract-ocr-eng pulseaudio pulseaudio-utils x11-xserver-utils fonts-cantarell fonts-noto-core fonts-dejavu-core adwaita-icon-theme \
             python3-xlib python3-gi gir1.2-atspi-2.0 python3-numpy python3-pil python3-pil.imagetk python3-tk at-spi2-core ffmpeg desktop-file-utils procps gdb && break
             [ $time != 3 ]
@@ -119,6 +119,9 @@ jobs:
           # The desktop of the machine itself has nothing to do with this.
           export HOME=/tmp/use/home XDG_SESSION_TYPE=x11 XDG_RUNTIME_DIR=/tmp/use/runtime
           mkdir -m 700 -p "$XDG_RUNTIME_DIR"
+          # A crash leaves a file that says where it was.
+          sudo sysctl -q -w kernel.core_pattern=/tmp/use/core.%p
+          ulimit -c unlimited
           xvfb-run -a -s '-screen 0 1920x1080x24 -ac' dbus-run-session -- bash -c '
             pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=quiet > /dev/null || echo "::warning::there is no sound"
             setxkbmap us || true

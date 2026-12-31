@@ -2,6 +2,7 @@
 //! moving that does not matter. It has what was under the drawings, so it must not outlive the capture.
 
 use crate::paths::hex;
+use oddsnap_core::patient;
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{Read, Seek};
@@ -17,7 +18,7 @@ pub fn files_for(folder: &Path, capture: &str) -> Vec<PathBuf> {
         if !folder.is_dir() {
             return Ok(vec![]);
         }
-        let mut file = File::open(capture)?;
+        let mut file = patient::open(capture)?;
         // Only pictures have drawings, and reading a long recording to look for them takes seconds.
         if is_recording(&mut file)? {
             return Ok(vec![]);
@@ -41,7 +42,7 @@ fn name_of(file: &mut File) -> std::io::Result<String> {
 
 /// Where the drawings of a capture belong, by what is in its file now.
 pub fn place(folder: &Path, capture: &Path) -> std::io::Result<PathBuf> {
-    Ok(folder.join(format!("{}.drawing", name_of(&mut File::open(capture)?)?)))
+    Ok(folder.join(format!("{}.drawing", name_of(&mut patient::open(capture)?)?)))
 }
 
 /// Removes those whose capture has been gone for a while, and the oldest ones when they take a lot of space.
