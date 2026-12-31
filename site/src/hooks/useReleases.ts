@@ -14,6 +14,8 @@ export interface Release {
   tag_name: string;
   published_at: string;
   body: string;
+  /** A beta. Only from GitHub itself. */
+  prerelease?: boolean;
   html_url: string;
   assets: ReleaseAsset[];
 }
@@ -25,7 +27,9 @@ export function useReleases() {
   useEffect(() => {
     fetch("https://api.github.com/repos/jasperdevs/odd-snap/releases?per_page=20", { signal: AbortSignal.timeout(4000) })
       .then((res) => res.json())
-      .then((data) => (Array.isArray(data) && data.length ? data : Promise.reject()))
+      // The website only offers what is ready for everybody. Betas are on GitHub.
+      .then((data) => (Array.isArray(data) ? data.filter((release: Release) => !release.prerelease) : []))
+      .then((data) => (data.length ? data : Promise.reject()))
       .catch(async () => (await import("../data/releases.json")).default)
       .then(setReleases);
   }, []);

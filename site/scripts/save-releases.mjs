@@ -29,7 +29,7 @@ try {
   const newest = Object.fromEntries(all.slice(0, 20).map((release) => [release.tag_name, count(release)]));
   await writeFile(path.join(data, "numbers.json"), `${JSON.stringify({ stars, downloads, newest }, null, 1)}\n`);
 
-  const releases = all.slice(0, 6).map(({ id, tag_name, published_at, body, html_url, assets }) => ({
+  const releases = all.filter((release) => !release.prerelease).slice(0, 6).map(({ id, tag_name, published_at, body, html_url, assets }) => ({
     id, tag_name, published_at, body, html_url,
     assets: assets.filter(isDownload).map(({ name, size, browser_download_url }) => ({ name, size, browser_download_url })),
   }));
