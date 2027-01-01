@@ -18,7 +18,7 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 - A preview button that does not work yet is hidden, so none does nothing.
 - The test program keeps everything in `%APPDATA%\OddSnap Rust test` and its shortcut is Ctrl+Alt+Shift+S, so it never
   touches the released OddSnap. At the switch that folder and the way to start change.
-- On "auto", Windows in zh-CN, zh-TW or pt-AO gets English, as in the C# app. Probably a bug there; kept for now.
+- On "auto", the system language uses the same aliases as a language chosen in settings.
 
 - Tests open no windows and make no sound unless the user agreed: a hidden desktop does not hide beeps. This also goes
   for `check` in `settings-window`. What needs a window stays "not seen" here.

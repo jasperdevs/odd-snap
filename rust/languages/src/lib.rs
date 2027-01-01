@@ -104,8 +104,9 @@ fn first_part(tag: &str) -> &str {
 
 fn alias(code: &str) -> &str {
     let is = |other: &str| code.eq_ignore_ascii_case(other);
-    if code.get(..2).is_some_and(|start| start.eq_ignore_ascii_case("zh")) {
-        return if ["zh-TW", "zh-HK", "zh-MO", "zh-Hant"].into_iter().any(is) { "zh-Hant" } else { "zh-Hans" };
+    if first_part(code).eq_ignore_ascii_case("zh") {
+        let script_or_region = code.split('-').nth(1).unwrap_or_default();
+        return if ["TW", "HK", "MO", "Hant"].into_iter().any(|part| script_or_region.eq_ignore_ascii_case(part)) { "zh-Hant" } else { "zh-Hans" };
     }
     if is("pt") {
         "pt-BR"
@@ -130,8 +131,7 @@ pub fn normalize(setting: &str) -> &'static str {
 
 /// The language to show. `system` is the tag of the language of the system, such as "fr-FR".
 pub fn resolve(setting: &str, system: &str) -> &'static Language {
-    // The C# app has no other names for the language of the system, so "zh-CN" and "pt-AO" are English here too.
-    chosen(setting).or_else(|| find(system)).or_else(|| find(first_part(system))).unwrap_or(&LANGUAGES[0])
+    chosen(setting).or_else(|| chosen(system)).unwrap_or(&LANGUAGES[0])
 }
 
 /// The language that the user reads, for reading and translating texts. OddSnap may not have it itself.
@@ -339,6 +339,8 @@ mod tests {
             ("zh-HK", "zh-Hant"),
             ("zh-MO", "zh-Hant"),
             ("zh-Hant", "zh-Hant"),
+            ("zh-Hant-HK", "zh-Hant"),
+            ("zhx", "auto"),
             ("zh-CN", "zh-Hans"),
             ("zh-SG", "zh-Hans"),
             ("zh", "zh-Hans"),
@@ -368,9 +370,13 @@ mod tests {
             ("auto", "sw-KE", "en"),
             ("xx", "sw-KE", "en"),
             ("auto", "", "en"),
-            // The same as in the C# app.
-            ("auto", "zh-CN", "en"),
-            ("auto", "pt-AO", "en"),
+            ("auto", "zh-CN", "zh-Hans"),
+            ("auto", "zh-TW", "zh-Hant"),
+            ("auto", "zh_Hant_TW", "zh-Hant"),
+            ("auto", "pt-AO", "pt-BR"),
+            ("auto", "pt-PT", "pt-PT"),
+            ("auto", "no-NO", "nb"),
+            ("auto", "zhx", "en"),
         ] {
             assert_eq!(resolve(setting, system).code, code, "{setting} {system}");
         }
