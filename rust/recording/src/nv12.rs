@@ -64,29 +64,90 @@ pub fn convert(pixels: &[u32], size: Size, part: Rect, nv12: &mut [u8]) {
     assert!(is_even(size) && (part.x | part.y | part.w | part.h) & 1 == 0 && part == part.intersect(Rect::new(0, 0, size.w, size.h)));
     let (width, w, left) = (size.w as usize, part.w as usize, part.x as usize);
     let (light, colors) = nv12.split_at_mut(size.pixels());
-    for y in part.y as usize..part.bottom() as usize {
-        let from = &pixels[y * width + left..][..w];
-        for (to, pixel) in light[y * width + left..][..w].iter_mut().zip(from) {
+    for y in (part.y as usize..part.bottom() as usize).step_by(2) {
+        let rows = [&pixels[y * width..][..width], &pixels[(y + 1) * width..][..width]];
+        let (upper, lower) = light[y * width..][..width * 2].split_at_mut(width);
+        convert_rows(rows, left, [&mut upper[left..][..w], &mut lower[left..][..w]], &mut colors[y / 2 * width + left..][..w]);
+    }
+}
+
+/// Converts a whole picture, without the last column and row where its sides are odd. `nv12` has room for just that.
+/// Large ones are done on several threads.
+pub fn convert_all(pixels: &[u32], size: Size, nv12: &mut [u8]) {
+    let (width, even) = (size.w as usize, even(size));
+    let (w, h) = (even.w as usize, even.h as usize);
+    assert!(is_even(even) && pixels.len() == size.pixels() && nv12.len() == length(even));
+    let (light, colors) = nv12.split_at_mut(even.pixels());
+    let rows = pixels[..width * h].chunks_exact(width * 2).zip(light.chunks_exact_mut(w * 2)).zip(colors.chunks_exact_mut(w));
+    let convert = |((pixels, light), colors): ((&[u32], &mut [u8]), &mut [u8])| {
+        let (upper, lower) = light.split_at_mut(w);
+        // One more on the right is never looked at.
+        convert_rows([&pixels[..w], &pixels[width..][..w]], 0, [upper, lower], colors);
+    };
+    let threads = (even.pixels() / 1_500_000).clamp(1, 4);
+    if threads == 1 {
+        return rows.for_each(convert);
+    }
+    let at_once = (h / 2).div_ceil(threads);
+    let rows = pixels[..width * h].chunks(width * 2 * at_once).zip(light.chunks_mut(w * 2 * at_once)).zip(colors.chunks_mut(w * at_once));
+    std::thread::scope(|scope| {
+        for ((pixels, light), colors) in rows {
+            scope.spawn(move || pixels.chunks_exact(width * 2).zip(light.chunks_exact_mut(w * 2)).zip(colors.chunks_exact_mut(w)).for_each(convert));
+        }
+    });
+}
+
+/// Without the last column and row where the sides are odd. Videos can't have those.
+pub fn even(size: Size) -> Size {
+    Size::new(size.w & !1, size.h & !1)
+}
+
+/// Two rows from `left` on, which become two of brightness and one of colors.
+fn convert_rows(rows: [&[u32]; 2], left: usize, light: [&mut [u8]; 2], colors: &mut [u8]) {
+    #[cfg(target_arch = "x86_64")]
+    if std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: this processor has what it was compiled for.
+        return unsafe { convert_rows_fast(rows, left, light, colors) };
+    }
+    convert_rows_as_written(rows, left, light, colors);
+}
+
+/// The same code, for processors that do eight pixels at once.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn convert_rows_fast(rows: [&[u32]; 2], left: usize, light: [&mut [u8]; 2], colors: &mut [u8]) {
+    convert_rows_as_written(rows, left, light, colors);
+}
+
+#[inline(always)]
+fn convert_rows_as_written(rows: [&[u32]; 2], left: usize, light: [&mut [u8]; 2], colors: &mut [u8]) {
+    let w = colors.len();
+    for (from, to) in rows.into_iter().zip(light) {
+        for (to, pixel) in to.iter_mut().zip(&from[left..][..w]) {
             let [b, g, r] = parts(*pixel);
             *to = ((b * LIGHT_OF[0] + g * LIGHT_OF[1] + r * LIGHT_OF[2] + LIGHT_START) >> LIGHT_BITS) as u8;
         }
     }
-    for y in (part.y as usize..part.bottom() as usize).step_by(2) {
-        let rows = [&pixels[y * width..][..width], &pixels[(y + 1) * width..][..width]];
-        for (i, to) in colors[y / 2 * width + left..][..w].chunks_exact_mut(2).enumerate() {
-            // Players expect each color to lie on the left pixel of its pair, so both next to that count half.
-            let x = left + i * 2;
-            let mut sum = [0; 3];
-            for row in rows {
-                let (before, at, after) = (parts(row[x.saturating_sub(1)]), parts(row[x]), parts(row[x + 1]));
-                for c in 0..3 {
-                    sum[c] += before[c] + 2 * at[c] + after[c];
-                }
-            }
-            let [b, g, r] = sum;
+    // In pieces, with the sums of both rows first: that is what a compiler makes fast code of.
+    const AT_ONCE: usize = 64;
+    // Players expect each color to lie on the left pixel of its pair, so both next to that count half.
+    let (mut sums, mut start) = ([[0i32; 3]; 2 * AT_ONCE + 1], left);
+    for to in colors.chunks_mut(2 * AT_ONCE) {
+        let first = start.saturating_sub(1);
+        let add = |x: usize| {
+            let (upper, lower) = (parts(rows[0][x]), parts(rows[1][x]));
+            [upper[0] + lower[0], upper[1] + lower[1], upper[2] + lower[2]]
+        };
+        sums[0] = add(first);
+        for (i, sum) in sums[1..=to.len()].iter_mut().enumerate() {
+            *sum = add(start + i);
+        }
+        for (to, near) in to.chunks_exact_mut(2).zip(sums.windows(3).step_by(2)) {
+            let [b, g, r] = [0, 1, 2].map(|c| near[0][c] + 2 * near[1][c] + near[2][c]);
             to[0] = ((b * (BLUE_LESS[0] + BLUE_LESS[1]) - g * BLUE_LESS[0] - r * BLUE_LESS[1] + COLOR_START) >> COLOR_BITS) as u8;
             to[1] = ((r * (RED_LESS[0] + RED_LESS[1]) - b * RED_LESS[0] - g * RED_LESS[1] + COLOR_START) >> COLOR_BITS) as u8;
         }
+        start += to.len();
     }
 }
 
@@ -163,6 +224,37 @@ pub(crate) mod tests {
         for (color, y, u, v) in [(0xFFFF_FFFF, 235, 128, 128), (0xFF00_0000, 16, 128, 128), (0xFFFF_0000, 63, 102, 240), (0xFF00_00FF, 32, 240, 118)] {
             let nv12 = whole_picture(&[color; 32], size);
             assert_eq!(nv12, [vec![y; 32], [u, v].repeat(8)].concat());
+        }
+    }
+
+    /// Not one at a time, but still every one the same.
+    #[test]
+    fn a_whole_picture_is_as_its_parts() {
+        for (w, h) in [(2, 2), (131, 7), (130, 6), (642, 359), (2561, 1801)] {
+            let (size, smaller) = (Size::new(w, h), Size::new(w & !1, h & !1));
+            let pixels = noise(size, 9);
+            let inside: Vec<u32> = pixels.chunks_exact(w as usize).take(smaller.h as usize).flat_map(|row| row[..smaller.w as usize].to_vec()).collect();
+            let mut nv12 = vec![0; length(smaller)];
+            convert_all(&pixels, size, &mut nv12);
+            assert!(nv12 == whole_picture(&inside, smaller), "{w} {h}");
+            assert_near(&exactly(&inside, smaller), &nv12);
+        }
+    }
+
+    /// How long it takes, for changes to it: `cargo test --release -- --ignored --nocapture how_fast`.
+    #[test]
+    #[ignore]
+    fn how_fast_it_is() {
+        for size in [Size::new(2560, 1440), Size::new(3840, 2160)] {
+            let (pixels, mut nv12) = (noise(size, 1), vec![0; length(size)]);
+            for name in ["one thread", "all"] {
+                let times = (0..30).map(|_| {
+                    let start = std::time::Instant::now();
+                    if name == "all" { convert_all(&pixels, size, &mut nv12) } else { convert(&pixels, size, Rect::new(0, 0, size.w, size.h), &mut nv12) }
+                    start.elapsed()
+                });
+                println!("{size:?} {name}: {:?}", times.min().unwrap());
+            }
         }
     }
 

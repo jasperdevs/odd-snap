@@ -119,6 +119,32 @@ fn every_format_has_the_right_size_length_and_rate() {
     assert!(left.iter().all(|name| !name.contains('_')), "temporary files stayed: {left:?}");
 }
 
+/// Only says something on a computer with a card that encodes.
+#[test]
+fn a_card_that_fails_costs_nothing() {
+    let Some(ffmpeg) = installed() else { return };
+    crate::encode::prepare(&ffmpeg);
+    let folder = Folder::new("oddsnap_test_").unwrap();
+    for (ending, after) in [("mp4", 3.0), ("mkv", 0.0)] {
+        let path = folder.0.join(format!("card.{ending}"));
+        let what = What { path: path.clone(), format: Format::of(&path), size: SIZE };
+        let session = Session::start(Some(ffmpeg.clone()), what, &settings(json!({ "RecordingFps": 30 })), made_up(true), SystemClock::shared(), no_report()).unwrap();
+        std::thread::sleep(WARM_UP + Duration::from_secs_f64(after));
+        let Kind::Video(video) = &session.kind else { unreachable!() };
+        if !video.lose_card() {
+            return;
+        }
+        std::thread::sleep(Duration::from_secs(1));
+        assert!(session.is_recording());
+        let length = session.elapsed().as_secs_f64();
+        let done = session.finish().unwrap();
+        assert!(!done.ended_early);
+        let info = export::ask(&ffmpeg, &path).unwrap();
+        assert!((info.duration.as_secs_f64() - length).abs() < 0.3 && info.has_sound, "{ending} {info:?}");
+    }
+    assert_eq!(names(&folder.0), ["card.mkv", "card.mp4"]);
+}
+
 #[test]
 fn a_gif_works_without_ffmpeg() {
     let folder = Folder::new("oddsnap_test_").unwrap();

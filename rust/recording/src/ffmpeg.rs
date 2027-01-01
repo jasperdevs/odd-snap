@@ -237,7 +237,7 @@ impl Running {
         Self(child, #[cfg(windows)] None)
     }
 
-    fn time_used(&self) -> Option<String> {
+    pub fn time_used(&mut self) -> Option<String> {
         #[cfg(windows)]
         if let Some(time) = self.1.as_ref().and_then(crate::windows::Family::time_used) {
             return Some(time.to_string());
@@ -258,30 +258,8 @@ impl Running {
         !matches!(self.0.try_wait(), Ok(None))
     }
 
-    /// Waits for as long as it is busy, because a long recording simply takes longer.
-    /// False if it did nothing at all for a while.
-    pub fn wait_while_working(&mut self, mut is_done: impl FnMut(&mut Self) -> bool, idle: Duration) -> bool {
-        let (mut used, mut since, mut looked) = (None, Instant::now(), Instant::now());
-        let mut pause = Duration::from_millis(1);
-        while !is_done(self) {
-            std::thread::sleep(pause);
-            pause = (pause * 2).min(Duration::from_millis(50));
-            if looked.elapsed() < Duration::from_millis(250) {
-                continue;
-            }
-            looked = Instant::now();
-            let now = self.time_used();
-            if now.is_some() && now != used {
-                (used, since) = (now, Instant::now());
-            } else if since.elapsed() >= idle {
-                return false;
-            }
-        }
-        true
-    }
-
     pub fn wait_for_exit(&mut self) -> bool {
-        self.wait_while_working(Self::has_ended, IDLE)
+        wait_while_working(self, Self::has_ended, Self::time_used, IDLE)
     }
 
     pub fn code(&mut self) -> i32 {
@@ -293,6 +271,28 @@ impl Drop for Running {
     fn drop(&mut self) {
         self.kill();
     }
+}
+
+/// Waits for as long as something is busy, because a long recording simply takes longer. `used` is what the processor did
+/// for it. False if it did nothing at all for a while.
+pub(crate) fn wait_while_working<T>(what: &mut T, mut is_done: impl FnMut(&mut T) -> bool, mut used: impl FnMut(&mut T) -> Option<String>, idle: Duration) -> bool {
+    let (mut before, mut since, mut looked) = (None, Instant::now(), Instant::now());
+    let mut pause = Duration::from_millis(1);
+    while !is_done(what) {
+        std::thread::sleep(pause);
+        pause = (pause * 2).min(Duration::from_millis(8));
+        if looked.elapsed() < Duration::from_millis(250) {
+            continue;
+        }
+        looked = Instant::now();
+        let now = used(what);
+        if now.is_some() && now != before {
+            (before, since) = (now, Instant::now());
+        } else if since.elapsed() >= idle {
+            return false;
+        }
+    }
+    true
 }
 
 /// How much the processor did for a program. Only compared with what it was before.

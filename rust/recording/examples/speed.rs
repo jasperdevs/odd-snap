@@ -229,6 +229,9 @@ mod here {
             })
         });
         let ffmpeg = (!has("alone")).then(ffmpeg);
+        if has("card") {
+            oddsnap_recording::encode::prepare(ffmpeg.as_deref().unwrap());
+        }
         let before = used.now();
         let start = Instant::now();
         let session = Session::start(ffmpeg, What { path: path.clone(), format: Format::of(&path), size }, &settings, sources, SystemClock::shared(), report).unwrap();

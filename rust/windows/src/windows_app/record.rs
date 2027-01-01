@@ -93,6 +93,10 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
         let body = "It is free and only has to be installed once. GIF works without it.";
         return extras::tell_no_ffmpeg(app, "Video recording needs FFmpeg", body);
     }
+    if let Some(ffmpeg) = ffmpeg.clone().filter(|_| !app.made_up) {
+        // While the area is chosen. Nobody waits for it.
+        std::thread::spawn(move || oddsnap_recording::encode::prepare(&ffmpeg));
+    }
     let Some(monitor) = monitor_under_pointer() else { return };
     let failed = || app.tell_error("Recording error", "OddSnap could not start recording. Try again, or check Settings -> Recording.", &app.why_not.take());
     overlay::was_escape_pressed();

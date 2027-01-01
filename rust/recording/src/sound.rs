@@ -1,7 +1,5 @@
 //! The sound of a recording, kept in step with its picture.
 
-use std::fs::File;
-use std::io::{BufWriter, Error, Result, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
@@ -28,78 +26,61 @@ impl SoundFormat {
 
 /// Sound arrives up to a tenth of a second late; more than that is missing.
 const TOLERANCE: f64 = 0.15;
-const HEADER: usize = 46;
+/// Nothing comes this late. Then it is silent, and who waits for sound gets that.
+const SILENT: f64 = 1.0;
 
-/// Windows sends nothing while a computer is silent, so gaps are filled, or all sound after one would play too early.
-pub struct RecordedSound<W: Write + Seek> {
-    output: W,
+/// Counts what there is of a sound. Windows sends nothing while a computer is silent, so gaps are filled, or all sound
+/// after one would play too early.
+pub struct InStep {
     format: SoundFormat,
-    written: u64,
+    pub written: u64,
+    /// Nothing came right before. What comes first after that says exactly how much is missing.
+    is_first: bool,
 }
 
-impl RecordedSound<BufWriter<File>> {
-    pub fn create(path: &Path, format: SoundFormat) -> Result<Self> {
-        Self::new(BufWriter::with_capacity(1 << 16, File::create(path)?), format)
-    }
-}
-
-impl<W: Write + Seek> RecordedSound<W> {
-    pub fn new(mut output: W, format: SoundFormat) -> Result<Self> {
-        output.write_all(&header(format, 0))?;
-        Ok(Self { output, format, written: 0 })
+impl InStep {
+    pub fn new(format: SoundFormat) -> Self {
+        Self { format, written: 0, is_first: true }
     }
 
-    /// `recorded` is how long the recording is at the end of this piece.
-    pub fn write(&mut self, piece: &[u8], recorded: Duration) -> Result<()> {
-        let mut missing = missing_bytes(self.written, piece.len(), recorded, self.format);
-        if self.written + missing + piece.len() as u64 > u64::from(u32::MAX) - HEADER as u64 {
-            return Err(Error::other("A sound file can't be larger than 4 GB."));
+    fn bytes(&self, time: Duration) -> u64 {
+        let block = u64::from(self.format.block());
+        (time.as_nanos() * u128::from(self.format.bytes_per_second()) / 1_000_000_000) as u64 / block * block
+    }
+
+    /// When the next sound plays.
+    pub fn time(&self) -> Duration {
+        Duration::from_secs_f64(self.written as f64 / f64::from(self.format.bytes_per_second()))
+    }
+
+    /// How much silence comes before a piece with this many bytes. `recorded` is how long the recording is at its end.
+    pub fn missing(&mut self, count: usize, recorded: Duration) -> u64 {
+        let missing = self.bytes(recorded).saturating_sub(self.written + count as u64);
+        // A device begins a moment after the picture. Its first piece holds everything since then, so what is missing
+        // before it is known exactly.
+        let is_missing = std::mem::take(&mut self.is_first) || missing as f64 > TOLERANCE * f64::from(self.format.bytes_per_second());
+        if is_missing { missing } else { 0 }
+    }
+
+    /// How much of the very first piece is from before the recording.
+    pub fn too_early(&self, count: usize, recorded: Duration) -> usize {
+        if self.written > 0 { 0 } else { count.saturating_sub(self.bytes(recorded) as usize) }
+    }
+
+    /// How much silence there is for sure, when nothing came for long.
+    pub fn silence(&mut self, recorded: Duration) -> u64 {
+        let missing = self.bytes(recorded).saturating_sub(self.written);
+        if missing as f64 <= SILENT * f64::from(self.format.bytes_per_second()) {
+            return 0;
         }
-        let silence = [0; 1 << 12];
-        while missing > 0 {
-            let part = missing.min(silence.len() as u64);
-            self.output.write_all(&silence[..part as usize])?;
-            self.written += part;
-            missing -= part;
-        }
-        self.output.write_all(piece)?;
-        self.written += piece.len() as u64;
-        Ok(())
+        self.is_first = true;
+        missing - self.bytes(Duration::from_secs_f64(SILENT / 2.0))
     }
 
-    pub fn finish(mut self) -> Result<W> {
-        self.output.seek(SeekFrom::Start(0))?;
-        self.output.write_all(&header(self.format, self.written as u32))?;
-        self.output.flush()?;
-        Ok(self.output)
+    /// What is missing at the very end.
+    pub fn rest(&self, recorded: Duration) -> u64 {
+        self.bytes(recorded).saturating_sub(self.written)
     }
-}
-
-pub(crate) fn missing_bytes(written: u64, count: usize, recorded: Duration, format: SoundFormat) -> u64 {
-    let second = f64::from(format.bytes_per_second());
-    let missing = (recorded.as_secs_f64() * second) as i64 - written as i64 - count as i64;
-    // A device begins a moment after the picture. Its first piece holds everything since then, so what is missing before
-    // it is known exactly.
-    let is_missing = missing > 0 && (written == 0 || missing as f64 > TOLERANCE * second);
-    if is_missing { missing as u64 / u64::from(format.block()) * u64::from(format.block()) } else { 0 }
-}
-
-fn header(format: SoundFormat, bytes: u32) -> Vec<u8> {
-    let mut header = Vec::with_capacity(HEADER);
-    header.extend(b"RIFF");
-    header.extend((bytes + HEADER as u32 - 8).to_le_bytes());
-    header.extend(b"WAVEfmt ");
-    header.extend(18u32.to_le_bytes());
-    header.extend(1u16.to_le_bytes());
-    header.extend(format.channels.to_le_bytes());
-    header.extend(format.rate.to_le_bytes());
-    header.extend(format.bytes_per_second().to_le_bytes());
-    header.extend((format.block() as u16).to_le_bytes());
-    header.extend(16u16.to_le_bytes());
-    header.extend(0u16.to_le_bytes());
-    header.extend(b"data");
-    header.extend(bytes.to_le_bytes());
-    header
 }
 
 /// Where a preview reads the sound from. It can be played from anywhere.
@@ -115,35 +96,54 @@ pub fn make_preview(ffmpeg: &Path, recording: &Path, output: &Path, cancel: &Ato
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Cursor;
 
     const SECOND: usize = 192_000;
 
+    fn s(seconds: f64) -> Duration {
+        Duration::from_secs_f64(seconds)
+    }
+
+    /// Where it starts after a second of sound.
+    fn after_a_second() -> InStep {
+        let mut sound = InStep::new(DESKTOP);
+        assert_eq!(sound.missing(SECOND, s(1.0)), 0);
+        sound.written += SECOND as u64;
+        sound
+    }
+
     #[test]
     fn sound_after_a_silence_is_not_moved_forward() {
-        let mut sound = RecordedSound::new(Cursor::new(Vec::new()), DESKTOP).unwrap();
-        let piece = [1; SECOND / 10];
-        sound.write(&piece, Duration::from_millis(100)).unwrap();
-        sound.write(&piece, Duration::from_secs(5)).unwrap(); // nothing played in between
-        let file = sound.finish().unwrap().into_inner();
-        assert_eq!(u32::from_le_bytes(file[42..46].try_into().unwrap()) as usize, SECOND * 5);
-        assert_eq!(u32::from_le_bytes(file[4..8].try_into().unwrap()) as usize, file.len() - 8);
-        let samples = &file[HEADER..];
-        assert_eq!((samples.len(), samples[0], samples[SECOND * 2], samples[SECOND * 5 - 1]), (SECOND * 5, 1, 0, 1));
+        let mut sound = after_a_second();
+        assert_eq!(sound.missing(SECOND / 10, s(5.0)), SECOND as u64 * 39 / 10); // nothing played in between
+        assert_eq!(sound.time(), s(1.0));
     }
 
     #[test]
     fn steady_sound_is_left_alone() {
-        for recorded in [1.0, 1.1, 0.9] {
-            let missing = missing_bytes(SECOND as u64 * 9 / 10, SECOND / 10, Duration::from_secs_f64(recorded), DESKTOP);
-            assert_eq!(missing, 0);
+        for recorded in [1.1, 1.2, 1.0] {
+            assert_eq!(after_a_second().missing(SECOND / 10, s(recorded)), 0);
         }
     }
 
     #[test]
     fn a_late_start_is_filled_exactly() {
         let tenth = SECOND / 10;
-        assert_eq!(missing_bytes(0, tenth, Duration::from_millis(200), DESKTOP), tenth as u64);
-        assert_eq!(missing_bytes(tenth as u64, tenth, Duration::from_millis(300), DESKTOP), 0); // a little late is normal later on
+        let mut sound = InStep::new(DESKTOP);
+        assert_eq!((sound.too_early(tenth, s(0.02)), sound.too_early(tenth, s(0.2))), (tenth * 4 / 5, 0));
+        assert_eq!(sound.missing(tenth, s(0.2)), tenth as u64);
+        sound.written += 2 * tenth as u64;
+        assert_eq!(sound.missing(tenth, s(0.4)), 0); // a little late is normal later on
+    }
+
+    #[test]
+    fn nobody_waits_for_sound_that_does_not_come() {
+        let mut sound = after_a_second();
+        assert_eq!(sound.silence(s(2.0)), 0);
+        let filled = sound.silence(s(2.5));
+        assert_eq!(filled, SECOND as u64);
+        sound.written += filled;
+        // What comes now is put exactly where it belongs, as at the start.
+        assert_eq!(sound.missing(SECOND / 100, s(2.6)), SECOND as u64 * 59 / 100);
+        assert_eq!(sound.rest(s(3.0)), SECOND as u64);
     }
 }

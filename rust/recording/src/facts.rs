@@ -39,7 +39,7 @@ fn two_digits(fps: f64) -> f64 {
     (fps * 100.0).round() / 100.0
 }
 
-fn number(bytes: &[u8]) -> u64 {
+pub(crate) fn number(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0, |all, byte| all << 8 | u64::from(*byte))
 }
 
@@ -87,7 +87,7 @@ pub(crate) fn boxes(mut all: &[u8]) -> impl Iterator<Item = (&[u8], &[u8])> {
     })
 }
 
-fn find<'a>(all: &'a [u8], path: &[&[u8; 4]]) -> Option<&'a [u8]> {
+pub(crate) fn find<'a>(all: &'a [u8], path: &[&[u8; 4]]) -> Option<&'a [u8]> {
     path.iter().try_fold(all, |all, wanted| boxes(all).find(|(name, _)| name == *wanted).map(|(_, inside)| inside))
 }
 

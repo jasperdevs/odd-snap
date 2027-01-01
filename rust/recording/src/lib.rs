@@ -10,6 +10,7 @@ pub mod facts;
 pub mod ffmpeg;
 pub mod gif;
 pub mod install;
+pub mod layout;
 pub mod matroska;
 pub mod marks;
 pub mod nv12;
