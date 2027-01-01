@@ -106,7 +106,7 @@ internal static class Program
 
         Check("A picture of the screen has the right pixels", () =>
         {
-            using var picture = Desktop.Capture(area);
+            using var picture = Desktop.Capture(area).Picture;
             Save(picture, "area");
             Require(picture.Size == area.Size, $"size {picture.Size}");
             RequireRed(picture.GetPixel(20, 20));
@@ -142,13 +142,33 @@ internal static class Program
         Flash();
         Check("The pointer moves", () =>
         {
-            var to = new Point(area.X + 50, area.Y + 60);
+            // Outside of this window, so on Wayland the embedded cursor in a capture is what counts, not the X cursor above it.
+            var bounds = Desktop.Monitors[0].Bounds;
+            var to = new Point(Math.Min(area.Right + 80, bounds.Right - 20), Math.Min(area.Bottom + 80, bounds.Bottom - 20));
             Desktop.MovePointer(to);
             Pump(200);
             var at = Desktop.PointerPosition;
             Require(Math.Abs(at.X - to.X) <= 2 && Math.Abs(at.Y - to.Y) <= 2, $"{at} instead of {to}");
             using var pointer = Desktop.GetPointer();
-            Require(pointer is { Picture.Width: > 4 }, "it has no picture");
+            if (pointer is { Picture.Width: > 4 })
+                return;
+            // On Wayland there is a pointer picture only over X windows. The capture itself has to say the pointer is in it,
+            // and the pixels around the pointer have to show it, not only the flag.
+            bool wayland = OperatingSystem.IsLinux()
+                && (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 } || Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") == "wayland");
+            var around = new Rectangle(at.X - 30, at.Y - 30, 90, 90);
+            around.Intersect(bounds);
+            var captured = Desktop.Capture(around, pointer: true);
+            using var picture = captured.Picture;
+            Save(picture, "pointer");
+            if (!captured.PointerIncluded && wayland)
+                throw new NotHere("no pointer picture here and none embedded in the capture (no saved screencast permission yet?)");
+            Require(captured.PointerIncluded, "no pointer picture and none embedded in the capture");
+            if (wayland)
+            {
+                using var without = Desktop.Capture(around).Picture;
+                Require(DifferingPixels(picture, without) >= 10, "the embedded capture shows no cursor pixels at the pointer");
+            }
         });
         Check("A shortcut works in every program", () =>
         {
@@ -231,7 +251,7 @@ internal static class Program
         Check("Text is read from a picture", () =>
         {
             // The window alone where that works: on GitHub, macOS can put a question of its own on top of it.
-            using var picture = Desktop.CaptureWindow(Desktop.GetWindows().First(other => other.Title == window.Title).Handle) ?? Desktop.Capture(area);
+            using var picture = Desktop.CaptureWindow(Desktop.GetWindows().First(other => other.Title == window.Title).Handle) ?? Desktop.Capture(area).Picture;
             string text = Clipboards.Wait(() => OcrService.RecognizeAsync(picture, "en-US"));
             Require(text.Contains("OddSnap", StringComparison.Ordinal) && text.Contains("2468", StringComparison.Ordinal), $"'{text}'");
         });
@@ -296,7 +316,7 @@ internal static class Program
             if (!Desktop.SetExcludedFromCapture(handle, true))
                 throw new NotHere("it is hidden instead");
             Pump(500);
-            using var picture = Desktop.Capture(area);
+            using var picture = Desktop.Capture(area).Picture;
             Save(picture, "excluded");
             Desktop.SetExcludedFromCapture(handle, false);
             Require(!IsRed(picture.GetPixel(20, 20)), "it is in the picture");
@@ -369,6 +389,20 @@ internal static class Program
     // Not exactly: a Mac turns colors into those of its screen.
     private static bool IsRed(Color color) => color.R > 150 && color.G < 90 && color.B < 100;
     private static void RequireRed(Color color) => Require(IsRed(color), $"the color is {color}");
+
+    /// <summary>How many pixels differ clearly between two pictures of the same place.</summary>
+    private static int DifferingPixels(Bitmap one, Bitmap other)
+    {
+        int count = 0;
+        for (int y = 0; y < one.Height; y++)
+            for (int x = 0; x < one.Width; x++)
+            {
+                Color a = one.GetPixel(x, y), b = other.GetPixel(x, y);
+                if (Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) > 90)
+                    count++;
+            }
+        return count;
+    }
     private static void Save(Bitmap picture, string name) => picture.Save(Path.Combine(_folder, name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
 
     /// <summary>Lets the windows work for a while.</summary>

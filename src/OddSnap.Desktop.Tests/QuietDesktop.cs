@@ -19,12 +19,12 @@ internal sealed class QuietDesktop : IDesktop
     public void MovePointer(Point position) => PointerPosition = position;
     public PointerPicture? GetPointer() => null;
 
-    public Bitmap Capture(Rectangle area, bool pointer = false)
+    public CaptureResult Capture(Rectangle area, bool pointer = false)
     {
         var picture = new Bitmap(area.Width, area.Height);
         using var graphics = Graphics.FromImage(picture);
         graphics.Clear(Color.SteelBlue);
-        return picture;
+        return new CaptureResult(picture, false);
     }
 
     public Bitmap? CaptureWindow(nint window) => null;

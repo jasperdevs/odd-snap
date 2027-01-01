@@ -40,7 +40,7 @@ public sealed partial class ScrollingCaptureForm
         Bitmap frame;
         try
         {
-            frame = ScreenCapture.CaptureRegion(_screenRegion, _showCursor);
+            frame = ScreenCapture.CaptureRegion(_screenRegion, _showCursor, scrolling: true);
         }
         catch (Exception ex)
         {

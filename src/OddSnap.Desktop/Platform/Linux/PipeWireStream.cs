@@ -14,6 +14,12 @@ namespace OddSnap.Platform.Linux;
 /// </summary>
 internal sealed class PipeWireStream : IScreenStream
 {
+    /// <summary>There is no saved permission to share the screen with. A picture goes on without a cursor then.</summary>
+    internal sealed class NoSavedPermissionException(string message) : InvalidOperationException(message);
+
+    /// <summary>The desktop shares other monitors than the picture needs.</summary>
+    internal sealed class MonitorMismatchException(string message) : InvalidOperationException(message);
+
     private readonly Process _process;
     private readonly Action _close;
     private readonly Rectangle _part;
@@ -29,32 +35,80 @@ internal sealed class PipeWireStream : IScreenStream
 
     public bool HasPointer { get; }
 
+    /// <summary>True when the picture can have see-through gaps between monitors, which a single picture must fill black itself.</summary>
+    public bool HasTransparency => _corners.Length > 0;
+
+    /// <summary>The part of the target picture the stream fills, in target pixels.</summary>
+    public Rectangle FilledArea => _part;
+
     private static string? Program => Programs.Find("gst-launch-1.0");
     public static bool IsInstalled => Program is not null;
 
-    /// <summary>Asks the user which monitors may be recorded, unless that is known already.</summary>
-    public static Portal.Screencast Ask(Portal portal, bool pointer)
-    {
-        if (Program is null)
-            throw new InvalidOperationException("Recording on Wayland needs GStreamer. Install the packages gstreamer1.0-tools and gstreamer1.0-pipewire with the software manager of your system and try again.");
-        string? permission = File.Exists(PermissionFile) ? File.ReadAllText(PermissionFile) : null;
-        if (portal.OpenScreencast(pointer, permission) is not { } opened)
-            throw new InvalidOperationException("The desktop did not let OddSnap record the screen.");
-        if (opened.Permission is { } next)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(PermissionFile)!);
-            File.WriteAllText(PermissionFile, next);
-        }
+    private static readonly object AskGate = new();
 
-        return opened.Cast;
+    /// <summary>Asks the user which monitors may be recorded, unless that is known already.</summary>
+    /// <param name="picture">True for one picture: only an already saved answer is used, without a dialog.</param>
+    public static Portal.Screencast Ask(Portal portal, bool pointer, bool picture = false)
+    {
+        // Reading, spending and replacing the saved answer is one step, for pictures and recordings alike.
+        lock (AskGate)
+        {
+            if (Program is null)
+                throw new InvalidOperationException("Recording on Wayland needs GStreamer. Install the packages gstreamer1.0-tools and gstreamer1.0-pipewire with the software manager of your system and try again.");
+            string? permission = null;
+            try { permission = File.Exists(PermissionFile) ? File.ReadAllText(PermissionFile) : null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { permission = null; } // removed between the check and the read
+            if (string.IsNullOrWhiteSpace(permission))
+                permission = null;
+            if (picture && permission is null)
+                throw new NoSavedPermissionException("No saved permission to share the screen for a picture with a cursor.");
+            if (portal.OpenScreencast(pointer, permission) is not { } opened)
+                throw new InvalidOperationException("The desktop did not let OddSnap record the screen.");
+            if (opened.Permission is null && permission is not null)
+            {
+                // The saved answer was spent and the portal sent no new one. Sending the spent one again would only prompt.
+                try { File.Delete(PermissionFile); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            else if (opened.Permission is { } next && next != permission)
+            {
+                string temporary = PermissionFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    // Atomically, so a crash cannot leave half a token in the permission file.
+                    Directory.CreateDirectory(Path.GetDirectoryName(PermissionFile)!);
+                    var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+                    if (OperatingSystem.IsLinux())
+                        options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+                    using (var stream = new FileStream(temporary, options))
+                    using (var writer = new StreamWriter(stream))
+                        writer.Write(next);
+                    File.Move(temporary, PermissionFile, true);
+                }
+                catch
+                {
+                    try { File.Delete(temporary); } catch (Exception) { }
+                    // The saved answer was spent by the session that just opened. Keeping it would only prompt next time.
+                    if (permission is not null)
+                    {
+                        try { File.Delete(PermissionFile); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                    }
+                    opened.Cast.Remote.Dispose();
+                    opened.Cast.Close();
+                    throw;
+                }
+            }
+
+            return opened.Cast;
+        }
     }
 
     /// <param name="patience">How long the first frame may take.</param>
-    public static PipeWireStream Open(Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors, TimeSpan patience)
+    /// <param name="protectPermission">True for a single picture: a mismatch must not forget the answer for recordings.</param>
+    public static PipeWireStream Open(Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors, TimeSpan patience, bool protectPermission = false)
     {
         try
         {
-            return new PipeWireStream(Program!, cast, area, monitors, patience);
+            return new PipeWireStream(Program!, cast, area, monitors, patience, protectPermission);
         }
         catch
         {
@@ -96,7 +150,7 @@ internal sealed class PipeWireStream : IScreenStream
         ];
     }
 
-    private PipeWireStream(string program, Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors, TimeSpan patience)
+    private PipeWireStream(string program, Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors, TimeSpan patience, bool protectPermission = false)
     {
         _close = cast.Close;
         HasPointer = cast.HasPointer;
@@ -107,8 +161,14 @@ internal sealed class PipeWireStream : IScreenStream
         // Every monitor that the area is on has to be shared, or a part of the recording would be black.
         if (parts.Length == 0 || monitors.Any(monitor => Rectangle.Intersect(area, monitor.Bounds) is { Width: > 0, Height: > 0 } && !parts.Any(part => part.Monitor == monitor.Bounds)))
         {
-            File.Delete(PermissionFile); // so that it asks again
-            throw new InvalidOperationException("The desktop shares another monitor than the one you selected. Try again, and choose this one too when it asks.");
+            if (!protectPermission)
+            {
+                lock (AskGate)
+                {
+                    try { File.Delete(PermissionFile); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // so that it asks again
+                }
+            }
+            throw new MonitorMismatchException("The desktop shares another monitor than the one you selected. Try again, and choose this one too when it asks.");
         }
 
         var visible = parts.Select(part => part.Visible).Aggregate(Rectangle.Union);

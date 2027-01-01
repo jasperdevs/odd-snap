@@ -71,14 +71,24 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     public PointerPicture? GetPointer()
     {
-        // Wayland only shows the one over the windows of X.
-        if (_isWayland)
-            return null;
         return _x.Use(() =>
         {
+            // Wayland only shows the one over the windows of X. Over a native Wayland surface
+            // XWayland still knows the shape from the last X window, which would be a wrong
+            // ghost cursor, so there is no pointer to stamp there.
+            if (_isWayland)
+            {
+                XQueryPointer(_x.Display, _x.Root, out _, out nint child, out _, out _, out _, out _, out _);
+                if (child == 0)
+                    return null;
+            }
             var image = XFixesGetCursorImage(_x.Display);
-            if (image == null)
+            if (image == null || (image->Width <= 1 && image->Height <= 1))
+            {
+                if (image != null)
+                    XFree((nint)image);
                 return null;
+            }
             try
             {
                 var picture = new Bitmap(image->Width, image->Height, PixelFormat.Format32bppArgb);
@@ -145,18 +155,25 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     private readonly KdePictures? _kdePictures;
 
-    public Bitmap Capture(Rectangle area, bool pointer = false)
+    private readonly object _stillGate = new();
+    private bool _stillCursorDeclined;
+    private readonly HashSet<string> _stillDeclinedAreas = [];
+    private int _stillFailures;
+
+    public CaptureResult Capture(Rectangle area, bool pointer = false)
     {
         if (!_isWayland)
         {
             using var reader = new XReader(area, Everything);
             var picture = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppArgb);
             reader.CopyTo(picture);
-            return picture;
+            return new CaptureResult(picture, false);
         }
 
         if (_kdePictures?.Capture(area, pointer, Monitors) is { } fromKde)
-            return fromKde;
+            return new CaptureResult(fromKde, pointer);
+        if (pointer && !global::OddSnap.Capture.ScreenCapture.ScrollingFrame && CaptureWithCursor(area) is { } withCursor)
+            return withCursor;
         if (_portal?.TakeScreenshot() is not { } path)
             throw new InvalidOperationException("The desktop did not let OddSnap take a picture of the screen. Allow it in the settings of your system and try again.");
         try
@@ -170,11 +187,129 @@ internal sealed unsafe class LinuxDesktop : IDesktop
             if (all.Size != everything.Size)
                 graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
             graphics.DrawImage(all, new Rectangle(everything.X - area.X, everything.Y - area.Y, everything.Width, everything.Height));
-            return picture;
+            return new CaptureResult(picture, false);
         }
         finally
         {
             try { File.Delete(path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>One picture with the cursor burned in by the desktop. Null goes on without a cursor, like before.</summary>
+    private CaptureResult? CaptureWithCursor(Rectangle area)
+    {
+        lock (_stillGate)
+        {
+            // A cast prepared for a recording belongs to the recording and is never touched here.
+            // Only an already saved permission is used, so a picture does not ask for a missing one.
+            if (_stillCursorDeclined || _stillDeclinedAreas.Contains(MonitorKey(area)) || _portal is null)
+                return null;
+            lock (_sharedGate)
+            {
+                // Claimed atomically with the check, so a recording starting now waits for its ask on _stillGate below.
+                if (_shared is not null || _recordingStreams != 0)
+                    return null;
+                _recordingStreams++;
+            }
+            Portal.Screencast? cast = null;
+            Bitmap? picture = null;
+            try
+            {
+                if (!PipeWireStream.IsInstalled)
+                {
+                    _stillCursorDeclined = true;
+                    AppDiagnostics.LogWarning("linux.cursor", "Pictures with a cursor on Wayland need GStreamer (gst-launch-1.0).");
+                    return null;
+                }
+                cast = PipeWireStream.Ask(_portal, true, picture: true);
+                // A recording may have started while asking. This cast is then not ours to use.
+                // Our own claim above accounts for one of the counted streams.
+                lock (_sharedGate)
+                {
+                    if (_shared is not null || _recordingStreams > 1)
+                        return null; // the finally closes this cast
+                }
+                if (!cast.HasPointer)
+                {
+                    // The portal does not burn the cursor in (it already warned once). Asking again this session would not change that.
+                    _stillCursorDeclined = true;
+                    return null;
+                }
+                using var stream = PipeWireStream.Open(cast, area, Monitors, TimeSpan.FromSeconds(5), protectPermission: true);
+                cast = null; // the stream owns the session from here on
+                picture = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppArgb);
+                using (var graphics = Graphics.FromImage(picture))
+                    graphics.Clear(Color.Black);
+                stream.CopyTo(picture);
+                if (stream.HasTransparency)
+                    FillTransparentBlack(picture, stream.FilledArea);
+                _stillFailures = 0;
+                var result = new CaptureResult(picture, true);
+                picture = null;
+                return result;
+            }
+            catch (Exception ex)
+            {
+                // Open already closed its cast when it failed. A picture without a cursor is worth more than a failed picture.
+                // No saved permission is the expected state before the first recording, not a failure.
+                cast = null;
+                picture?.Dispose();
+                if (ex is PipeWireStream.MonitorMismatchException)
+                {
+                    // Only these monitors are declined. Others may still match the saved permission.
+                    _stillDeclinedAreas.Add(MonitorKey(area));
+                    AppDiagnostics.LogWarning("linux.cursor", ex.Message);
+                }
+                else if (ex is not PipeWireStream.NoSavedPermissionException)
+                {
+                    if (++_stillFailures >= 3)
+                        _stillCursorDeclined = true;
+                    AppDiagnostics.LogWarning("linux.cursor", ex.Message);
+                }
+                return null;
+            }
+            finally
+            {
+                cast?.Remote.Dispose();
+                cast?.Close();
+                lock (_sharedGate) _recordingStreams--;
+            }
+        }
+    }
+
+    /// <summary>The monitors an area touches, as one stable key for the per-area decline.</summary>
+    private string MonitorKey(Rectangle area)
+        => string.Join(";", Monitors.Where(monitor => monitor.Bounds.IntersectsWith(area)).Select(monitor => $"{monitor.Bounds.X},{monitor.Bounds.Y},{monitor.Bounds.Width},{monitor.Bounds.Height}"));
+
+    /// <summary>A permission granted for a recording also counts for pictures from here on.</summary>
+    private void ResetStillDecline()
+    {
+        lock (_stillGate)
+        {
+            _stillCursorDeclined = false;
+            _stillFailures = 0;
+            _stillDeclinedAreas.Clear();
+        }
+    }
+
+    /// <summary>Gaps between monitors come through see-through. In a picture they are black, like everywhere outside of monitors.</summary>
+    private static void FillTransparentBlack(Bitmap picture, Rectangle area)
+    {
+        var data = picture.LockBits(new Rectangle(Point.Empty, picture.Size), System.Drawing.Imaging.ImageLockMode.ReadWrite, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        try
+        {
+            var inside = Rectangle.Intersect(area, new Rectangle(Point.Empty, picture.Size));
+            for (int y = inside.Top; y < inside.Bottom; y++)
+            {
+                var row = (uint*)(data.Scan0 + y * data.Stride);
+                for (int x = inside.Left; x < inside.Right; x++)
+                    if (row[x] >> 24 != 255)
+                        row[x] = row[x] >> 24 == 0 ? 0xFF000000u : row[x] | 0xFF000000;
+            }
+        }
+        finally
+        {
+            picture.UnlockBits(data);
         }
     }
 
@@ -261,40 +396,152 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     private Portal.Screencast? _shared;
 
+    /// <summary>Guards _shared, _prepareGeneration and _recordingStreams together, so snapshot, publish and cancel cannot interleave.</summary>
+    private readonly object _sharedGate = new();
+
+    /// <summary>How many recordings are being prepared or are open. A picture never starts its own cast next to one. Guarded by _sharedGate.</summary>
+    private int _recordingStreams;
+
+    /// <summary>Counts the cancellations, so a prepare that was cancelled while asking does not publish its cast. Guarded by _sharedGate.</summary>
+    private int _prepareGeneration;
+
+    private IScreenStream WrapRecording(IScreenStream stream)
+        => new TrackedStream(stream, () => { lock (_sharedGate) _recordingStreams--; });
+
+    private sealed class TrackedStream(IScreenStream inner, Action release) : IScreenStream
+    {
+        private int _released;
+
+        public bool HasPointer => inner.HasPointer;
+
+        public void CopyTo(Bitmap target) => inner.CopyTo(target);
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) == 0)
+            {
+                try { inner.Dispose(); }
+                finally { release(); }
+            }
+        }
+    }
+
     private Portal.Screencast AskToRecord(bool pointer) => PipeWireStream.Ask(_portal ?? throw new InvalidOperationException("Recording needs the desktop portal of your system."), pointer);
 
     public void PrepareRecording(bool pointer)
     {
-        CancelRecording();
-        if (_isWayland && (_kdePictures is null || PipeWireStream.IsInstalled))
-            _shared = AskToRecord(pointer);
+        if (!_isWayland || !(_kdePictures is null || PipeWireStream.IsInstalled))
+        {
+            CancelRecording();
+            return;
+        }
+        int generation;
+        lock (_sharedGate)
+        {
+            // Ours is now the newest preparation: an older one still asking will find itself cancelled.
+            generation = ++_prepareGeneration;
+            if (_shared is { } old)
+            {
+                _shared = null;
+                old.Remote.Dispose();
+                old.Close();
+            }
+            _recordingStreams++;
+        }
+        Portal.Screencast prepared;
+        try
+        {
+            // Under the same gate as a picture's cast, so the two never ask at the same time.
+            lock (_stillGate)
+                prepared = AskToRecord(pointer);
+        }
+        catch
+        {
+            lock (_sharedGate) _recordingStreams--;
+            ResetStillDecline();
+            throw;
+        }
+        bool cancelled;
+        lock (_sharedGate)
+        {
+            _recordingStreams--;
+            cancelled = generation != _prepareGeneration;
+            if (!cancelled)
+                _shared = prepared; // from here on the prepared cast in _shared guards pictures
+        }
+        if (cancelled)
+        {
+            // Cancelled while asking. This cast belongs to nobody now, but the answer may have been saved.
+            prepared.Remote.Dispose();
+            prepared.Close();
+        }
+        ResetStillDecline();
     }
 
     public void CancelRecording()
     {
-        if (Interlocked.Exchange(ref _shared, null) is not { } unused)
-            return;
-        unused.Remote.Dispose();
-        unused.Close();
+        Portal.Screencast? unused;
+        lock (_sharedGate)
+        {
+            _prepareGeneration++;
+            unused = _shared;
+            _shared = null;
+        }
+        unused?.Remote.Dispose();
+        unused?.Close();
     }
 
     public IScreenStream OpenStream(Rectangle area, bool pointer)
     {
         if (!_isWayland)
             return new XReader(area, Everything);
-        if (_kdePictures is not null && !PipeWireStream.IsInstalled && _kdePictures.OpenStream(area, pointer, Monitors) is { } pictures)
-            return pictures;
-        var shared = Interlocked.Exchange(ref _shared, null) ?? AskToRecord(pointer);
-        if (_kdePictures is null)
-            return PipeWireStream.Open(shared, area, Monitors, TimeSpan.FromSeconds(8));
+        // Counted from the start, so a picture never slips in between taking the cast and opening the stream.
+        lock (_sharedGate) _recordingStreams++;
         try
         {
-            return PipeWireStream.Open(shared, area, Monitors, TimeSpan.FromSeconds(3));
+            return OpenStreamCounted(area, pointer);
+        }
+        catch
+        {
+            lock (_sharedGate) _recordingStreams--;
+            throw;
+        }
+    }
+
+    private IScreenStream OpenStreamCounted(Rectangle area, bool pointer)
+    {
+        if (_kdePictures is not null && !PipeWireStream.IsInstalled && _kdePictures.OpenStream(area, pointer, Monitors) is { } pictures)
+            return WrapRecording(pictures);
+        Portal.Screencast? shared;
+        lock (_sharedGate)
+        {
+            shared = _shared;
+            _shared = null;
+        }
+        if (shared is null)
+        {
+            // Under the same gate as a picture's cast, so the two never ask at the same time.
+            // A preparation may have published while waiting for that gate, so look again inside it.
+            lock (_stillGate)
+            {
+                lock (_sharedGate)
+                {
+                    shared = _shared;
+                    _shared = null;
+                }
+                shared ??= AskToRecord(pointer);
+            }
+        }
+        if (_kdePictures is null)
+            return WrapRecording(PipeWireStream.Open(shared, area, Monitors, TimeSpan.FromSeconds(8)));
+        try
+        {
+            return WrapRecording(PipeWireStream.Open(shared, area, Monitors, TimeSpan.FromSeconds(3)));
         }
         catch (InvalidOperationException ex) when (_kdePictures.OpenStream(area, pointer, Monitors) is { } instead)
         {
             AppDiagnostics.LogWarning("linux.pipewire", ex.Message);
-            return instead;
+            return WrapRecording(instead);
         }
     }
 

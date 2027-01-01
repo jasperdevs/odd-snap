@@ -171,7 +171,7 @@ internal static class Looks
     private static Bitmap CaptureOwn(Rectangle area)
     {
         if (!OperatingSystem.IsMacOS() || Toolkit.Desktop.Current.CanCapture)
-            return Toolkit.Desktop.Current.Capture(area);
+            return Toolkit.Desktop.Current.Capture(area).Picture;
         return Platform.Mac.MacScreen.CaptureOwnWindows(area);
     }
 }

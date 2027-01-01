@@ -114,7 +114,8 @@ public static partial class ScreenCapture
         return (bmp, bounds);
     }
 
-    public static Bitmap CaptureRegion(Rectangle region, bool includeCursor = false)
+    /// <param name="scrolling">Ignored here. Only the Wayland capture needs it, to not start a screencast per scrolling frame.</param>
+    public static Bitmap CaptureRegion(Rectangle region, bool includeCursor = false, bool scrolling = false)
     {
         using var pixels = new PerMonitorDpiScope();
         return CaptureWindowExclusion.RunWithoutIntersectingWindows(region, () => CaptureRegionCore(region, includeCursor));
