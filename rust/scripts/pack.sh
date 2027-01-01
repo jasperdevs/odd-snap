@@ -33,6 +33,12 @@ osx-x64) target=x86_64-apple-darwin whisper=macos-x64 ;;
 *) echo "OddSnap has no package for $rid." >&2; exit 1 ;;
 esac
 
+# The portable copy has no installer that brings the C++ runtime, so the program has it inside.
+if [[ $rid = win-* ]]; then
+    flags=CARGO_TARGET_$(tr 'a-z-' 'A-Z_' <<< "$target")_RUSTFLAGS
+    export "$flags=-C target-feature=+crt-static"
+fi
+
 rm -rf "$work"
 mkdir -p "$out" "$work/publish"
 # The oldest macOS that OddSnap starts on. Info.plist has it too.
@@ -41,6 +47,10 @@ cargo build --manifest-path rust/Cargo.toml --locked --release -p oddsnap-window
 ending=
 [[ $rid != win-* ]] || ending=.exe
 cp "rust/target/released/$target/release/oddsnap-rust$ending" "$work/publish/OddSnap$ending"
+if [[ $rid = win-* ]] && grep -aqi 'vcruntime140[_1]*\.dll' "$work/publish/OddSnap.exe"; then
+    echo "OddSnap.exe needs the C++ runtime, which a portable copy may not find." >&2
+    exit 1
+fi
 
 if [[ $rid = linux-* ]]; then
     # What is started looks first whether the system has GTK and libadwaita. See rust/launcher.
@@ -82,6 +92,17 @@ esac
 
 options=(--packId JasperDevs.OddSnap --packVersion "$version" --packTitle OddSnap --packAuthors jasperdevs --mainExe "OddSnap$ending"
     --channel "$rid" --runtime "$rid" --releaseNotes docs/CHANGELOG.md --outputDir "$out")
+
+# The libraries for captions and stickers need the C++ runtime too. They find it next to the program.
+if [[ $rid = win-* ]]; then
+    studio=$("$PROGRAMFILES (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -products '*' -latest -property installationPath | tr -d '\r')
+    redist=$(ls -d "$(cygpath "$studio")"/VC/Redist/MSVC/14.*/"$processor" | sort -V | tail -1)
+    for library in msvcp140.dll vcruntime140.dll vcruntime140_1.dll vcomp140.dll; do
+        grep -aqi "${library/./\\.}" "$work"/publish/*.dll || continue
+        cp "$redist"/Microsoft.VC*/"$library" "$work/publish/"
+    done
+    [ -f "$work/publish/msvcp140.dll" ] && [ -f "$work/publish/vcruntime140.dll" ] || { echo "The C++ runtime is missing." >&2; exit 1; }
+fi
 
 case $rid in
 win-*)

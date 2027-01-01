@@ -23,101 +23,16 @@ jobs:
       WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
 
   desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-22.04, rid: linux-x64, name: Linux x64 }
-          - { os: ubuntu-22.04-arm, rid: linux-arm64, name: Linux Arm }
-          - { os: macos-15, rid: osx-arm64, name: Mac Apple silicon }
-          - { os: macos-15-intel, rid: osx-x64, name: Mac Intel }
-    runs-on: ${{ matrix.os }}
-    name: ${{ matrix.name }}
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install what the build needs
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev xvfb openbox picom xdotool xclip dbus libglib2.0-bin librsvg2-common libgdk-pixbuf2.0-bin imagemagick tesseract-ocr pulseaudio dbus-x11 x11-xserver-utils fonts-cantarell fonts-noto-core
-      - run: rustup toolchain install 1.95.0 --profile minimal
-
-      # As in desktop.yml. A beta that Macs refuse to open is of no use, so here it has to be there.
-      - name: Prepare signing for Mac
-        if: runner.os == 'macOS'
-        env:
-          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
-          APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
-          TEAM_ID: ${{ secrets.MAC_NOTARY_TEAM_ID }}
-          NOTARY_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
-        run: |
-          [ -n "$CERTIFICATE" ] || { echo "::error::There is no Mac certificate."; exit 1; }
-          keychain=$RUNNER_TEMP/signing.keychain-db
-          password=$(uuidgen)
-          printf %s "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 7200 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/certificate.p12"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" login.keychain-db
-          name=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
-          xcrun notarytool store-credentials oddsnap --keychain "$keychain" --apple-id "$APPLE_ID" --team-id "$TEAM_ID" --password "$NOTARY_PASSWORD"
-          {
-            echo "MAC_SIGN_APP=$name"
-            echo "MAC_NOTARY_PROFILE=oddsnap"
-            echo "MAC_KEYCHAIN=$keychain"
-          } >> "$GITHUB_ENV"
-
-      - name: Make the packages
-        env:
-          RUSTUP_TOOLCHAIN: 1.95.0
-        run: |
-          dotnet tool install -g vpk --version 0.0.1298
-          export PATH="$PATH:$HOME/.dotnet/tools"
-          # A Mac of GitHub has .NET in a place where tools do not look.
-          if [ "$RUNNER_OS" = macOS ]; then export DOTNET_ROOT=$(dirname "$(python3 -c 'import os, shutil; print(os.path.realpath(shutil.which("dotnet")))')"); fi
-          export DOTNET_ROLL_FORWARD=Major
-          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/OddSnap/OddSnap.csproj | head -1)
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          rust/scripts/pack.sh ${{ matrix.rid }} "$version" "$GITHUB_WORKSPACE/dist"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Beta-${{ matrix.rid }}
-          path: |
-            dist/*.dmg
-            dist/*.AppImage
-          if-no-files-found: error
-
-      - name: From the real 0.11.4 to this one and back
-        timeout-minutes: 20
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            cat > "$RUNNER_TEMP/update.sh" <<'TRY'
-          openbox & sleep 1
-          rust/scripts/update.sh dist ${{ matrix.rid }} "$VERSION" pictures
-          TRY
-            xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/update.sh"
-          else
-            rust/scripts/update.sh dist ${{ matrix.rid }} "$VERSION" pictures
-          fi
-      - name: macOS opens what people download
-        if: runner.os == 'macOS'
-        run: |
-          hdiutil attach dist/*.dmg -nobrowse -mountpoint image
-          codesign --verify --deep --strict --verbose=2 image/OddSnap.app
-          spctl --assess --type execute --verbose image/OddSnap.app
-          xcrun stapler validate dist/*.dmg
-          hdiutil detach image
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Beta-pictures-${{ matrix.rid }}
-          path: pictures/
-          if-no-files-found: ignore
+    name: Desktop
+    uses: ./.github/workflows/desktop.yml
+    with:
+      must-sign: true
+    secrets:
+      MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+      MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+      MAC_NOTARY_APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
+      MAC_NOTARY_TEAM_ID: ${{ secrets.MAC_NOTARY_TEAM_ID }}
+      MAC_NOTARY_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
 
   draft:
     needs: [windows, desktop]
@@ -128,7 +43,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
-          pattern: '{Velopack-win-*,Beta-linux-*,Beta-osx-*}'
+          pattern: Velopack-*
           merge-multiple: true
       # Few files: no packages for automatic updates, and one portable copy.
       - name: Put the files there

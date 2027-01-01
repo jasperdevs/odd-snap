@@ -400,16 +400,15 @@ OddSnap comes in 40 languages and follows the language of your computer. The tex
 
 ## Build from source
 
-For Windows you need [Rust](https://rustup.rs) and the C++ build tools of Visual Studio. For Linux and macOS you need the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) or newer.
+You need [Rust](https://rustup.rs). On Windows you also need the C++ build tools of Visual Studio, on macOS the command line tools of Xcode, and on Linux the development files of GTK 4 and libadwaita (`libgtk-4-dev` and `libadwaita-1-dev` on Ubuntu and Debian).
 
 ```bash
 git clone https://github.com/jasperdevs/odd-snap.git
 cd odd-snap
-cargo run --release --manifest-path rust/Cargo.toml -p oddsnap-windows    # Windows
-dotnet run --project src/OddSnap.Desktop                                  # Linux and macOS
+cargo run --release --manifest-path rust/Cargo.toml -p oddsnap-windows
 ```
 
-OddSnap is moving to Rust. Windows is done, and Linux and macOS follow. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the C# code works.
+OddSnap was written in C# before. That code is still in `src`, and the Microsoft Store package is made of it for now. [ARCHITECTURE.md](ARCHITECTURE.md) explains how it works.
 
 ## Contributing
 

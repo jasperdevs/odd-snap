@@ -1,11 +1,11 @@
 ### New
-- Windows: OddSnap is rebuilt in Rust
+- OddSnap is rebuilt in Rust for Windows, Mac and Linux
 - Windows: .NET is no longer needed
 
 ### Performance
 - Windows: starts 7x faster
 - Windows: uses 6 MB of memory after starting, down from 29
-- Windows: takes 24 MB on your disk, down from 38
+- Windows: takes 25 MB on your disk, down from 38
 - Windows: Settings opens 1.7x faster the first time
 
 ### Fixed
@@ -14,4 +14,4 @@
 - Capture sounds ended up in recordings with desktop sound
 - Files dragged or shared to another app could disappear too soon
 - An interrupted history repair could lose your history
-- Windows: blacked out parts of pasted pictures came back after reopening
+- Blacked out parts of pasted pictures came back after reopening

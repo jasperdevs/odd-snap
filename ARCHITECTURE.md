@@ -73,8 +73,8 @@ feature reaches all three; there is nothing to copy.
   get other words from `OddSnap.Desktop/Localization/{mac,linux}.json`.
 - **A type or member the Toolkit does not have** is a compile error in
   `OddSnap.Desktop`, so CI finds it. Add it there with the behavior of WPF.
-- `scripts/desktop/pack.sh` makes the packages, and `desktop.yml` builds,
-  tests and tries them on both systems.
+- `scripts/desktop/pack.sh` made the packages. Releases are made of the Rust
+  version now, with `rust/scripts/pack.sh` and `desktop.yml`.
 
 ### Threading rules
 

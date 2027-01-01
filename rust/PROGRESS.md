@@ -91,7 +91,8 @@ GitHub's machines cannot do these, so nobody knows yet whether they work:
 Trying it by hand. `scripts/wayland.sh` uses it on GNOME and KDE, without a screen or a graphics card.
 
 ### Left on the Mac
-Trying it by hand, with the permissions that macOS asks for.
+Trying it by hand, with the permissions that macOS asks for. Uploads and updates use the proxy of the system, but not one
+that a script (PAC) chooses, and no SOCKS proxy.
 
 Screen readers find nothing in what OddSnap draws itself on Linux and the Mac. That is the same in the C# app. On Windows
 they find the buttons, fields and texts of every window.
@@ -151,7 +152,7 @@ ahead like in 0.11.4. Opened and closed 16 times, what stays stops growing at ab
 - Windows draws a yellow border around the monitor during a recording, although OddSnap asks for none: a program has to ask for access to that first.
 - "Delete" in the recording editor deletes for good without a question when the file is on another computer.
 - A highlight that is partly blacked out colors the black when the drawings are opened again.
-- A GIF is lost when the disk gets full in its first seconds.
+- A GIF is lost when the disk gets full in its first seconds. In Rust what was recorded stays.
 - A click on OddSnap while it is still starting is lost when that takes longer than 0.8 seconds. In Rust the second start waits.
 - A pasted picture or text that is only partly blacked out is whole again when the file is opened later. In Rust the hidden
   part is gone for good.

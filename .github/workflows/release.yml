@@ -61,6 +61,8 @@ jobs:
     needs: test
     name: Desktop
     uses: ./.github/workflows/desktop.yml
+    with:
+      must-sign: true
     secrets:
       MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
       MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
