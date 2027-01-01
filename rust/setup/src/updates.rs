@@ -112,9 +112,10 @@ impl Updater {
     }
 
     fn read(&self, feed: &str) -> Result<Found, &'static str> {
-        let assets = read_feed(feed).ok_or("GitHub returned an unreadable update response. Try again later or open GitHub Releases manually.")?;
+        let mut assets = read_feed(feed).ok_or("GitHub returned an unreadable update response. Try again later or open GitHub Releases manually.")?;
+        assets.retain(|asset| asset.package.eq_ignore_ascii_case(&self.names.package));
         let none = "GitHub did not return a latest OddSnap release. Try again later or open GitHub Releases manually.";
-        let latest = assets.iter().map(|asset| &asset.version).max().ok_or(none)?;
+        let latest = assets.iter().filter(|asset| !asset.is_delta).map(|asset| &asset.version).max().ok_or(none)?;
         let label = label(latest);
         let installer = installer_name(&self.names.title, &self.channel);
         Ok(Found {

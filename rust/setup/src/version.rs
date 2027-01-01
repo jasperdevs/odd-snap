@@ -54,10 +54,15 @@ pub fn read_feed(text: &str) -> Option<Vec<Asset>> {
         // It becomes the name of a file here.
         let is_name = file.ends_with(".nupkg") && !file.contains(['/', '\\', ':']);
         is_name.then_some(())?;
+        let kind = asset["Type"].as_str()?;
+        let is_delta = kind.eq_ignore_ascii_case("Delta");
+        if !is_delta && !kind.eq_ignore_ascii_case("Full") {
+            return None;
+        }
         Some(Asset {
             package: text("PackageId"),
             version: Version::parse(&text("Version")).ok()?,
-            is_delta: text("Type").eq_ignore_ascii_case("Delta"),
+            is_delta,
             file,
             sha1: text("SHA1"),
             sha256: text("SHA256"),
@@ -86,8 +91,8 @@ pub fn plan(assets: &[Asset], here: Option<&Version>) -> Option<Plan> {
     };
     deltas.sort_by(|a, b| a.version.cmp(&b.version));
     let reaches = deltas.last().is_some_and(|last| last.version == full.version);
-    let size: u64 = deltas.iter().map(|delta| delta.size).sum();
-    if !reaches || deltas.len() > MOST_DELTAS || size > full.size {
+    let size = deltas.iter().try_fold(0u64, |total, delta| total.checked_add(delta.size));
+    if !reaches || deltas.len() > MOST_DELTAS || size.is_none_or(|size| size > full.size) {
         deltas.clear();
     }
     Some(Plan { full, deltas })
@@ -137,6 +142,7 @@ mod tests {
         assert!(deltas(&assets, Some("1.0.2")).is_empty());
         assert!(deltas(&[asset("1.0.2", false, 5), asset("1.0.2", true, 10)], Some("1.0.1")).is_empty());
         assert!(plan(&[asset("1.0.2", true, 10)], None).is_none());
+        assert!(deltas(&[asset("1.0.2", false, 5), asset("1.0.1", true, u64::MAX), asset("1.0.2", true, 2)], Some("1.0.0")).is_empty());
     }
 
     #[test]

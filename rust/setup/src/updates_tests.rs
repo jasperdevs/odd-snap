@@ -88,6 +88,23 @@ fn only_a_newer_release_is_an_update() {
 }
 
 #[test]
+fn the_update_offered_is_the_full_package_we_can_install() {
+    let updater = Updater::new(Box::new(Internet), Names::oddsnap(), Version::new(0, 11, 5), "win-x64");
+    let feed = r#"{"Assets":[
+        {"PackageId":"JasperDevs.OddSnap","Version":"0.11.7","Type":"Delta","FileName":"partial.nupkg","Size":1},
+        {"PackageId":"Another","Version":"0.11.8","Type":"Full","FileName":"another.nupkg","Size":2},
+        {"PackageId":"JasperDevs.OddSnap","Version":"0.11.9","Type":"Unknown","FileName":"other.nupkg","Size":2},
+        {"PackageId":"JasperDevs.OddSnap","Version":"0.11.6","Type":"Full","FileName":"full.nupkg","Size":2}
+    ]}"#;
+    let found = updater.read(feed).unwrap();
+    assert!(found.is_update);
+    assert_eq!(found.label, "v0.11.6");
+    assert_eq!(plan(&found.assets, None).unwrap().full.file, "full.nupkg");
+    assert!(!updater.read(&feed.replace("0.11.6", "0.11.5")).unwrap().is_update);
+    assert!(updater.read(&feed.replace("0.11.6", "invalid")).is_err());
+}
+
+#[test]
 fn going_back_reads_the_release_of_that_version() {
     let version = Version::parse("0.11.4").unwrap();
     let updater = Updater::to_version(Box::new(Internet), Names::oddsnap(), Version::parse("0.12.0").unwrap(), "win-x64", &version);
