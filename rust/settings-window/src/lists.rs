@@ -276,10 +276,13 @@ impl Window {
         }
         let keys: ButtonBase = find(made, &format!("{id}keys"))?;
         self.listen_for_shortcut(&keys, id)?;
-        on_click(&find(made, &format!("{id}more"))?, move |_| with(|window| window.open_tool_menu(id, list)))?;
+        on_click(&find(made, &format!("{id}more"))?, move |_| with(|window| {
+            let more: Control = window.in_list(&format!("{id}more"))?;
+            window.open_tool_menu(id, list, more.FocusState()? != FocusState::Pointer)
+        }))?;
         let row: UIElement = find(made, id)?;
         row.ContextRequested(&TypedEventHandler::new(move |_, asked: Ref<ContextRequestedEventArgs>| {
-            reported(with(|window| window.open_tool_menu(id, list)));
+            reported(with(|window| window.open_tool_menu(id, list, false)));
             asked.ok()?.SetHandled(true)
         }))?;
         let point = move |is_here: bool| {
@@ -320,8 +323,8 @@ impl Window {
         Ok(())
     }
 
-    /// Made when it opens: one in every row would be most of what the page is made of.
-    fn open_tool_menu(&self, id: &'static str, list: List) -> Result<()> {
+    /// Made when it opens: one in every row would be most of what the page is made of. `is_by_keys`: also for a screen reader.
+    fn open_tool_menu(&self, id: &'static str, list: List, is_by_keys: bool) -> Result<()> {
         let (rows, has_keys) = (self.values().tool_rows(list), self.values().shortcut(id).1 != 0);
         let Some(n) = rows.iter().position(|row| row.tool.id == id) else { return Ok(()) };
         let made: MenuFlyout = load(&menu(list, has_keys, &self.texts()))?;
@@ -348,10 +351,20 @@ impl Window {
             window.hear(id, keys)
         }));
         all.push((has_keys, |window, id, _| window.clear_shortcut(id)));
+        let mut first = None;
         for (item, (enabled, run)) in made.Items()?.into_iter().zip(all) {
             let Ok(item) = item.cast::<MenuFlyoutItem>() else { continue };
             item.SetIsEnabled(enabled)?;
             item.Click(&routed(move |_| with(|window| run(window, id, list))))?;
+            if enabled && first.is_none() {
+                first = Some(item.cast::<Control>()?);
+            }
+        }
+        if let Some(first) = first.filter(|_| is_by_keys) {
+            made.Opened(&EventHandler::new(move |_, _| {
+                reported(focus(&first));
+                Ok(())
+            }))?;
         }
         made.ShowAt(&self.in_list::<FrameworkElement>(&format!("{id}more"))?)
     }
