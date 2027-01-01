@@ -135,7 +135,10 @@ impl Updater {
             return Err(Problem::Failed("The folder for updates belongs to another user.".into()));
         }
         let _lock = lock(&folder)?;
-        let here = newest(&folder);
+        // Installing over an older copy can leave its package behind. A patch for this copy cannot use it.
+        let here = newest(&folder).filter(|(_, cached)| {
+            copy.package.as_ref().is_some_and(|own| own.version == cached.version && own.id.eq_ignore_ascii_case(&cached.id))
+        });
         let plan = plan(&found.assets, here.as_ref().map(|(_, package)| &package.version))
             .filter(|plan| copy.package.as_ref().is_some_and(|own| own.id.eq_ignore_ascii_case(&plan.full.package)))
             .ok_or_else(|| Problem::Failed("The release has no update for this copy.".into()))?;

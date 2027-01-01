@@ -161,6 +161,21 @@ fn an_update_is_downloaded_with_its_updater() {
 }
 
 #[test]
+fn a_cached_package_from_an_older_install_is_not_a_patch_base() {
+    let (temp, server) = (Temp::new(), Server::new());
+    let copy = install(&temp.path("app"), "1.0.1", false);
+    fs::create_dir_all(copy.packages()).unwrap();
+    fs::write(copy.packages().join("Update-1.0.0-full.nupkg"), package("1.0.0")).unwrap();
+    server.release(&["1.0.2"]);
+    let updater = server.updater(&temp, "1.0.1");
+    let mut found = updater.check(false, &english).unwrap();
+    found.assets.push(Asset { is_delta: true, file: "patch.nupkg".into(), size: 1, ..found.assets[0].clone() });
+    updater.download(&copy, &found, &Stop::default(), &mut |_| {}).unwrap();
+    assert_eq!(server.count(), 2); // The feed and the full package.
+    assert_eq!(names(&copy.packages()), ["Update-1.0.2-full.nupkg"]);
+}
+
+#[test]
 fn an_app_image_and_a_bundle_keep_their_updater() {
     let (temp, server) = (Temp::new(), Server::new());
     server.release(&["1.0.1"]);
