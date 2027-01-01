@@ -4,6 +4,7 @@ use crate::drawings::{Drawings, Modifiers, Pressed, Sight, Style, Tool, WEIGHTS}
 use crate::paint::describe_ruler;
 use crate::painter::Painter;
 use crate::random::Random;
+use crate::surface::Surface;
 use crate::view::View;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
@@ -779,13 +780,14 @@ fn difference(a: &Image, b: &Image) -> Option<(Point, u32, u32)> {
 
 #[test]
 fn any_changes_look_as_if_everything_was_drawn_again() {
-    for seed in 1..=3 {
+    for seed in 1..=6 {
         let mut edits = Edits::new(seed, (560, 420));
         let (mut on, mut view, mut painter) = (open(560, 420), view(), Painter::default());
         for step in 0..60 {
             let what = edits.step(&mut on, &mut view);
             let before = painter.picture().clone();
-            let dirty = painter.paint(&on, &view, &mut Boxes);
+            painter.paint(&on, &view, &mut Boxes);
+            let changed = painter.changed().rows();
             let mut all = Painter::default();
             all.paint(&on, &view, &mut Boxes);
             let different = difference(all.picture(), painter.picture());
@@ -793,7 +795,7 @@ fn any_changes_look_as_if_everything_was_drawn_again() {
             // The window only shows what it is told about.
             if before.width > 0 {
                 for (i, _) in before.pixels.iter().zip(&painter.picture().pixels).enumerate().filter(|(_, (a, b))| a != b) {
-                    assert!(dirty.contains(p(i as i32 % 560, i as i32 / 560)), "seed {seed}, step {step}, {what}");
+                    assert!(changed.meets(Rect::new(i as i32 % 560, i as i32 / 560, 1, 1)), "seed {seed}, step {step}, {what}");
                 }
             }
         }
@@ -870,7 +872,7 @@ fn a_long_stroke_stays_as_fast_as_a_short_one() {
 
 #[test]
 fn the_real_picture_shows_the_same_changes() {
-    for seed in 41..=43 {
+    for seed in 41..=46 {
         let mut edits = Edits::new(seed, (280, 210));
         let mut on = Drawings::new(Arc::new(noise(280, 210)), 1);
         let real = Arc::new(noise(560, 420));
@@ -878,12 +880,13 @@ fn the_real_picture_shows_the_same_changes() {
         for step in 0..50 {
             let what = edits.step(&mut on, &mut view);
             let before = painter.picture().clone();
-            let dirty = painter.paint_real(&on, &real, &view, &mut Boxes);
+            painter.paint_real(&on, &real, &view, &mut Boxes);
+            let changed = painter.changed().rows();
             let mut all = Painter::default();
             all.paint_real(&on, &real, &view, &mut Boxes);
             assert_eq!(difference(all.picture(), painter.picture()), None, "seed {seed}, step {step}, {what}");
             for (i, _) in before.pixels.iter().zip(&painter.picture().pixels).enumerate().filter(|(_, (a, b))| a != b) {
-                assert!(dirty.contains(p(i as i32 % 560, i as i32 / 560)), "seed {seed}, step {step}, {what}");
+                assert!(changed.meets(Rect::new(i as i32 % 560, i as i32 / 560, 1, 1)), "seed {seed}, step {step}, {what}");
             }
         }
         // What is saved looks like what was shown.
@@ -909,15 +912,15 @@ fn frames_and_typed_text_are_drawn_over_the_window() {
     // Twice as large as on the canvas, which is 32 pixels for 24 points.
     assert_eq!(typed.style.size, 64.0);
     assert!(typed.frame.contains(Point { x: typed.start.x + 5, y: typed.start.y + 5 }));
-    on.paint_over(&mut window, (0, 0), sight, &view, &mut Boxes);
+    on.paint_over(&mut Surface::part(&mut window, (0, 0), Rect::new(0, 0, 500, 300)), sight, &view, &mut Boxes);
     let areas = on.over(sight, &view, &mut Boxes);
     assert_eq!(areas.len(), 1);
     for (i, _) in window.pixels.iter().zip(&empty.pixels).enumerate().filter(|(_, (a, b))| a != b) {
-        assert!(areas[0].0.contains(p(i as i32 % 500, i as i32 / 500)));
+        assert!(areas[0].0.rows().meets(Rect::new(i as i32 % 500, i as i32 / 500, 1, 1)));
     }
     // A part of the window gets the same pixels as all of it.
     let mut part = Image { pixels: vec![0xFF00_0000; 100 * 80], width: 100, height: 80 };
-    on.paint_over(&mut part, (100, 60), sight, &view, &mut Boxes);
+    on.paint_over(&mut Surface::part(&mut part, (100, 60), Rect::new(100, 60, 100, 80)), sight, &view, &mut Boxes);
     for y in 0..80 {
         for x in 0..100 {
             assert_eq!(part.pixels[(y * 100 + x) as usize], window.pixels[((y + 60) * 500 + x + 100) as usize]);

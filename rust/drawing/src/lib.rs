@@ -17,6 +17,7 @@ pub mod turn;
 pub mod view;
 
 pub use surface::scaled as surface_scaled;
+pub use surface::Surface;
 
 pub use document::{Backdrop, Document, Picture};
 pub use drawing::{Drawing, Kind, Text, TextBox};

@@ -1,10 +1,10 @@
 //! Puts drawings on a picture. Sizes and colors are those of `RegionOverlayForm.Paint*.cs` and `Tools.cs`.
 
 use crate::drawing::{Drawing, Kind, Text, TextBox};
-use crate::hit::{glass, meets};
+use crate::hit::glass;
 use crate::path::{ellipse, freehand, point, round_rect, Figure, P};
 use crate::sketch::{self, Line};
-use crate::surface::{over, scaled, Mask, Surface};
+use crate::surface::{scaled, Mask, Surface};
 use crate::turn;
 use crate::view::View;
 use oddsnap_core::geometry::{Point, Rect};
@@ -44,6 +44,23 @@ pub struct Kept {
     emojis: HashMap<(String, i32), Option<Arc<Image>>>,
     pictures: Vec<(Arc<crate::document::Picture>, Arc<Image>)>,
     redacted: Option<(Arc<Image>, Vec<Rect>, Arc<Image>)>,
+    /// Pen strokes, and the line that is made of each.
+    lines: Vec<(Vec<Point>, bool, Arc<Vec<P>>)>,
+}
+
+impl Kept {
+    /// `freehand`, which takes long for a long stroke.
+    pub fn line(&mut self, points: &[Point], exact: bool) -> Arc<Vec<P>> {
+        if let Some((_, _, line)) = self.lines.iter().find(|(from, as_exact, _)| *as_exact == exact && from == points) {
+            return line.clone();
+        }
+        let line = Arc::new(freehand(points, exact));
+        if self.lines.len() >= 12 {
+            self.lines.remove(0);
+        }
+        self.lines.push((points.to_vec(), exact, line.clone()));
+        line
+    }
 }
 
 /// Enough for every text on a picture, but not for every size while one is resized.
@@ -219,8 +236,8 @@ impl Paint<'_> {
 
     /// The picture and all finished drawings, without the one at `skipped`, which is shown while it changes.
     pub fn all(&mut self, to: &mut Surface, canvas: &Canvas, skipped: Option<usize>) {
-        let (clip, picture) = (to.clip(), canvas.picture);
-        to.set(clip, |x, y| Some(if whole_picture(picture).contains(Point { x, y }) { picture.pixels[(y * picture.width + x) as usize] } else { 0 }));
+        let picture = canvas.picture;
+        to.copy(picture);
         let shown: Vec<&Drawing> = canvas.list.iter().enumerate().filter(|(i, _)| Some(*i) != skipped).map(|(_, drawing)| &**drawing).collect();
         // Under the other drawings, so an arrow that points into a spotlight stays bright. While one is being moved
         // they are all painted with it instead.
@@ -242,7 +259,7 @@ impl Paint<'_> {
                         self.highlights(to, shown.iter().filter(same).copied(), color);
                     }
                 }
-                _ if !meets(self.paint_bounds_in(drawing, whole_picture(picture)), clip) => {}
+                _ if !to.reaches(self.paint_bounds_in(drawing, whole_picture(picture))) => {}
                 Kind::Blur(area) => {
                     self.blur(to, canvas, area, drawing.scale, &blurred);
                     blurred.push(area);
@@ -272,7 +289,10 @@ impl Paint<'_> {
             Kind::Line { from, to: end, color } => sketch::line(to, point(*from), point(*end), look(*color)),
             Kind::CurvedArrow { points, color } if hand => sketch::hand_curved_arrow(to, points, seed, look(*color)),
             Kind::CurvedArrow { points, color } => sketch::curved_arrow(to, points, look(*color)),
-            Kind::Pen { points, color, exact } => sketch::pen(to, points, freehand(points, *exact), *exact, look(*color)),
+            Kind::Pen { points, color, exact } => {
+                let line = self.kept.line(points, *exact);
+                sketch::pen(to, points, &line, *exact, look(*color));
+            }
             Kind::Rectangle { rect, color, filled } if hand => sketch::hand_shape(to, *rect, false, *filled, seed, look(*color)),
             Kind::Rectangle { rect, color, filled } => sketch::shape(to, *rect, false, *filled, look(*color)),
             Kind::Circle { rect, color, filled } if hand => sketch::hand_shape(to, *rect, true, *filled, seed, look(*color)),
@@ -356,14 +376,8 @@ impl Paint<'_> {
         let columns: Vec<i32> = (area.x..area.right()).map(|x| middle(x, area.x, area.w, columns)).collect();
         let rows: Vec<i32> = (area.y..area.bottom()).map(|y| middle(y, area.y, area.h, rows)).collect();
         // Where two meet, only the first is seen.
-        let new = |x: i32, y: i32, under: u32| {
-            if done.iter().any(|done| done.contains(Point { x, y })) {
-                return None;
-            }
-            let pixel = from.pixels[(rows[(y - area.y) as usize] * from.width + columns[(x - area.x) as usize]) as usize];
-            Some(over(under, pixel, pixel >> 24))
-        };
-        to.change(area, new);
+        let done: Vec<Rect> = done.iter().copied().filter(|done| !done.intersect(area).is_empty()).collect();
+        to.blocks(area, &from, &columns, &rows, |x, y| done.iter().any(|done| done.contains(Point { x, y })), !done.is_empty());
     }
 
     pub fn text(&mut self, to: &mut Surface, text: &Text) {

@@ -19,6 +19,7 @@ use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::labels;
 use oddsnap_core::look::{Color, Look};
+use oddsnap_core::region::Region;
 use oddsnap_core::text::Fonts;
 use oddsnap_core::tools::Tool as Item;
 use oddsnap_drawing::{shown_scale, Drawing, Drawings, Kind, Modifiers, Painter, Pressed, Sight, Text, Tool, Typed, View};
@@ -166,6 +167,8 @@ pub(crate) enum Part {
 pub(crate) struct Piece {
     pub part: Part,
     pub area: Rect,
+    /// Where something of it is, when that is not all of its area.
+    parts: Region,
     sign: String,
 }
 
@@ -176,7 +179,9 @@ pub struct Board {
     pairs: Vec<(Arc<Image>, Arc<Image>)>,
     pub(crate) sight: Sight,
     /// Where the picture looks different since the last time someone asked, in the window.
-    stale: Rect,
+    stale: Region,
+    /// Everything in the window that looks different since then.
+    due: Region,
     pub(crate) view: View,
     pub(crate) look: Look,
     window: Rect,
@@ -223,7 +228,8 @@ impl Board {
             painter: Painter::default(),
             pairs: Vec::new(),
             sight: Sight::PLAIN,
-            stale: Rect::EMPTY,
+            stale: Region::default(),
+            due: Region::default(),
             view,
             look,
             window,
@@ -376,8 +382,13 @@ impl Board {
         self.view.picture_scale = shown_scale(&self.real(), self.drawings.picture());
     }
 
-    pub(crate) fn take_stale(&mut self) -> Rect {
-        std::mem::replace(&mut self.stale, Rect::EMPTY)
+    pub(crate) fn take_stale(&mut self) -> Region {
+        std::mem::take(&mut self.stale)
+    }
+
+    /// What `settle` gave since the last time, without what stayed the same in the middle of it.
+    pub(crate) fn take_due(&mut self) -> Region {
+        std::mem::take(&mut self.due)
     }
 
     pub(crate) fn with_fonts<T>(&self, act: impl FnOnce(&mut dyn Fonts) -> T) -> T {
@@ -1311,16 +1322,18 @@ impl Board {
             self.tip_is_shown = true;
         }
         let (real, view, fonts) = (self.real(), self.view, self.options.fonts.clone());
-        let part = self.painter.paint_real(&self.drawings, &real, &view, &mut *fonts.borrow_mut());
-        let part = self.in_window(part);
-        self.stale = self.stale.union(part);
+        self.painter.paint_real(&self.drawings, &real, &view, &mut *fonts.borrow_mut());
+        let mut changed = self.painter.changed().map(|part| self.in_window(part));
+        self.stale.add_all(&changed);
 
         let pieces = self.floating();
         let gone = self.pieces.iter().filter(|piece| !pieces.contains(piece));
         let new = pieces.iter().filter(|piece| !self.pieces.contains(piece));
-        let redraw = gone.chain(new).fold(part, |all, piece| all.union(piece.area)).intersect(self.window);
+        gone.chain(new).for_each(|piece| changed.add_all(&piece.parts));
+        let changed = changed.within(self.window);
+        self.due.add_all(&changed);
         self.pieces = pieces;
-        Change { redraw, wish, taken }
+        Change { redraw: changed.bounds(), wish, taken }
     }
 
     /// A part of the real picture, with the pixels next to it that are mixed with it when it is shown in another size.
@@ -1340,14 +1353,14 @@ impl Board {
 
     fn floating(&self) -> Vec<Piece> {
         let mut pieces: Vec<Piece> = Vec::new();
-        let mut add = |part, area: Rect, sign: String| {
-            if !area.is_empty() {
-                pieces.push(Piece { part, area, sign });
+        let mut add = |part, parts: Region, sign: String| {
+            if !parts.is_empty() {
+                pieces.push(Piece { part, area: parts.bounds(), parts, sign });
             }
         };
         if let Some(at) = self.lens_at() {
             let from = if self.grab == Grab::Drawing && !self.drags_end() { Rect::between(self.grabbed_at, at) } else { Rect::EMPTY };
-            add(Part::Lens, self.lens_area(at, from), format!("{at:?} {} {:p}", self.held.shift, Arc::as_ptr(&self.real())));
+            add(Part::Lens, self.lens_area(at, from).into(), format!("{at:?} {} {:p}", self.held.shift, Arc::as_ptr(&self.real())));
         }
         for (area, what) in self.with_fonts(|fonts| self.drawings.over(self.sight, &self.view, fonts)) {
             add(Part::Over, area, what);
@@ -1355,9 +1368,9 @@ impl Board {
         if let (Some(typed), Some(line)) = (self.typed(), &self.typing) {
             let area = self.caret(&typed, line).iter().fold(Rect::EMPTY, |all, (part, _)| all.union(*part));
             // In as many steps as can be told apart.
-            add(Part::Caret, area, format!("{line:?} {}", self.caret_alpha() / 8));
+            add(Part::Caret, area.into(), format!("{line:?} {}", self.caret_alpha() / 8));
             if let Some(bar) = self.text_bar() {
-                add(Part::TextBar, bar.area, format!("{:?} {:?} {:?}", self.drawings.typing().map(|text| Text { text: String::new(), ..text.clone() }), self.hovered, self.open_button()));
+                add(Part::TextBar, bar.area.into(), format!("{:?} {:?} {:?}", self.drawings.typing().map(|text| Text { text: String::new(), ..text.clone() }), self.hovered, self.open_button()));
             }
         }
         let choices = &self.options.choices;
@@ -1368,10 +1381,10 @@ impl Board {
             Popup::Emojis { search, first, .. } => format!("{search:?} {first}"),
             Popup::None => String::new(),
         };
-        add(Part::Popup, self.popup_area(), format!("{sign} {:?}", self.hovered));
+        add(Part::Popup, self.popup_area().into(), format!("{sign} {:?}", self.hovered));
         if let Some((text, button, above)) = self.tip_text().filter(|_| self.tip_is_shown) {
             let size = self.with_fonts(|fonts| labels::tip(&self.look, fonts, &text));
-            add(Part::Tip, tip_area(&self.look, size, button, above, self.window), text);
+            add(Part::Tip, tip_area(&self.look, size, button, above, self.window).into(), text);
         }
         pieces
     }

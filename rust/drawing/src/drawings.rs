@@ -14,6 +14,7 @@ use crate::view::View;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::look::Color;
+use oddsnap_core::region::Region;
 use oddsnap_core::text::Fonts;
 use serde_json::Map;
 use std::cell::RefCell;
@@ -1199,24 +1200,22 @@ impl Drawings {
 
     /// Draws what is over the picture in a window: the frame and handles of what is selected, the text that is typed,
     /// and the lines something snaps to. `to` is a part of the window that begins at `start`.
-    pub fn paint_over(&self, to: &mut Image, start: (i32, i32), sight: Sight, view: &View, fonts: &mut dyn Fonts) {
+    pub fn paint_over(&self, to: &mut Surface, sight: Sight, view: &View, fonts: &mut dyn Fonts) {
         let (large, map) = (sight.view(view), |p: P| sight.to_window(p));
-        let area = Rect::new(start.0, start.1, to.width, to.height);
-        let mut to = Surface::part(to, start, area);
         for layer in self.layers().into_iter().filter(Layer::is_over) {
             let Some(layer) = self.mapped_layer(layer, &map, sight.zoom, view, fonts) else { continue };
             let (whole, middle) = (sight.area(self.whole()), crate::path::whole(map(crate::path::point(self.middle(view)))));
             self.with(&large, fonts, |paint, _| match &layer {
-                Layer::Typing(text) => paint.typing(&mut to, text),
-                Layer::Chrome(drawing) => paint.chrome(&mut to, drawing),
-                Layer::Guides(x, y) => paint.guides(&mut to, middle, whole, (*x, *y)),
+                Layer::Typing(text) => paint.typing(to, text),
+                Layer::Chrome(drawing) => paint.chrome(to, drawing),
+                Layer::Guides(x, y) => paint.guides(to, middle, whole, (*x, *y)),
                 _ => {}
             });
         }
     }
 
     /// Where `paint_over` draws, and a text that changes with everything it draws there.
-    pub fn over(&self, sight: Sight, view: &View, fonts: &mut dyn Fonts) -> Vec<(Rect, String)> {
+    pub fn over(&self, sight: Sight, view: &View, fonts: &mut dyn Fonts) -> Vec<(Region, String)> {
         let (large, map) = (sight.view(view), |p: P| sight.to_window(p));
         self.layers()
             .into_iter()
@@ -1224,7 +1223,7 @@ impl Drawings {
             .filter_map(|layer| {
                 let layer = self.mapped_layer(layer, &map, sight.zoom, view, fonts)?;
                 let whole = sight.area(self.whole());
-                let area = self.with(&large, fonts, |paint, _| crate::painter::bounds(paint, &layer, whole));
+                let area = self.with(&large, fonts, |paint, _| crate::painter::places(paint, &layer, whole));
                 // The pixels of a picture would make this long, and where it is says enough.
                 let what = match &layer {
                     Layer::Chrome(drawing) => format!("{:?} {}", paint_place(drawing), drawing.rotation),

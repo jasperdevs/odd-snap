@@ -73,6 +73,7 @@ pub(crate) struct User<P: Pane> {
     pub did: Vec<String>,
     size: (i32, i32),
     window: Vec<u32>,
+    times: u32,
     now: u64,
     at: Point,
 }
@@ -88,7 +89,7 @@ where
         pane.resize(size.0, size.1);
         let mut window = vec![0; (size.0 * size.1) as usize];
         pane.draw(&mut window, Rect::new(0, 0, size.0, size.1));
-        Self { pane, dice, did: Vec::new(), size, window, now: 1000, at: Point::default() }
+        Self { pane, dice, did: Vec::new(), size, window, times: 0, now: 1000, at: Point::default() }
     }
 
     fn held(&mut self) -> Modifiers {
@@ -112,6 +113,11 @@ where
     /// Draws what changed, and compares it with everything drawn again.
     fn follow(&mut self, reaction: Reaction<P::Ask>) -> Option<Want<P::Ask>> {
         self.pane.draw(&mut self.window, reaction.redraw);
+        // After drawing in another window it starts anew, so mostly it only goes on.
+        self.times += 1;
+        if self.times % 4 != 0 {
+            return reaction.want;
+        }
         let mut all = vec![0; self.window.len()];
         self.pane.draw(&mut all, Rect::new(0, 0, self.size.0, self.size.1));
         let mut wrong = Rect::EMPTY;

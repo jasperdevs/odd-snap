@@ -1,6 +1,6 @@
 //! Lines, curves and outlines as many short straight pieces, and how points of the mouse become smooth.
 
-use oddsnap_core::geometry::{Point, Rect};
+use oddsnap_core::geometry::Point;
 pub use oddsnap_core::shape::P;
 
 /// How far the straight pieces may be from the real curve, in pixels.
@@ -161,23 +161,6 @@ pub fn freehand(points: &[Point], exact: bool) -> Vec<P> {
         2 | 3 => smoothed,
         _ => curve(&smoothed, 0.35),
     }
-}
-
-/// Where two lines that start the same are different. Smoothing looks at the whole stroke, so now and then a new point
-/// also moves a part from long before it.
-pub fn difference(before: &[P], after: &[P]) -> Rect {
-    let same = before.iter().zip(after).take_while(|(a, b)| a == b).count().saturating_sub(1);
-    let rest = || before.iter().skip(same).chain(after.iter().skip(same));
-    if before == after {
-        return Rect::EMPTY;
-    }
-    let edge = |start: f32, pick: fn(f32, f32) -> f32, of: fn(&P) -> f32| rest().map(of).fold(start, pick);
-    Rect::edges(
-        edge(f32::MAX, f32::min, |p| p.0).floor() as i32,
-        edge(f32::MAX, f32::min, |p| p.1).floor() as i32,
-        edge(f32::MIN, f32::max, |p| p.0).ceil() as i32 + 1,
-        edge(f32::MIN, f32::max, |p| p.1).ceil() as i32 + 1,
-    )
 }
 
 #[cfg(test)]

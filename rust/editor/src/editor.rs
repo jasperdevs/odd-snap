@@ -8,7 +8,7 @@ use crate::ink::Ink;
 use crate::keys;
 use crate::menu::{Entry, Menu};
 use crate::pictures::{self, fit, Turn};
-use crate::show::{renew, Colors};
+use crate::show::{renew, Colors, Shares};
 use crate::toolset;
 use oddsnap_core::area::{BOTTOM, INSIDE, LEFT, RIGHT, TOP};
 use oddsnap_core::canvas::Canvas;
@@ -16,6 +16,7 @@ use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::labels;
 use oddsnap_core::look::{Color, Look, DIM, FRAME_EDGE, FRAME_LINE};
+use oddsnap_core::region::Region;
 use oddsnap_core::tools::{Kind as ItemKind, Tool as Item, ALL};
 use oddsnap_drawing::{shown_scale, Backdrop, Document, Drawing, Drawings, Kind, Modifiers, Picture, Sight, Tool, View};
 use serde_json::Value;
@@ -116,7 +117,7 @@ pub struct Settings {
 /// What is under everything else that floats.
 #[derive(Clone, Debug, PartialEq)]
 struct Piece {
-    area: Rect,
+    area: Region,
     sign: String,
 }
 
@@ -153,6 +154,13 @@ pub struct Editor {
     waits: bool,
     now: u64,
     pieces: Vec<Piece>,
+    /// Where the light part was when the pieces were made.
+    was_cropped: Option<Rect>,
+    /// What changed since the last `draw`, and what that drew. The window is known by where its pixels are.
+    due: Region,
+    drawn: Region,
+    window: (usize, usize),
+    shares: Option<Shares>,
     /// What `finish` changed and nobody has drawn yet.
     owed: Rect,
 }
@@ -222,7 +230,7 @@ impl Editor {
             focused: None,
             waits: false,
             now: 0,
-            pieces: Vec::new(), owed: Rect::EMPTY,
+            pieces: Vec::new(), owed: Rect::EMPTY, was_cropped: None, due: Region::default(), drawn: Region::default(), window: (0, 0), shares: None,
         };
         editor.place_bars();
         let canvas = editor.canvas_for(&real);
@@ -1077,12 +1085,18 @@ impl Editor {
         self.board.take_stale();
         let change = self.settle(change, ask);
         self.renew(self.room);
-        Change { redraw: Rect::new(0, 0, self.size.0, self.size.1), ..change }
+        Change { redraw: self.all_is_due(), ..change }
+    }
+
+    fn all_is_due(&mut self) -> Rect {
+        let all = Rect::new(0, 0, self.size.0, self.size.1);
+        self.due = all.into();
+        all
     }
 
     pub(crate) fn renew(&mut self, area: Rect) {
         let place = self.place();
-        renew(&mut self.shown, area, self.board.picture(), place, &self.look, &Colors::new(&self.look, self.has_contrast));
+        renew(&mut self.shown, area, self.board.picture(), place, &self.look, &Colors::new(&self.look, self.has_contrast), &mut self.shares);
     }
 
     pub(crate) fn settle(&mut self, change: board::Change, ask: Option<Ask>) -> Change {
@@ -1099,37 +1113,50 @@ impl Editor {
             self.canvas = self.board.drawings.picture().clone();
             self.crop.forget();
             let _ = self.fit_window();
-            return Change { redraw: Rect::new(0, 0, self.size.0, self.size.1), ask, taken: change.taken };
+            return Change { redraw: self.all_is_due(), ask, taken: change.taken };
         }
 
-        let redraw = change.redraw.union(owed);
-        let stale = self.board.take_stale();
-        if !stale.is_empty() {
-            self.renew(stale);
+        let mut changed = self.board.take_due();
+        let told = change.redraw.union(owed);
+        if changed.bounds().union(told) != changed.bounds() {
+            changed.add(told);
         }
+        self.board.take_stale().rows().parts().for_each(|part| self.renew(part));
         if self.hovered.is_some() && !self.tip_is_done && self.now.saturating_sub(self.hovered_since) >= TIP_DELAY {
             self.tip_is_shown = true;
         }
         let pieces = self.own_pieces();
         let gone = self.pieces.iter().filter(|piece| !pieces.contains(piece));
         let new = pieces.iter().filter(|piece| !self.pieces.contains(piece));
-        let redraw = gone.chain(new).fold(redraw, |all, piece| all.union(piece.area)).intersect(Rect::new(0, 0, self.size.0, self.size.1));
+        gone.chain(new).for_each(|piece| changed.add_all(&piece.area));
         self.pieces = pieces;
-        Change { redraw, ask, taken: change.taken }
+        let cropped = self.cropped().filter(|_| self.crop_label().is_some());
+        match (std::mem::replace(&mut self.was_cropped, cropped), cropped) {
+            (before, now) if before == now => {}
+            (Some(before), Some(now)) => changed.add_between(before, now, 0),
+            _ => changed.add(self.room),
+        }
+        let changed = changed.within(Rect::new(0, 0, self.size.0, self.size.1));
+        self.due.add_all(&changed);
+        Change { redraw: changed.bounds(), ask, taken: change.taken }
     }
 
     fn own_pieces(&self) -> Vec<Piece> {
         let at = |button: Option<Button>, buttons: &[(Button, Rect)]| button.filter(|button| buttons.iter().any(|(other, _)| other == button));
         let mut pieces = vec![
-            Piece { area: self.tools.area, sign: format!("{} {:?} {:?} {}", self.board.tool(), at(self.hovered, &self.tools.buttons), self.board.color(), self.crop.is_dragging()) },
-            Piece { area: self.below.area, sign: format!("{:?} {:?} {:?} {:?}", self.state(), at(self.hovered, &self.below.buttons), self.pressed, self.focused) },
+            Piece { area: self.tools.area.into(), sign: format!("{} {:?} {:?} {}", self.board.tool(), at(self.hovered, &self.tools.buttons), self.board.color(), self.crop.is_dragging()) },
+            Piece { area: self.below.area.into(), sign: format!("{:?} {:?} {:?} {:?}", self.state(), at(self.hovered, &self.below.buttons), self.pressed, self.focused) },
         ];
         if let Some((text, area)) = self.tip() {
-            pieces.push(Piece { area, sign: text });
+            pieces.push(Piece { area: area.into(), sign: text });
         }
         if let (Some(area), Some((label, detail))) = (self.cropped(), self.crop_label()) {
-            // It gets dark around it everywhere.
-            pieces.push(Piece { area: self.room, sign: format!("{area:?} {label:?} {detail} {}", self.crop.is_adjusted()) });
+            // It gets dark around it everywhere, which `settle` knows.
+            let reach = self.look.px(10) / 2 + 2;
+            let mut parts = Region::default();
+            area.grow(reach).around(area.grow(-reach)).into_iter().for_each(|part| parts.add(part));
+            parts.add(label);
+            pieces.push(Piece { area: parts, sign: format!("{area:?} {label:?} {detail} {}", self.crop.is_adjusted()) });
         }
         pieces
     }
@@ -1156,33 +1183,48 @@ impl Editor {
     // Drawing
 
     /// Draws a part of the window. `to` is all of it, with the size it was told.
+    ///
+    /// When it is the same window as the last time and `clip` is what the changes since then gave, only what really
+    /// changed in it is drawn. `drawn` says what that was.
     pub fn draw(&mut self, to: &mut [u32], clip: Rect) {
         let (width, height) = self.size;
         let clip = clip.intersect(Rect::new(0, 0, width, height));
-        let seen = clip.intersect(self.room);
-        for y in seen.y..seen.bottom() {
-            let row = (y * width + seen.x) as usize..(y * width + seen.right()) as usize;
-            to[row.clone()].copy_from_slice(&self.shown.pixels[row]);
+        let (due, window) = (std::mem::take(&mut self.due), (to.as_ptr() as usize, to.len()));
+        let is_same = std::mem::replace(&mut self.window, window) == window;
+        self.drawn = if is_same && due.bounds() == clip { due } else { clip.into() };
+        let all = self.drawn.rows();
+        let region = self.drawn.within(self.room);
+        let seen = region.rows();
+        for part in seen.parts() {
+            for y in part.y..part.bottom() {
+                let row = (y * width + part.x) as usize..(y * width + part.right()) as usize;
+                to[row.clone()].copy_from_slice(&self.shown.pixels[row]);
+            }
         }
-        self.draw_crop(&mut Canvas::new(to, width, height, seen));
+        self.draw_crop(&mut Canvas::with_rows(to, width, height, &seen));
 
         let (look, color, chosen, hovered) = (self.look, self.board.color(), self.board.tool(), self.hovered);
         let fonts = self.board.options.fonts.clone();
         // They are out of the way while an area is dragged.
         if !self.crop.is_dragging() {
-            let mut canvas = Canvas::new(to, width, height, clip);
+            let mut canvas = Canvas::with_rows(to, width, height, &all);
             let mut ink = Ink { to: &mut canvas, look: &look, fonts: &mut *fonts.borrow_mut(), icons: &mut self.board.icons };
             self.tools.draw(&mut ink, chosen, hovered, color);
         }
-        self.board.draw(to, width, height, seen);
+        self.board.draw(to, width, height, &seen);
 
         let (state, tip, words) = (self.state(), self.tip(), self.board.options.words.clone());
-        let mut canvas = Canvas::new(to, width, height, clip);
+        let mut canvas = Canvas::with_rows(to, width, height, &all);
         let mut ink = Ink { to: &mut canvas, look: &look, fonts: &mut *fonts.borrow_mut(), icons: &mut self.board.icons };
         self.below.draw(&mut ink, &*words, &state, hovered, self.pressed, self.focused);
         if let Some((text, area)) = tip {
             labels::draw_tip(ink.to, &look, ink.fonts, &text, area);
         }
+    }
+
+    /// What `draw` changed last.
+    pub fn drawn(&self) -> &Region {
+        &self.drawn
     }
 
     fn draw_crop(&self, to: &mut Canvas) {

@@ -793,7 +793,7 @@ fn a_board_draws_only_what_changed() {
             let row = (y * 600 + part.x) as usize..(y * 600 + part.right()) as usize;
             window[row.clone()].copy_from_slice(&on.picture().pixels[row]);
         }
-        on.draw(window, 600, 400, part);
+        on.draw(window, 600, 400, &oddsnap_core::region::Region::from(part).rows());
     };
     let mut window = vec![0; 600 * 400];
     paint(&mut on, &mut window, all);

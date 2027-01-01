@@ -125,7 +125,7 @@ pub fn curved_arrow(to: &mut Surface, points: &[Point], look: Line) {
 }
 
 /// `middle` is the line that `path::freehand` makes of the points.
-pub fn pen(to: &mut Surface, points: &[Point], middle: Vec<P>, exact: bool, look: Line) {
+pub fn pen(to: &mut Surface, points: &[Point], middle: &[P], exact: bool, look: Line) {
     let width = (ARROW * look.thickness).max(2.0);
     if exact && points.windows(2).all(|pair| pair[0] == pair[1]) {
         if let Some(dot) = points.first().map(|p| point(*p)) {
@@ -136,7 +136,8 @@ pub fn pen(to: &mut Surface, points: &[Point], middle: Vec<P>, exact: bool, look
     if middle.len() < 2 {
         return;
     }
-    let path = [Figure::open(middle)];
+    // Also where its shadow is, which lies a little beside it.
+    let path = to.near(middle, width / 2.0 + 8.0);
     if look.shadow {
         soft_shadow(to, &path, ARROW * look.thickness);
     }

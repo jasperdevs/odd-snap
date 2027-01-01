@@ -3,15 +3,19 @@
 
 use crate::path::{Figure, P};
 use crate::turn::turn;
+use oddsnap_core::canvas::mix_row;
 use oddsnap_core::geometry::Rect;
 use oddsnap_core::image::Image;
 use oddsnap_core::look::Color;
+use oddsnap_core::region::Rows;
 
 pub struct Surface<'a> {
     pixels: &'a mut [u32],
     /// Where on the canvas the pixels are.
     area: Rect,
     clip: Rect,
+    /// When only some parts of the clip are drawn.
+    rows: Option<&'a Rows>,
     turned: Option<(P, f32)>,
     /// GDI+ counts from the middle of the first pixel, unless it is told not to. Shapes were made for that.
     shift: f32,
@@ -32,6 +36,12 @@ impl Mask {
     fn at(&self, x: i32, y: i32) -> u8 {
         let (x, y) = (x - self.area.x, y - self.area.y);
         if x < 0 || y < 0 || x >= self.area.w || y >= self.area.h { 0 } else { self.cover[(y * self.area.w + x) as usize] }
+    }
+
+    /// From a pixel in it up to the end of its row.
+    fn from(&self, x: i32, y: i32) -> &[u8] {
+        let start = (y - self.area.y) as usize * self.area.w as usize;
+        &self.cover[start + (x - self.area.x) as usize..start + self.area.w as usize]
     }
 
     fn row(&mut self, x: i32, y: i32) -> &mut [u8] {
@@ -64,6 +74,34 @@ pub fn over(under: u32, color: u32, alpha: u32) -> u32 {
     ((all + 127) / 255) << 24 | part(16) << 16 | part(8) << 8 | part(0)
 }
 
+/// One color over a row, covered by a different part of each pixel.
+fn over_row(row: &mut [u32], cover: &[u8], color: u32, alpha: u32) {
+    const MANY: usize = 16;
+    let mut covers = cover[..row.len()].chunks_exact(MANY);
+    let mut rows = row.chunks_exact_mut(MANY);
+    let each = |row: &mut [u32], cover: &[u8]| {
+        for (pixel, cover) in row.iter_mut().zip(cover) {
+            *pixel = over(*pixel, color, (alpha * u32::from(*cover) + 127) / 255);
+        }
+    };
+    for (row, cover) in rows.by_ref().zip(covers.by_ref()) {
+        if *cover != [cover[0]; MANY] {
+            each(row, cover);
+            continue;
+        }
+        let alpha = (alpha * u32::from(cover[0]) + 127) / 255;
+        if alpha == 0 {
+            continue;
+        }
+        if alpha == 255 || row.iter().fold(u32::MAX, |all, pixel| all & pixel) >> 24 == 255 {
+            mix_row(row, color & 0xFF_FFFF, alpha);
+        } else {
+            row.iter_mut().for_each(|pixel| *pixel = over(*pixel, color, alpha));
+        }
+    }
+    each(rows.into_remainder(), covers.remainder());
+}
+
 fn number(color: Color) -> u32 {
     u32::from(color.a) << 24 | u32::from(color.r) << 16 | u32::from(color.g) << 8 | u32::from(color.b)
 }
@@ -76,7 +114,37 @@ impl<'a> Surface<'a> {
     /// For a picture of only a part of the canvas, that starts there.
     pub fn part(image: &'a mut Image, start: (i32, i32), clip: Rect) -> Self {
         let area = Rect::new(start.0, start.1, image.width, image.height);
-        Self { area, pixels: &mut image.pixels, clip: clip.intersect(area), turned: None, shift: 0.5 }
+        Self { area, pixels: &mut image.pixels, clip: clip.intersect(area), rows: None, turned: None, shift: 0.5 }
+    }
+
+    /// Only some parts of a picture that starts there are drawn. All of them have to be in it.
+    pub fn within(image: &'a mut Image, start: (i32, i32), rows: &'a Rows) -> Self {
+        Self { rows: Some(rows), ..Self::part(image, start, rows.bounds()) }
+    }
+
+    /// Whether anything in an area is drawn.
+    pub fn reaches(&self, area: Rect) -> bool {
+        let area = area.intersect(self.clip);
+        !area.is_empty() && self.rows.is_none_or(|rows| rows.meets(area))
+    }
+
+    /// The parts of a line that are drawn, or so close that something of them is.
+    pub fn near(&self, line: &[P], reach: f32) -> Vec<Figure> {
+        if self.turned.is_some() || line.len() < 3 {
+            return vec![Figure::open(line.to_vec())];
+        }
+        let mut pieces: Vec<Figure> = Vec::new();
+        let mut is_on = false;
+        for pair in line.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let was_on = std::mem::replace(&mut is_on, self.reaches(around(a, b, reach + 1.0)));
+            match pieces.last_mut().filter(|_| was_on) {
+                Some(piece) if is_on => piece.points.push(b),
+                _ if is_on => pieces.push(Figure::open(vec![a, b])),
+                _ => {}
+            }
+        }
+        pieces
     }
 
     pub fn clip(&self) -> Rect {
@@ -97,9 +165,17 @@ impl<'a> Surface<'a> {
         self.shift = if sharp { 0.0 } else { 0.5 };
     }
 
-    fn row(&mut self, x: i32, y: i32, count: usize) -> &mut [u32] {
-        let start = (y - self.area.y) as usize * self.area.w as usize + (x - self.area.x) as usize;
-        &mut self.pixels[start..start + count]
+    /// Gives each row of an area that is drawn: its first pixel, and all of them.
+    fn each_row(&mut self, area: Rect, mut change: impl FnMut(i32, i32, &mut [u32])) {
+        let area = area.intersect(self.clip);
+        for y in area.y..area.bottom() {
+            let start = (y - self.area.y) as usize * self.area.w as usize;
+            let mut row = |left: i32, right: i32| change(left, y, &mut self.pixels[start + (left - self.area.x) as usize..start + (right - self.area.x) as usize]);
+            match self.rows {
+                None => row(area.x, area.right()),
+                Some(rows) => rows.spans(y, area.x, area.right()).for_each(|(left, right)| row(left, right)),
+            }
+        }
     }
 
     fn placed(&self, figures: &[Figure]) -> Vec<Figure> {
@@ -112,19 +188,17 @@ impl<'a> Surface<'a> {
 
     fn blend(&mut self, x: i32, y: i32, cover: &[u8], color: Color) {
         let (alpha, color) = (u32::from(color.a), number(color));
-        for (pixel, cover) in self.row(x, y, cover.len()).iter_mut().zip(cover) {
-            *pixel = over(*pixel, color, (alpha * u32::from(*cover) + 127) / 255);
-        }
+        self.each_row(Rect::new(x, y, cover.len() as i32, 1), |left, _, row| over_row(row, &cover[(left - x) as usize..], color, alpha));
     }
 
     /// With round ends and corners. Where a line crosses itself it is not darker.
     pub fn stroke(&mut self, figures: &[Figure], width: f32, color: Color) {
-        stroke_rows(&self.placed(figures), width, self.clip, &mut |x, y, cover| self.blend(x, y, cover, color));
+        stroke_rows(&self.placed(figures), width, self.clip, self.rows, &mut |x, y, cover| self.blend(x, y, cover, color));
     }
 
     pub fn stroke_within(&mut self, figures: &[Figure], width: f32, color: Color, within: &Mask) {
         let mut part = Vec::new();
-        stroke_rows(&self.placed(figures), width, self.clip, &mut |x, y, cover| {
+        stroke_rows(&self.placed(figures), width, self.clip, self.rows, &mut |x, y, cover| {
             part.clear();
             part.extend((x..).zip(cover).map(|(x, cover)| (u32::from(*cover) * u32::from(within.at(x, y)) / 255) as u8));
             self.blend(x, y, &part, color);
@@ -132,16 +206,50 @@ impl<'a> Surface<'a> {
     }
 
     pub fn fill(&mut self, figures: &[Figure], color: Color) {
-        fill_rows(&self.placed(figures), self.clip, &mut |x, y, cover| self.blend(x, y, cover, color));
+        fill_rows(&self.placed(figures), self.clip, self.rows, &mut |x, y, cover| self.blend(x, y, cover, color));
     }
 
     /// Whole pixels, also when everything else is turned.
     pub fn fill_rect(&mut self, area: Rect, color: Color) {
-        let area = area.intersect(self.clip);
-        let cover = vec![255; area.w as usize];
-        for y in area.y..area.bottom() {
-            self.blend(area.x, y, &cover, color);
-        }
+        let (alpha, color) = (u32::from(color.a), number(color));
+        self.each_row(area, |_, _, row| match alpha {
+            255 => row.fill(color),
+            _ => row.iter_mut().for_each(|pixel| *pixel = over(*pixel, color, alpha)),
+        });
+    }
+
+    /// The pixels of a picture that is as large as the canvas, and nothing outside of it.
+    pub fn copy(&mut self, from: &Image) {
+        self.each_row(self.clip, |x, y, row| {
+            let here = if y < 0 || y >= from.height { &[][..] } else { &from.pixels[y as usize * from.width as usize..][..from.width as usize] };
+            let (before, after) = row.split_at_mut((-x).clamp(0, row.len() as i32) as usize);
+            before.fill(0);
+            let here = here.get(x.max(0) as usize..).unwrap_or_default();
+            let (inside, after) = after.split_at_mut(after.len().min(here.len()));
+            inside.copy_from_slice(&here[..inside.len()]);
+            after.fill(0);
+        });
+    }
+
+    /// A row of pixels for each row of an area, made of the same row of `from`: each of the spans shows the pixel
+    /// there. Without what `is_hidden`.
+    pub fn blocks(&mut self, area: Rect, from: &Image, columns: &[i32], rows: &[i32], is_hidden: impl Fn(i32, i32) -> bool, has_hidden: bool) {
+        self.each_row(area, |left, y, row| {
+            let line = &from.pixels[rows[(y - area.y) as usize] as usize * from.width as usize..][..from.width as usize];
+            let (mut x, mut row) = (left, row);
+            for block in columns[(left - area.x) as usize..][..row.len()].chunk_by(|a, b| a == b) {
+                let pixel = line[block[0] as usize];
+                let (here, rest) = std::mem::take(&mut row).split_at_mut(block.len());
+                if !has_hidden && pixel >> 24 == 255 {
+                    here.fill(pixel);
+                } else {
+                    for (x, to) in (x..).zip(here) {
+                        *to = if is_hidden(x, y) { *to } else { over(*to, pixel, pixel >> 24) };
+                    }
+                }
+                (x, row) = (x + block.len() as i32, rest);
+            }
+        });
     }
 
     /// Replaces what is there, also what is see-through.
@@ -151,19 +259,18 @@ impl<'a> Surface<'a> {
 
     /// A pixel at a time, made of what is there.
     pub fn change(&mut self, area: Rect, pixel: impl Fn(i32, i32, u32) -> Option<u32>) {
-        let area = area.intersect(self.clip);
-        for y in area.y..area.bottom() {
-            for (x, to) in (area.x..).zip(self.row(area.x, y, area.w as usize)) {
+        self.each_row(area, |left, y, row| {
+            for (x, to) in (left..).zip(row) {
                 if let Some(pixel) = pixel(x, y, *to) {
                     *to = pixel;
                 }
             }
-        }
+        });
     }
 
     /// Adds a filled shape to what is covered already.
     pub fn cover(&self, figures: &[Figure], mask: &mut Mask) {
-        fill_rows(&self.placed(figures), self.clip.intersect(mask.area), &mut |x, y, cover| {
+        fill_rows(&self.placed(figures), self.clip.intersect(mask.area), self.rows, &mut |x, y, cover| {
             for (all, new) in mask.row(x, y).iter_mut().zip(cover) {
                 *all = (*all).max(*new);
             }
@@ -171,23 +278,27 @@ impl<'a> Surface<'a> {
     }
 
     pub fn fill_mask(&mut self, mask: &Mask, color: Color, inverted: bool) {
-        let area = mask.area.intersect(self.clip);
-        for y in area.y..area.bottom() {
-            let cover: Vec<u8> = (area.x..area.right()).map(|x| if inverted { 255 - mask.at(x, y) } else { mask.at(x, y) }).collect();
-            self.blend(area.x, y, &cover, color);
-        }
+        let (alpha, color) = (u32::from(color.a), number(color));
+        let mut other = Vec::new();
+        self.each_row(mask.area, |left, y, row| {
+            let cover = &mask.from(left, y)[..row.len()];
+            if inverted {
+                other.clear();
+                other.extend(cover.iter().map(|cover| 255 - cover));
+            }
+            over_row(row, if inverted { &other } else { cover }, color, alpha);
+        });
     }
 
     /// Pixels that are looked up one by one, inside of a mask.
     pub fn fill_with(&mut self, mask: &Mask, pixel: impl Fn(i32, i32) -> Option<u32>) {
-        let area = mask.area.intersect(self.clip);
-        for y in area.y..area.bottom() {
-            for (x, to) in (area.x..).zip(self.row(area.x, y, area.w as usize)) {
-                if let (cover @ 1.., Some(pixel)) = (mask.at(x, y), pixel(x, y)) {
+        self.each_row(mask.area, |left, y, row| {
+            for ((x, to), cover) in (left..).zip(row).zip(mask.from(left, y)) {
+                if let (cover @ 1.., Some(pixel)) = (*cover, pixel(x, y)) {
                     *to = over(*to, pixel, ((pixel >> 24) * u32::from(cover) + 127) / 255);
                 }
             }
-        }
+        });
     }
 
     /// Letters, or anything else that is only known by how much of each pixel it covers.
@@ -232,23 +343,20 @@ impl<'a> Surface<'a> {
         let put = |under: u32, pixel: u32| over(under, pixel, ((pixel >> 24) * opacity + 127) / 255);
         let same_size = (to.w, to.h) == (image.width, image.height);
         let Some((around, degrees)) = self.turned else {
-            let area = to.intersect(self.clip);
-            for y in area.y..area.bottom() {
-                for (x, pixel) in (area.x..).zip(self.row(area.x, y, area.w as usize)) {
-                    let from = if same_size {
-                        image.pixels[((y - to.y) * image.width + x - to.x) as usize]
-                    } else {
-                        between(image, to, (x as f32 + 0.5, y as f32 + 0.5))
-                    };
-                    *pixel = put(*pixel, from);
+            self.each_row(to, |left, y, row| {
+                if same_size {
+                    let from = &image.pixels[((y - to.y) * image.width + left - to.x) as usize..];
+                    return row.iter_mut().zip(from).for_each(|(pixel, from)| *pixel = put(*pixel, *from));
                 }
-            }
+                for (x, pixel) in (left..).zip(row) {
+                    *pixel = put(*pixel, between(image, to, (x as f32 + 0.5, y as f32 + 0.5)));
+                }
+            });
             return;
         };
 
-        let area = turned_area(to, around, degrees).intersect(self.clip);
-        for y in area.y..area.bottom() {
-            for (x, pixel) in (area.x..).zip(self.row(area.x, y, area.w as usize)) {
+        self.each_row(turned_area(to, around, degrees), |left, y, row| {
+            for (x, pixel) in (left..).zip(row) {
                 let p = turn((x as f32 + 0.5, y as f32 + 0.5), around, -degrees);
                 let inside = |at: f32, start: i32, size: i32| (at - start as f32).min((start + size) as f32 - at) + 0.5;
                 let cover = inside(p.0, to.x, to.w).clamp(0.0, 1.0) * inside(p.1, to.y, to.h).clamp(0.0, 1.0);
@@ -257,7 +365,7 @@ impl<'a> Surface<'a> {
                     *pixel = over(*pixel, from, ((from >> 24) as f32 * cover * opacity as f32 / 255.0).round() as u32);
                 }
             }
-        }
+        });
     }
 }
 
@@ -366,8 +474,34 @@ fn shares(from: i32, to: i32) -> Vec<(usize, Vec<f32>)> {
 
 type Row<'a> = &'a mut dyn FnMut(i32, i32, &[u8]);
 
+/// The pixels around a straight line.
+fn around(a: P, b: P, reach: f32) -> Rect {
+    Rect::edges((a.0.min(b.0) - reach).floor() as i32, (a.1.min(b.1) - reach).floor() as i32, (a.0.max(b.0) + reach).ceil() as i32, (a.1.max(b.1) + reach).ceil() as i32)
+}
+
+/// How much of the pixels from `x` on a line covers that starts at `a` and goes on by `d`. More than is there stays.
+fn cover_line(cover: &mut [u8], x: i32, py: f32, a: P, d: P, size: f32, reach: f32) {
+    const MANY: usize = 8;
+    let part = |x: i32| {
+        let px = x as f32 + 0.5 - a.0;
+        let along = if size > 0.0 { ((px * d.0 + py * d.1) / size).clamp(0.0, 1.0) } else { 0.0 };
+        let (ax, ay) = (px - along * d.0, py - along * d.1);
+        (reach - (ax * ax + ay * ay).sqrt()).clamp(0.0, 1.0) * 255.0 + 0.5
+    };
+    let mut blocks = cover.chunks_exact_mut(MANY);
+    let mut x = x;
+    for block in blocks.by_ref() {
+        // In steps that the processor does for all of them at once.
+        let mut parts = [0i32; MANY];
+        parts.iter_mut().zip(x..).for_each(|(to, x)| *to = part(x) as i32);
+        block.iter_mut().zip(parts).for_each(|(cover, part)| *cover = (*cover).max(part as u8));
+        x += MANY as i32;
+    }
+    blocks.into_remainder().iter_mut().zip(x..).for_each(|(cover, x)| *cover = (*cover).max(part(x) as u8));
+}
+
 /// Hands out the pixels a line covers, row by row, only where there are any.
-fn stroke_rows(figures: &[Figure], width: f32, clip: Rect, row: Row) {
+fn stroke_rows(figures: &[Figure], width: f32, clip: Rect, rows: Option<&Rows>, row: Row) {
     if clip.is_empty() {
         return;
     }
@@ -379,7 +513,7 @@ fn stroke_rows(figures: &[Figure], width: f32, clip: Rect, row: Row) {
     let mut add = |a: P, b: P| {
         let top = ((a.1.min(b.1) - reach - 0.5).floor() as i32).max(clip.y);
         let bottom = ((a.1.max(b.1) + reach - 0.5).ceil() as i32).min(clip.bottom() - 1);
-        if top <= bottom && a.0.max(b.0) >= left && a.0.min(b.0) <= right {
+        if top <= bottom && a.0.max(b.0) >= left && a.0.min(b.0) <= right && rows.is_none_or(|rows| rows.meets(around(a, b, reach + 2.0))) {
             pieces.push((top, bottom, a, b));
         }
     };
@@ -427,14 +561,7 @@ fn stroke_rows(figures: &[Figure], width: f32, clip: Rect, row: Row) {
             }
             touched.push((from, to));
             let reach = if thin && size > 0.0 { dx.abs().max(dy.abs()) / size.sqrt() / 2.0 + 0.5 } else { reach };
-            let py = middle - a.1;
-            for (x, cover) in (from..to).zip(&mut cover[(from - clip.x) as usize..]) {
-                let px = x as f32 + 0.5 - a.0;
-                let along = if size > 0.0 { ((px * dx + py * dy) / size).clamp(0.0, 1.0) } else { 0.0 };
-                let (ax, ay) = (px - along * dx, py - along * dy);
-                let part = ((reach - (ax * ax + ay * ay).sqrt()).clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-                *cover = (*cover).max(part);
-            }
+            cover_line(&mut cover[(from - clip.x) as usize..(to - clip.x) as usize], from, middle - a.1, *a, (dx, dy), size, reach);
         }
         touched.sort_unstable();
         let mut done = clip.x;
@@ -458,7 +585,7 @@ fn stroke_rows(figures: &[Figure], width: f32, clip: Rect, row: Row) {
 const FINE: i32 = 16;
 
 /// Hands out the pixels a shape covers, row by row. In whole numbers, so that adding up cannot depend on where it starts.
-fn fill_rows(figures: &[Figure], clip: Rect, row: Row) {
+fn fill_rows(figures: &[Figure], clip: Rect, rows: Option<&Rows>, row: Row) {
     if clip.is_empty() {
         return;
     }
@@ -485,8 +612,14 @@ fn fill_rows(figures: &[Figure], clip: Rect, row: Row) {
     let mut own = vec![0i32; clip.w as usize + 1];
     let mut onwards = vec![0i32; clip.w as usize + 2];
     let mut cover = vec![0u8; clip.w as usize];
+    // The pixels that are not simply like the one before them.
+    let mut ends: Vec<usize> = Vec::new();
     for lines in crossings.chunk_by(|a, b| a.0.div_euclid(FINE) == b.0.div_euclid(FINE)) {
-        let (mut from, mut to) = (clip.w, 0);
+        let y = lines[0].0.div_euclid(FINE);
+        if rows.is_some_and(|rows| !rows.meets(Rect::new(clip.x, y, clip.w, 1))) {
+            continue;
+        }
+        ends.clear();
         for line in lines.chunk_by(|a, b| a.0 == b.0) {
             let mut inside = 0;
             for pair in line.windows(2) {
@@ -504,19 +637,32 @@ fn fill_rows(figures: &[Figure], clip: Rect, row: Row) {
                     onwards[a as usize + 1] += 256;
                     onwards[b as usize] -= 256;
                 }
-                (from, to) = (from.min(a), to.max(b + 1));
+                ends.extend([a as usize, b as usize]);
             }
         }
-        let to = to.min(clip.w);
-        if from < to {
-            let mut sum = 0;
-            for x in from as usize..to as usize {
-                sum += onwards[x];
-                cover[x] = (((own[x] + sum) * 255 + 128 * FINE) / (256 * FINE)) as u8;
+        ends.sort_unstable();
+        ends.dedup();
+        let (Some(from), Some(last)) = (ends.first().copied(), ends.last().copied()) else { continue };
+        let to = (last + 1).min(clip.w as usize);
+        let part = |all: i32| ((all * 255 + 128 * FINE) / (256 * FINE)) as u8;
+        let mut sum = 0;
+        for (i, x) in ends.iter().enumerate() {
+            // What is added for all pixels from one on begins at an end or right after it.
+            sum += std::mem::take(&mut onwards[*x]);
+            let own = std::mem::take(&mut own[*x]);
+            if *x < to {
+                cover[*x] = part(own + sum);
             }
-            row(clip.x + from, lines[0].0.div_euclid(FINE), &cover[from as usize..to as usize]);
-            own.fill(0);
-            onwards.fill(0);
+            let next = ends.get(i + 1).copied().unwrap_or(to);
+            if x + 1 < next {
+                sum += std::mem::take(&mut onwards[x + 1]);
+                cover[x + 1..next].fill(part(sum));
+            }
+        }
+        // After the last one nothing goes on.
+        onwards[last + 1] = 0;
+        if from < to {
+            row(clip.x + from as i32, y, &cover[from..to]);
         }
     }
 }

@@ -9,37 +9,47 @@ use oddsnap_core::canvas::Canvas;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::labels;
+use oddsnap_core::region::{Region, Rows};
+use oddsnap_drawing::Surface;
 
 impl Board {
     /// Draws what floats over the picture onto the window. The picture is already there: `picture`, shown as `sight` says.
-    pub fn draw(&mut self, to: &mut [u32], width: i32, height: i32, clip: Rect) {
-        let clip = clip.intersect(Rect::new(0, 0, width, height));
+    pub(crate) fn draw(&mut self, to: &mut [u32], width: i32, height: i32, rows: &Rows) {
+        let clip = rows.bounds();
         let pieces = std::mem::take(&mut self.pieces);
         let over = pieces.iter().filter(|piece| piece.part == Part::Over).fold(Rect::EMPTY, |all, piece| all.union(piece.area)).intersect(clip);
         let mut is_over_drawn = over.is_empty();
         for piece in &pieces {
-            if piece.area.intersect(clip).is_empty() {
+            if !rows.meets(piece.area) {
                 continue;
             }
             if piece.part == Part::Over {
                 if !std::mem::replace(&mut is_over_drawn, true) {
-                    self.draw_over(to, width, over);
+                    self.draw_over(to, width, over, rows);
                 }
                 continue;
             }
-            self.draw_piece(&mut Canvas::new(to, width, height, clip), piece.part, piece.area);
+            self.draw_piece(&mut Canvas::with_rows(to, width, height, rows), piece.part, piece.area);
         }
         self.pieces = pieces;
     }
 
-    fn draw_over(&self, to: &mut [u32], width: i32, area: Rect) {
-        let rows = |y: i32| (y * width + area.x) as usize..(y * width + area.right()) as usize;
-        let pixels = (area.y..area.bottom()).flat_map(|y| to[rows(y)].iter().copied()).collect();
-        let mut part = Image { pixels, width: area.w, height: area.h };
-        self.with_fonts(|fonts| self.drawings.paint_over(&mut part, (area.x, area.y), self.sight, &self.view, fonts));
-        for (row, y) in part.pixels.chunks_exact(area.w as usize).zip(area.y..) {
-            to[rows(y)].copy_from_slice(row);
-        }
+    fn draw_over(&self, to: &mut [u32], width: i32, area: Rect, rows: &Rows) {
+        let mut part = Image { pixels: vec![0; area.w as usize * area.h as usize], width: area.w, height: area.h };
+        let mut region = Region::default();
+        rows.parts().map(|part| part.intersect(area)).for_each(|part| region.add(part));
+        let rows = region.rows();
+        let each = |to: &mut [u32], part: &mut Image, copy: &mut dyn FnMut(&mut [u32], &mut [u32])| {
+            for here in rows.parts() {
+                for y in here.y..here.bottom() {
+                    let (start, own) = ((y * width + here.x) as usize, ((y - area.y) * area.w + here.x - area.x) as usize);
+                    copy(&mut to[start..start + here.w as usize], &mut part.pixels[own..own + here.w as usize]);
+                }
+            }
+        };
+        each(to, &mut part, &mut |window, own| own.copy_from_slice(window));
+        self.with_fonts(|fonts| self.drawings.paint_over(&mut Surface::within(&mut part, (area.x, area.y), &rows), self.sight, &self.view, fonts));
+        each(to, &mut part, &mut |window, own| window.copy_from_slice(own));
     }
 
     fn draw_piece(&mut self, to: &mut Canvas, part: Part, area: Rect) {
