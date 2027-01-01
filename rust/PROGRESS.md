@@ -116,10 +116,10 @@ Tests that do anything in any order, and compare what is shown with a full repai
 ## Size on Windows (x64), made with `pack.sh` on this PC
 | | 0.11.4 | Rust |
 |---|---|---|
-| Installer | 19.1 MB | 16.5 MB |
-| Portable | 16.5 MB | 13.9 MB |
+| Installer | 19.1 MB | 14.6 MB |
+| Portable | 16.5 MB | 12.0 MB |
 
-The program itself is 22.9 MB. 0.11.4 also needs .NET. 
+The program itself is 19.2 MB. 0.11.4 also needs .NET.
 
 ## Speed and memory next to 0.11.4
 `scripts/measure.ps1`, both one after the other on the same machine of GitHub (Windows, no graphics card, 28 December 2026).
@@ -143,6 +143,29 @@ Opened and closed eight times in a row with the word "settings", they take 572 m
 stay instead of 151 MB. The settings are what is worse: the controls of Windows (XAML) take that memory while they are open, with all pages built
 ahead like in 0.11.4. Opened and closed 16 times, what stays stops growing at about 63 MB after ten times.
 `measure.ps1` looks at the window itself, because the logs of the two stop their clocks at different moments.
+
+These numbers are from before the round for speed below. They have to be measured again on GitHub's machines.
+
+## The round for speed (1 January 2027)
+Before and after on one PC with a screen of 2560 by 1440, in ms unless it says otherwise. The pictures are the same.
+| | Before | After |
+|---|---|---|
+| Save a PNG | 11.3 | 4.9 |
+| Save the smallest PNG | 58.8 | 7.0 |
+| Open a PNG | 19.3 | 4.2 |
+| Save a JPEG | 23.6 | 6.5 |
+| Thumbnail | 20 | 2.3 |
+| Editor: one step of dragging an arrow | 14.5 | 1.3 |
+| Editor: one step of dragging a blackout | 12.8 | 0.4 |
+| First search after a capture, 10,000 captures | 146 | 28 |
+| Shortcut until the capture screen, on a hidden desktop with a made-up picture, median | 20 to 32 | 7 to 10 |
+| Start, hidden desktop, median | 86 | 71 |
+| Memory of its own with the settings open, MB | 104 | 73 |
+| Processor while recording, % of one core | 184 to 219 | 29 to 41 |
+
+- Reading the real screen comes on top of the capture screen. The first capture after the start gains less.
+- Recorded files can be up to about 24% larger.
+- Going straight to a settings page that is not made yet takes longer (Tools 45, now 94 ms).
 
 ## To do for the release files, at the switch
 - `Build-Msix.ps1` still runs `dotnet publish`, so the Store package is still the C# app.
