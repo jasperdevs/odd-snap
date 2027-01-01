@@ -1,5 +1,6 @@
 //! A captured picture, and the files made of it.
 
+use crate::at_once::{rows, threads_for};
 use crate::capture::Outcome;
 use crate::geometry::Rect;
 use crate::jpeg_file;
@@ -89,29 +90,32 @@ impl Image {
     pub fn scaled(&self, width: i32, height: i32, under: Color) -> Self {
         let (across, down) = (parts(self.width, width), parts(self.height, height));
         let under = [under.b, under.g, under.r].map(f32::from);
-        let mut pixels = Vec::with_capacity(width as usize * height as usize);
-        let mut row = vec![[0f32; 4]; width as usize];
-        for rows in &down {
-            row.fill([0.0; 4]);
-            for (y, part) in rows {
-                let from = &self.pixels[y * self.width as usize..][..self.width as usize];
-                for (to, columns) in row.iter_mut().zip(&across) {
-                    for (x, share) in columns {
-                        let (pixel, share) = (from[*x], part * share);
-                        if pixel >> 24 != 0 {
-                            for (i, sum) in to[..3].iter_mut().enumerate() {
-                                *sum += (pixel >> (i * 8) & 255) as f32 * share;
+        let mut pixels = vec![0; width as usize * height as usize];
+        let threads = threads_for(self.pixels.len().max(pixels.len()));
+        rows(&mut pixels, width as usize, threads, |first, pixels| {
+            let mut row = vec![[0f32; 4]; width as usize];
+            for (rows, pixels) in down[first..].iter().zip(pixels.chunks_exact_mut(width as usize)) {
+                row.fill([0.0; 4]);
+                for (y, part) in rows {
+                    let from = &self.pixels[y * self.width as usize..][..self.width as usize];
+                    for (to, columns) in row.iter_mut().zip(&across) {
+                        for (x, share) in columns {
+                            let (pixel, share) = (from[*x], part * share);
+                            if pixel >> 24 != 0 {
+                                for (i, sum) in to[..3].iter_mut().enumerate() {
+                                    *sum += (pixel >> (i * 8) & 255) as f32 * share;
+                                }
+                                to[3] += share;
                             }
-                            to[3] += share;
                         }
                     }
                 }
+                for (pixel, sum) in pixels.iter_mut().zip(&row) {
+                    let channel = |i: usize| (sum[i] + under[i] * (1.0 - sum[3]) + 0.5).clamp(0.0, 255.0) as u32;
+                    *pixel = 0xFF00_0000 | channel(2) << 16 | channel(1) << 8 | channel(0);
+                }
             }
-            pixels.extend(row.iter().map(|sum| {
-                let channel = |i: usize| (sum[i] + under[i] * (1.0 - sum[3]) + 0.5).clamp(0.0, 255.0) as u32;
-                0xFF00_0000 | channel(2) << 16 | channel(1) << 8 | channel(0)
-            }));
-        }
+        });
         Self { pixels, width, height }
     }
 

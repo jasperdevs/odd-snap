@@ -1,6 +1,7 @@
 //! Makes pictures larger and smaller, smoothly.
 
-use crate::paint::{in_parts, Area};
+use crate::paint::Area;
+use oddsnap_core::at_once::{rows, threads_for};
 use oddsnap_core::image::Image;
 use std::collections::VecDeque;
 
@@ -61,17 +62,32 @@ pub fn stretched(image: &Image, area: Area, width: i32, height: i32) -> Image {
     let across = parts(image.width, area.0, area.2, width);
     let down = parts(image.height, area.1, area.3, height);
     let mut result = Image { pixels: vec![0; width as usize * height as usize], width, height };
-    in_parts(&mut result, |first, pixels| {
+    // Most of the work can be with what is read, or with what is made.
+    let threads = threads_for(result.pixels.len().max(image.pixels.len()));
+    rows(&mut result.pixels, width as usize, threads, |first, pixels| {
         // The rows that are needed again for the next one, already as wide as asked.
         let mut rows: VecDeque<(usize, Vec<Sum>)> = VecDeque::new();
+        let mut split = Vec::new();
         let mut sums = vec![[0f32; 4]; width as usize];
         for (parts, pixels) in down[first..].iter().zip(pixels.chunks_exact_mut(width as usize)) {
-            rows.retain(|(y, _)| parts.iter().any(|part| part.0 == *y));
+            let mut free = Vec::new();
+            rows.retain_mut(|(y, row)| {
+                let is_needed = parts.iter().any(|part| part.0 == *y);
+                if !is_needed {
+                    free.push(std::mem::take(row));
+                }
+                is_needed
+            });
             sums.fill([0.0; 4]);
             for (y, share) in parts {
                 if !rows.iter().any(|row| row.0 == *y) {
                     let from = &image.pixels[y * image.width as usize..][..image.width as usize];
-                    rows.push_back((*y, across.iter().map(|parts| add_up(from, parts)).collect()));
+                    split.clear();
+                    split.extend(from.iter().map(|pixel| split_up(*pixel)));
+                    let mut row = free.pop().unwrap_or_default();
+                    row.clear();
+                    row.extend(across.iter().map(|parts| add_up(&split, parts)));
+                    rows.push_back((*y, row));
                 }
                 let row = rows.iter().find(|row| row.0 == *y).map_or(&[][..], |row| &row.1);
                 for (sum, value) in sums.iter_mut().zip(row) {
@@ -88,26 +104,37 @@ pub fn stretched(image: &Image, area: Area, width: i32, height: i32) -> Image {
     result
 }
 
-fn add_up(row: &[u32], parts: &Parts) -> Sum {
+/// The three colors and a one, and how solid it is. So the processor does all four at once.
+fn split_up(pixel: u32) -> (Sum, f32) {
+    let [blue, green, red, alpha] = pixel.to_le_bytes().map(f32::from);
+    ([blue, green, red, 1.0], alpha)
+}
+
+fn add_up(row: &[(Sum, f32)], parts: &Parts) -> Sum {
     let mut sum = [0f32; 4];
     for (x, share) in parts {
-        let pixel = row[*x];
-        let alpha = (pixel >> 24) as f32 * share;
-        for (i, sum) in sum[..3].iter_mut().enumerate() {
-            *sum += (pixel >> (i * 8) & 255) as f32 * alpha;
+        let (value, alpha) = &row[*x];
+        let alpha = alpha * share;
+        for i in 0..4 {
+            sum[i] += value[i] * alpha;
         }
-        sum[3] += alpha;
     }
     sum
 }
 
 fn to_pixel(sum: &Sum) -> u32 {
-    let alpha = (sum[3] + 0.5).clamp(0.0, 255.0) as u32;
-    if alpha == 0 {
-        return 0;
+    // All four at once, which is why a color is also divided when nothing of it is seen.
+    let by = [sum[3], sum[3], sum[3], 1.0];
+    let mut parts = [0i32; 4];
+    for i in 0..4 {
+        // Also 0 / 0 becomes a number here, which `clamp` would leave as it is.
+        #[allow(clippy::manual_clamp)]
+        let part = (sum[i] / by[i] + 0.5).max(0.0).min(255.0);
+        // SAFETY: it is from 0 to 255.
+        parts[i] = unsafe { part.to_int_unchecked() };
     }
-    let channel = |i: usize| ((sum[i] / sum[3] + 0.5).clamp(0.0, 255.0) as u32) << (i * 8);
-    alpha << 24 | channel(2) | channel(1) | channel(0)
+    let pixel = u32::from_le_bytes(parts.map(|part| part as u8));
+    if parts[3] == 0 { 0 } else { pixel }
 }
 
 #[cfg(test)]

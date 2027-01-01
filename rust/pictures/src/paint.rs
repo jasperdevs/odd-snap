@@ -1,5 +1,6 @@
 //! Shapes with smooth edges on a picture, as GDI+ draws them.
 
+use oddsnap_core::at_once::{rows, threads_for};
 use oddsnap_core::geometry::Rect;
 use oddsnap_core::image::Image;
 pub use oddsnap_core::shape::P;
@@ -25,18 +26,8 @@ pub fn blank(width: i32, height: i32, color: u32) -> Option<Image> {
 
 /// Calls for a few rows at a time, on several threads: with the number of the first row, and the pixels.
 pub fn in_parts(image: &mut Image, paint: impl Fn(usize, &mut [u32]) + Sync) {
-    let width = image.width as usize;
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8).min(image.pixels.len() / 100_000 + 1);
-    let rows = (image.height as usize).div_ceil(threads).max(1);
-    if threads == 1 || width == 0 {
-        return paint(0, &mut image.pixels);
-    }
-    std::thread::scope(|scope| {
-        for (i, part) in image.pixels.chunks_mut(rows * width).enumerate() {
-            let paint = &paint;
-            scope.spawn(move || paint(i * rows, part));
-        }
-    });
+    let threads = threads_for(image.pixels.len());
+    rows(&mut image.pixels, image.width as usize, threads, paint);
 }
 
 pub fn channel(pixel: u32, shift: u32) -> u32 {
@@ -65,9 +56,12 @@ pub fn over(under: u32, color: u32, cover: u32) -> u32 {
 
 /// `to` gets what `from` shows, both of one size.
 pub fn put_over(to: &mut Image, from: &Image) {
-    for (to, from) in to.pixels.iter_mut().zip(&from.pixels) {
-        *to = over(*to, *from, 255);
-    }
+    let width = from.width as usize;
+    in_parts(to, |first, pixels| {
+        for (to, from) in pixels.iter_mut().zip(&from.pixels[first * width..]) {
+            *to = over(*to, *from, 255);
+        }
+    });
 }
 
 /// Every pixel as it is, also what is see-through.
@@ -96,7 +90,7 @@ pub fn fill(to: &mut Image, figures: &[Figure], inside: Inside, color: u32) {
     fill_with(to, figures, inside, Rect::new(0, 0, to.width, to.height), |_, _| color);
 }
 
-pub fn fill_with(to: &mut Image, figures: &[Figure], inside: Inside, clip: Rect, color: impl Fn(i32, i32) -> u32) {
+pub fn fill_with(to: &mut Image, figures: &[Figure], inside: Inside, clip: Rect, color: impl Fn(i32, i32) -> u32 + Sync) {
     let clip = clip.intersect(Rect::new(0, 0, to.width, to.height));
     let points = || figures.iter().flatten();
     let top = points().map(|p| p.1).fold(f32::MAX, f32::min).floor().max(clip.y as f32) as i32;
@@ -105,32 +99,39 @@ pub fn fill_with(to: &mut Image, figures: &[Figure], inside: Inside, clip: Rect,
     let fine = |p: &P| (p.0 * ACROSS as f32 + 0.5, p.1 * DOWN as f32);
     let fine: Vec<Figure> = figures.iter().map(|figure| figure.iter().map(fine).collect()).collect();
     let even_odd = matches!(inside, Inside::Odd);
-    // How much more is covered in each pixel than in the one before it. This way long runs cost nothing.
-    let mut change = vec![0i32; clip.w as usize + 2];
-    let mut runs = Vec::new();
-    for y in top..bottom {
-        change.fill(0);
-        for i in 0..DOWN {
-            spans(&fine, (y as usize * DOWN + i) as f32, even_odd, &mut runs);
-            for (from, to) in &runs {
-                for (at, sign) in [(*from, 1), (*to, -1)] {
-                    let at = (at - clip.x * ACROSS as i32).clamp(0, clip.w * ACROSS as i32) as usize;
-                    let (pixel, part) = (at / ACROSS, (at % ACROSS) as i32);
-                    change[pixel] += sign * (ACROSS as i32 - part);
-                    change[pixel + 1] += sign * part;
+    if top >= bottom || clip.is_empty() {
+        return;
+    }
+    let width = to.width as usize;
+    let here = &mut to.pixels[top as usize * width..bottom as usize * width];
+    let threads = threads_for((bottom - top) as usize * clip.w as usize);
+    rows(here, width, threads, |first, pixels| {
+        // How much more is covered in each pixel than in the one before it. This way long runs cost nothing.
+        let mut change = vec![0i32; clip.w as usize + 2];
+        let mut runs = Vec::new();
+        for (y, line) in (top + first as i32..).zip(pixels.chunks_exact_mut(width)) {
+            change.fill(0);
+            for i in 0..DOWN {
+                spans(&fine, (y as usize * DOWN + i) as f32, even_odd, &mut runs);
+                for (from, to) in &runs {
+                    for (at, sign) in [(*from, 1), (*to, -1)] {
+                        let at = (at - clip.x * ACROSS as i32).clamp(0, clip.w * ACROSS as i32) as usize;
+                        let (pixel, part) = (at / ACROSS, (at % ACROSS) as i32);
+                        change[pixel] += sign * (ACROSS as i32 - part);
+                        change[pixel + 1] += sign * part;
+                    }
+                }
+            }
+            let mut covered = 0;
+            for (x, pixel) in (clip.x..).zip(&mut line[clip.x as usize..clip.right() as usize]) {
+                covered += change[(x - clip.x) as usize];
+                if covered > 0 {
+                    let all = (ACROSS * DOWN) as u32;
+                    *pixel = over(*pixel, color(x, y), (covered as u32 * 255 + all / 2) / all);
                 }
             }
         }
-        let mut covered = 0;
-        let start = (y * to.width + clip.x) as usize;
-        for (x, pixel) in (clip.x..).zip(&mut to.pixels[start..start + clip.w as usize]) {
-            covered += change[(x - clip.x) as usize];
-            if covered > 0 {
-                let all = (ACROSS * DOWN) as u32;
-                *pixel = over(*pixel, color(x, y), (covered as u32 * 255 + all / 2) / all);
-            }
-        }
-    }
+    });
 }
 
 pub fn area(rect: Rect) -> Area {
