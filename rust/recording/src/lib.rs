@@ -6,6 +6,7 @@ pub mod captions;
 pub mod clock;
 pub mod encode;
 pub mod export;
+pub mod facts;
 pub mod ffmpeg;
 pub mod gif;
 pub mod install;

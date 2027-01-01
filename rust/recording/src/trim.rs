@@ -2,9 +2,9 @@
 
 use crate::export::{self, RecordingInfo};
 use crate::ffmpeg::{number, run_quietly, Args};
-use crate::{encode, is_filled, unique, Error, Format, Result};
+use crate::{encode, gif, is_filled, unique, Error, Format, Result};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 /// Less than this is not worth calling a recording, so automatic trimming leaves those alone.
@@ -17,19 +17,13 @@ pub fn automatic(duration: Duration, start: f64, end: f64) -> Option<(Duration, 
     (length >= SHORTEST && length < duration).then_some((seconds(start), length))
 }
 
+fn part(path: &Path, start: Duration, length: Duration) -> Args {
+    Args::new("-ss").one(number(start.as_secs_f64(), 3)).words("-t").one(number(length.as_secs_f64(), 3)).words("-i").one(path)
+}
+
 pub fn arguments(path: &Path, output: &Path, start: Duration, length: Duration, info: Option<&RecordingInfo>) -> Args {
-    let args = Args::new("-y -ss")
-        .one(number(start.as_secs_f64(), 3))
-        .words("-t")
-        .one(number(length.as_secs_f64(), 3))
-        .words("-i")
-        .one(path);
+    let args = Args::new("-y").and(part(path, start, length)).words("-map 0:v:0 -map 0:a?");
     let format = Format::of(path);
-    if format == Format::Gif {
-        let colors = "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle";
-        return args.words("-filter_complex").one(colors).one(output);
-    }
-    let args = args.words("-map 0:v:0 -map 0:a?");
     // Video can only be cut without encoding it again at its few complete frames, but the first frame is one.
     if start.is_zero() {
         return args.words("-c copy").one(output);
@@ -48,7 +42,11 @@ pub fn arguments(path: &Path, output: &Path, start: Duration, length: Duration, 
 pub fn trim(ffmpeg: &Path, path: &Path, output: &Path, start: Duration, length: Duration, cancel: &AtomicBool) -> Result<()> {
     let made = output.with_file_name(format!(".trim-{}.{}", unique(), path.extension().unwrap_or_default().to_string_lossy()));
     let info = if start.is_zero() { None } else { export::read(ffmpeg, path) };
-    let result = run_quietly(ffmpeg, &arguments(path, &made, start, length, info.as_ref()), None, cancel, |_| ()).and_then(|()| {
+    let result = match Format::of(path) {
+        Format::Gif => trim_gif(ffmpeg, path, &made, start, length, cancel),
+        _ => run_quietly(ffmpeg, &arguments(path, &made, start, length, info.as_ref()), None, cancel, |_| ()),
+    };
+    let result = result.and_then(|()| {
         if !is_filled(&made) {
             return Err(Error::new("FFmpeg made no file."));
         }
@@ -56,6 +54,19 @@ pub fn trim(ffmpeg: &Path, path: &Path, output: &Path, start: Duration, length: 
     });
     let _ = std::fs::remove_file(&made);
     result
+}
+
+/// Nearly always the pictures are copied as they are.
+fn trim_gif(ffmpeg: &Path, path: &Path, made: &Path, start: Duration, length: Duration, cancel: &AtomicBool) -> Result<()> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err(Error::Cancelled);
+    }
+    if gif::cut::cut(path, made, start, length)? {
+        return Ok(());
+    }
+    let info = export::read(ffmpeg, path).ok_or_else(|| Error::new("OddSnap could not open this recording."))?;
+    let input = part(path, start, length).words("-vf").one(format!("fps={}", number(info.fps, 4)));
+    gif::film::make(ffmpeg, &input, None, made, info.size, info.fps, &mut |_| (), cancel)
 }
 
 /// Small pictures of the whole recording, for looking through it: `00001.jpg` and so on in `folder`. They can be used
@@ -98,7 +109,6 @@ mod tests {
         assert_eq!(args("mp4", 0.0), "-y -ss 0 -t 5 -i a.mp4 -map 0:v:0 -map 0:a? -c copy b.mp4");
         assert!(args("mp4", 1.0).contains("-c:v libx264 -preset faster") && args("mp4", 1.0).ends_with("-movflags +faststart -c:a aac -af aformat=sample_fmts=s16 b.mp4"));
         assert!(args("webm", 1.0).contains("libvpx-vp9") && args("webm", 1.0).ends_with("-c:a libopus b.webm"));
-        assert!(args("gif", 0.0).contains("palettegen"));
         assert_eq!(
             picture_arguments(Path::new("a.mp4"), Path::new("x"), 1.5, 160).text().replace('\\', "/"),
             "-y -i a.mp4 -an -vf fps=1.5,scale='min(160,iw)':-2 -q:v 4 x/%05d.jpg"

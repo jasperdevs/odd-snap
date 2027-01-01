@@ -124,7 +124,7 @@ fn a_gif_works_without_ffmpeg() {
     let folder = Folder::new("oddsnap_test_").unwrap();
     let path = folder.0.join("alone.gif");
     let done = record(None, &path, &settings(json!({ "TrimRecordings": true, "TrimRecordingStartSeconds": 0.2, "TrimRecordingEndSeconds": 0 })), made_up(true), 1.0);
-    assert!(done.picture.is_none()); // it was cut off
+    assert!(done.picture.is_some());
     let bytes = std::fs::read(&path).unwrap();
     assert!(bytes.starts_with(b"GIF89a") && bytes.ends_with(&[0x3B]));
     let Some(ffmpeg) = installed() else { return };
@@ -267,8 +267,8 @@ fn an_edited_recording_has_cuts_speed_captions_and_a_limit() {
     for ending in ["mp4", "webm", "gif"] {
         let path = folder.0.join(format!("film.{ending}"));
         let sound = if ending == "gif" { "" } else { " -f lavfi -i sine=frequency=440:duration=4 -shortest" };
-        let make = ffmpeg::Args::new(&format!("-f lavfi -i testsrc2=size=640x360:rate=20:duration=4{sound}")).one(&path);
-        ffmpeg::run_quietly(&ffmpeg, &make, None, &go_on, |_| ()).unwrap();
+        let make = crate::ffmpeg::Args::new(&format!("-f lavfi -i testsrc2=size=640x360:rate=20:duration=4{sound}")).one(&path);
+        crate::ffmpeg::run_quietly(&ffmpeg, &make, None, &go_on, |_| ()).unwrap();
         let info = export::read(&ffmpeg, &path).unwrap();
         let length = |path: &Path| export::read(&ffmpeg, path).unwrap().duration.as_secs_f64();
 
@@ -325,8 +325,8 @@ fn a_silence_in_a_recording_can_be_encoded_again() {
     });
     for (name, sound) in [("silence", " -f lavfi -i sine=frequency=300:sample_rate=48000:duration=8,volume=0:enable='between(t,2,5)' -c:a aac"), ("no sound", "")] {
         let path = folder.0.join(format!("{name}.mp4"));
-        let make = ffmpeg::Args::new(&format!("-f lavfi -i color=c=gray:s=320x160:r=30:d=8{sound}")).one(&path);
-        ffmpeg::run_quietly(&ffmpeg, &make, None, &late, |_| ()).unwrap();
+        let make = crate::ffmpeg::Args::new(&format!("-f lavfi -i color=c=gray:s=320x160:r=30:d=8{sound}")).one(&path);
+        crate::ffmpeg::run_quietly(&ffmpeg, &make, None, &late, |_| ()).unwrap();
         let timeline = Timeline::whole(s(8.0)).split_at(s(7.0)).with_removed(1, true);
         let plan = Plan { timeline, captions: Vec::new(), max_bytes: None };
         let edited = export::edited_name(&path);

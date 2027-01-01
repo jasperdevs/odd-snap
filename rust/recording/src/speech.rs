@@ -1,7 +1,7 @@
 //! Turns what is said in a recording into captions. The part that understands speech is not here: it is a `Listener`.
 
 use crate::captions::Caption;
-use crate::ffmpeg::{self, command, Args, Running};
+use crate::ffmpeg::{command, Args, Running};
 use crate::{delete, Error, Report, Result};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
@@ -139,7 +139,7 @@ fn sound_arguments(recording: &Path) -> Args {
 }
 
 fn read_sound(ffmpeg: &Path, recording: &Path, cancel: &AtomicBool) -> Result<Vec<f32>> {
-    let length = ffmpeg::duration(ffmpeg, recording).unwrap_or_default().min(crate::video::LONGEST);
+    let length = crate::facts::duration(ffmpeg, recording).unwrap_or_default().min(crate::video::LONGEST);
     let mut process =
         Running::new(command(ffmpeg).args(sound_arguments(recording).0).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
     let output = process.0.stdout.take().ok_or_else(|| Error::new("FFmpeg did not start."))?;

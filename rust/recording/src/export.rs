@@ -3,7 +3,7 @@
 use crate::captions::{self, Caption, Letters};
 use crate::ffmpeg::{describe, number, parse_duration, run_quietly, Args};
 use crate::timeline::Timeline;
-use crate::{encode, trim, unique, Error, Folder, Format, Result, Size};
+use crate::{encode, gif, trim, unique, Error, Folder, Format, Result, Size};
 use oddsnap_core::file_name;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -24,6 +24,10 @@ pub struct RecordingInfo {
 }
 
 pub fn read(ffmpeg: &Path, path: &Path) -> Option<RecordingInfo> {
+    crate::facts::read(ffmpeg, path)
+}
+
+pub(crate) fn ask(ffmpeg: &Path, path: &Path) -> Option<RecordingInfo> {
     let description = describe(ffmpeg, path)?;
     parse(&description, parse_duration(&description)?)
 }
@@ -89,6 +93,13 @@ pub fn export(ffmpeg: &Path, path: &Path, output: &Path, plan: &Plan, letters: &
                 _ => (from + (to - from) / 2.0 * f64::from(pass - 1), (to - from) / 2.0),
             };
             let output = (pass != 1).then_some(made.as_path());
+            if Format::of(path) == Format::Gif {
+                let args = arguments(path, None, &info, &plan.timeline, !captions.is_empty(), squeeze, 0);
+                let fps = squeeze.fps.unwrap_or(info.fps);
+                let mut tell = |done: Duration| progress(start + share * (done.as_secs_f64() / length).min(1.0));
+                gif::film::make(ffmpeg, &args, Some(&folder.0), &made, squeezed(info.size, squeeze), fps, &mut tell, cancel)?;
+                continue;
+            }
             let args = Args::new("-progress pipe:1").and(arguments(path, output, &info, &plan.timeline, !captions.is_empty(), squeeze, pass));
             run_quietly(ffmpeg, &args, Some(&folder.0), cancel, |line| {
                 if let Some(done) = line.strip_prefix("out_time_us=").and_then(|done| done.parse::<i64>().ok()) {
@@ -171,7 +182,16 @@ fn squeeze_gif(last: Squeeze, info: &RecordingInfo, mut fits: f64) -> Option<Squ
     (scale * f64::from(info.size.w.min(info.size.h)) >= 60.0).then_some(Squeeze { scale, fps: Some(fps), ..last })
 }
 
-/// Without an output it is the first of two passes, which only measures.
+/// Both sides stay even.
+fn squeezed(size: Size, squeeze: Squeeze) -> Size {
+    if squeeze.scale >= 1.0 {
+        return size;
+    }
+    let even = |side: i32| ((f64::from(side) * squeeze.scale / 2.0).round_ties_even() as i32 * 2).max(2);
+    Size::new(even(size.w), even(size.h))
+}
+
+/// Without an output it is the first of two passes, which only measures. For a GIF it is what comes before the output.
 fn arguments(path: &Path, output: Option<&Path>, info: &RecordingInfo, timeline: &Timeline, captions: bool, squeeze: Squeeze, pass: i32) -> Args {
     let format = Format::of(path);
     let parts = timeline.kept();
@@ -209,16 +229,15 @@ fn arguments(path: &Path, output: Option<&Path>, info: &RecordingInfo, timeline:
         filter += ",ass=captions.ass";
     }
     if squeeze.scale < 1.0 {
-        let even = |side: i32| ((f64::from(side) * squeeze.scale / 2.0).round_ties_even() as i32 * 2).max(2);
-        filter += &format!(",scale={}:{}:flags=lanczos", even(info.size.w), even(info.size.h));
+        let size = squeezed(info.size, squeeze);
+        filter += &format!(",scale={}:{}:flags=lanczos", size.w, size.h);
     }
     let output = |args: Args| match output {
         Some(output) => args.one(output),
         None => args.words("-f null NUL"),
     };
     if format == Format::Gif {
-        filter += ",split[x][y];[x]palettegen=stats_mode=diff[p];[y][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle";
-        return output(args.one(filter));
+        return args.one(filter + "[v]").words("-map [v]");
     }
 
     args = args.one(filter + "[v]").words("-map [v]");

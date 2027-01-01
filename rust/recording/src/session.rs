@@ -9,7 +9,7 @@ use crate::source::Sources;
 use crate::speech::{self, Listener};
 use crate::timeline::Timeline;
 use crate::video::{self, VideoOptions, VideoRecorder};
-use crate::{ffmpeg, player, trim, Event, Format, Report, Result, Size};
+use crate::{facts, player, trim, Event, Format, Report, Result, Size};
 use oddsnap_core::image::Image;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -56,7 +56,7 @@ impl Session {
         let fps = settings.fps(format);
         let kind = if format == Format::Gif {
             let options = GifOptions { size, fps, longest: gif::LONGEST, warm_up: WARM_UP, trim: settings.trim };
-            Kind::Gif(GifRecorder::start(ffmpeg.clone(), options, sources.frames, clock, report.clone())?)
+            Kind::Gif(GifRecorder::start(options, sources.frames, clock, report.clone())?)
         } else {
             let program = ffmpeg.as_deref().ok_or_else(|| crate::Error::new("Video recording needs FFmpeg"))?;
             let options = VideoOptions { size, format, fps, longest: video::LONGEST, max_height: settings.max_height, warm_up: WARM_UP };
@@ -117,8 +117,8 @@ impl Session {
                 crate::delete(&self.path, "failed recording output", &self.report);
             }
         })?;
-        let Some(ffmpeg) = self.ffmpeg else { return Ok(done) };
-        if Format::of(&done.path) != Format::Gif && self.trim != (0.0, 0.0) {
+        let Some(ffmpeg) = self.ffmpeg.filter(|_| Format::of(&done.path) != Format::Gif) else { return Ok(done) };
+        if self.trim != (0.0, 0.0) {
             if let Err(error) = trim_video(&ffmpeg, &done.path, self.trim) {
                 // The whole recording is better than none.
                 (self.report)(Event::Log("recording.trim", &error.to_string()));
@@ -139,7 +139,7 @@ fn status(elapsed: Duration, paused: Option<&str>) -> String {
 }
 
 fn trim_video(ffmpeg: &Path, path: &Path, (start, end): (f64, f64)) -> Result<()> {
-    let range = ffmpeg::duration(ffmpeg, path).and_then(|duration| trim::automatic(duration, start, end));
+    let range = facts::duration(ffmpeg, path).and_then(|duration| trim::automatic(duration, start, end));
     range.map_or(Ok(()), |(start, length)| trim::trim(ffmpeg, path, path, start, length, &AtomicBool::new(false)))
 }
 
