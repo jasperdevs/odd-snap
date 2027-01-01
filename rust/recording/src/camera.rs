@@ -147,7 +147,7 @@ impl FfmpegCamera {
             .words("-vf")
             .one(format!("scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}"))
             .words("-r 30 -f rawvideo -pix_fmt bgra pipe:1");
-        let mut process = Running(command(ffmpeg).args(args.0).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
+        let mut process = Running::new(command(ffmpeg).args(args.0).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
         let newest = Arc::new(Mutex::new(None));
         let (tell, first) = mpsc::sync_channel(1);
         if let Some(mut output) = process.0.stdout.take() {

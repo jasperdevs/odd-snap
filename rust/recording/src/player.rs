@@ -153,7 +153,7 @@ pub fn read_one(ffmpeg: &Path, path: &Path, time: Duration, size: Size) -> Optio
 fn start(ffmpeg: &Path, args: Args) -> Option<(Running, ChildStdout)> {
     let mut command = command(ffmpeg);
     command.args(["-hide_banner", "-loglevel", "quiet", "-nostdin"]).args(args.0).stdout(Stdio::piped()).stderr(Stdio::null());
-    let mut process = Running(command.spawn().ok()?);
+    let mut process = Running::new(command.spawn().ok()?);
     let output = process.0.stdout.take()?;
     Some((process, output))
 }

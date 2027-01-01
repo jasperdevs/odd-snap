@@ -99,7 +99,11 @@ impl Timeline {
     pub fn with_removed(&self, index: usize, removed: bool) -> Self {
         let mut next = self.clone();
         next.parts[index].removed = removed;
-        if next.kept().is_empty() { self.clone() } else { next }
+        next.or(self)
+    }
+
+    fn or(self, before: &Self) -> Self {
+        if self.kept().is_empty() { before.clone() } else { self }
     }
 
     /// Moves the seam after this part.
@@ -108,22 +112,26 @@ impl Timeline {
         let time = time.min(self.parts[index + 1].to.saturating_sub(SHORTEST)).max(self.parts[index].from + SHORTEST);
         next.parts[index].to = time;
         next.parts[index + 1].from = time;
-        next
+        next.or(self)
     }
 
-    /// Makes two parts one again. The first one decides what happens to it.
+    /// Makes two parts one again. The first one decides what happens to it, unless nothing would be left.
     pub fn remove_seam(&self, index: usize) -> Self {
         let mut next = self.clone();
         next.parts[index].to = next.parts.remove(index + 1).to;
+        next.parts[index].removed &= !next.kept().is_empty();
         next
     }
 
     pub fn with_start(&self, time: Duration) -> Self {
-        Self { start: time.min(self.end.saturating_sub(SHORTEST)), ..self.clone() }
+        // Not past the last part that is kept.
+        let last = self.kept().last().map_or(self.end, |part| part.to);
+        Self { start: time.min(last.saturating_sub(SHORTEST)), ..self.clone() }
     }
 
     pub fn with_end(&self, time: Duration) -> Self {
-        Self { end: time.max(self.start + SHORTEST).min(self.duration), ..self.clone() }
+        let first = self.kept().first().map_or(self.start, |part| part.from);
+        Self { end: time.max(first + SHORTEST).min(self.duration), ..self.clone() }
     }
 
     /// When a moment of the recording comes in the result. What was removed is at the seam.
@@ -182,6 +190,22 @@ mod tests {
         let late = one.with_start(s(50.0));
         assert!(late.start < late.end);
         assert_eq!(Timeline::whole(s(0.05)).with_start(s(1.0)).start, Duration::ZERO);
+    }
+
+    #[test]
+    fn handles_and_seams_leave_something_beside_removed_parts() {
+        let first = Timeline::whole(s(20.0)).split_at(s(5.0)).with_removed(1, true);
+        assert_eq!(first.with_start(s(10.0)).start, s(4.9));
+        assert_eq!(first.with_start(s(2.0)).start, s(2.0));
+        let last = Timeline::whole(s(20.0)).split_at(s(5.0)).with_removed(0, true);
+        assert_eq!(last.with_end(s(1.0)).end, s(5.1));
+        assert_eq!(last.with_end(s(9.0)).end, s(9.0));
+        let late = first.with_start(s(4.0));
+        assert_eq!(late.move_seam(0, s(2.0)), late);
+        let joined = last.with_end(s(8.0)).remove_seam(0);
+        assert_eq!((joined.parts.len(), joined.result_length()), (1, s(8.0)));
+        let gone = three().with_removed(0, true).remove_seam(0);
+        assert_eq!(gone.result_length(), s(5.0));
     }
 
     #[test]

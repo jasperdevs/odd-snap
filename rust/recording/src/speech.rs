@@ -141,7 +141,7 @@ fn sound_arguments(recording: &Path) -> Args {
 fn read_sound(ffmpeg: &Path, recording: &Path, cancel: &AtomicBool) -> Result<Vec<f32>> {
     let length = ffmpeg::duration(ffmpeg, recording).unwrap_or_default().min(crate::video::LONGEST);
     let mut process =
-        Running(command(ffmpeg).args(sound_arguments(recording).0).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
+        Running::new(command(ffmpeg).args(sound_arguments(recording).0).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
     let output = process.0.stdout.take().ok_or_else(|| Error::new("FFmpeg did not start."))?;
     read_samples(output, (length.as_secs_f64() as usize + 1) * RATE, cancel)
 }

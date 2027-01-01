@@ -50,6 +50,8 @@ pub struct GifRecorder {
     /// Without it, OddSnap makes the GIF itself.
     ffmpeg: Option<PathBuf>,
     folder: PathBuf,
+    /// When nothing could be made of them, and there is no other place for them.
+    keeps_folder: bool,
     capturing: Option<JoinHandle<()>>,
     writing: Option<JoinHandle<()>>,
 }
@@ -76,7 +78,7 @@ impl GifRecorder {
             clock,
             report,
         });
-        let mut recorder = Self { shared: shared.clone(), ffmpeg: ffmpeg.clone(), folder: folder.clone(), capturing: None, writing: None };
+        let mut recorder = Self { shared: shared.clone(), ffmpeg: ffmpeg.clone(), folder: folder.clone(), keeps_folder: false, capturing: None, writing: None };
         recorder.capturing = Some(std::thread::Builder::new().name("GifCapture".into()).spawn(move || shared.capture(open, send))?);
         let shared = recorder.shared.clone();
         recorder.writing = Some(std::thread::Builder::new().name("GifWriter".into()).spawn(move || {
@@ -125,9 +127,6 @@ impl GifRecorder {
             let failure = self.shared.failure.lock().unwrap().take();
             return Err(failure.unwrap_or_else(|| Error::new("No frames captured.")));
         }
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
         let options = &self.shared.options;
         let fps = playback_fps(written, *self.shared.recorded.lock().unwrap(), options.fps);
         let (mut from, mut count) = (0, written);
@@ -137,13 +136,17 @@ impl GifRecorder {
             from = frames(start).min(written - 1);
             count = frames(length).clamp(1, written - from);
         }
-        let result = match &self.ffmpeg {
+        let result = path.parent().map_or(Ok(()), |folder| std::fs::create_dir_all(folder).map_err(Error::from)).and_then(|()| match &self.ffmpeg {
             Some(ffmpeg) => self.make_with(ffmpeg, path, from, count, fps),
             None => self.make_alone(path, from, count, fps),
-        };
+        });
         if let Err(error) = result {
             delete(path, "failed GIF", &self.shared.report);
-            return Err(Error::new(format!("GIF encoding failed. {error}")));
+            if let Some(kept) = keep_frames(&self.folder.join("frames.mkv"), path) {
+                return Err(Error::new(format!("GIF encoding failed. What was recorded is in {}. {error}", kept.display())));
+            }
+            self.keeps_folder = true;
+            return Err(Error::new(format!("GIF encoding failed. What was recorded is in {} for a day. {error}", self.folder.display())));
         }
         let first = self.shared.first.lock().unwrap().take().filter(|_| from == 0);
         Ok((first, self.shared.ended_early.load(Ordering::Relaxed)))
@@ -189,10 +192,28 @@ impl GifRecorder {
     pub fn discard(self) {}
 }
 
+/// As a video beside the GIF that could not be made, usually because the disk is full. On the same disk that takes no room.
+fn keep_frames(frames: &Path, path: &Path) -> Option<PathBuf> {
+    if !is_filled(frames) {
+        return None;
+    }
+    let name = path.file_stem()?.to_string_lossy();
+    let kept = oddsnap_core::file_name::available(path.parent()?, &name, "mkv");
+    let copy = |_| {
+        std::fs::copy(frames, &kept).map(drop).inspect_err(|_| {
+            let _ = std::fs::remove_file(&kept);
+        })
+    };
+    std::fs::rename(frames, &kept).or_else(copy).ok()?;
+    Some(kept)
+}
+
 impl Drop for GifRecorder {
     fn drop(&mut self) {
         self.stop();
-        let _ = std::fs::remove_dir_all(&self.folder);
+        if !self.keeps_folder {
+            let _ = std::fs::remove_dir_all(&self.folder);
+        }
     }
 }
 
@@ -261,7 +282,7 @@ impl Shared {
     fn write_video(&self, ffmpeg: &Path, path: &Path, frames: mpsc::Receiver<Vec<u32>>) -> Result<()> {
         let args = keep_arguments(self.options.size, self.options.fps, path);
         let mut process =
-            Running(ffmpeg::command(ffmpeg).args(args.0).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?);
+            Running::new(ffmpeg::command(ffmpeg).args(args.0).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?);
         let mut said = process.0.stderr.take().map(Said::listen).unwrap_or_default();
         let mut input = process.0.stdin.take().ok_or_else(|| Error::new("FFmpeg did not start."))?;
         for pixels in frames {
@@ -550,6 +571,21 @@ mod tests {
         for (w, h, count) in [(1920, 1080, 12), (3840, 2160, 3), (7680, 4320, 3), (200, 100, 12)] {
             assert_eq!(waiting(Size::new(w, h)), count);
         }
+    }
+
+    #[test]
+    fn what_was_recorded_stays_when_no_gif_can_be_made() {
+        let folder = crate::Folder::new("oddsnap_test_").unwrap();
+        let [frames, gif, taken] = ["frames.mkv", "walk.gif", "walk.mkv"].map(|name| folder.0.join(name));
+        assert_eq!(keep_frames(&frames, &gif), None);
+        std::fs::write(&frames, "").unwrap();
+        assert_eq!(keep_frames(&frames, &gif), None);
+        std::fs::write(&frames, "recorded").unwrap();
+        std::fs::write(&taken, "another").unwrap();
+        let kept = keep_frames(&frames, &gif).unwrap();
+        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "recorded");
+        assert_eq!(std::fs::read_to_string(&taken).unwrap(), "another");
+        assert!(!frames.exists());
     }
 
     #[test]

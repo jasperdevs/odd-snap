@@ -222,10 +222,34 @@ impl Said {
 }
 
 /// A program that does not outlive this.
-pub(crate) struct Running(pub Child);
+pub(crate) struct Running(pub Child, #[cfg(windows)] Option<crate::windows::Family>);
 
 impl Running {
+    /// Some FFmpegs, like those of Scoop and Chocolatey, only start another one. That one belongs to it.
+    pub fn new(child: Child) -> Self {
+        #[cfg(windows)]
+        let family = crate::windows::Family::of(&child);
+        Self(child, #[cfg(windows)] family)
+    }
+
+    /// For an installer: what it leaves running has to stay.
+    pub fn alone(child: Child) -> Self {
+        Self(child, #[cfg(windows)] None)
+    }
+
+    fn time_used(&self) -> Option<String> {
+        #[cfg(windows)]
+        if let Some(time) = self.1.as_ref().and_then(crate::windows::Family::time_used) {
+            return Some(time.to_string());
+        }
+        time_used(&self.0)
+    }
+
     pub fn kill(&mut self) {
+        #[cfg(windows)]
+        if let Some(family) = &self.1 {
+            family.kill();
+        }
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
@@ -246,7 +270,7 @@ impl Running {
                 continue;
             }
             looked = Instant::now();
-            let now = time_used(&self.0);
+            let now = self.time_used();
             if now.is_some() && now != used {
                 (used, since) = (now, Instant::now());
             } else if since.elapsed() >= idle {
@@ -311,7 +335,7 @@ pub fn succeeds(ffmpeg: &Path, args: &[OsString], patience: Duration) -> bool {
 }
 
 pub(crate) fn run(ffmpeg: &Path, args: &Args, limit: Option<Duration>) -> Result<Outcome> {
-    let mut process = Running(command(ffmpeg).args(&args.0).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?);
+    let mut process = Running::new(command(ffmpeg).args(&args.0).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?);
     let mut said = process.0.stderr.take().map(Said::listen).unwrap_or_default();
     let start = Instant::now();
     let ended = match limit {
@@ -337,7 +361,7 @@ pub(crate) fn run_quietly(ffmpeg: &Path, args: &Args, folder: Option<&Path>, can
     if let Some(folder) = folder {
         command.current_dir(folder);
     }
-    let mut process = Running(command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?);
+    let mut process = Running::new(command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?);
     let mut said = process.0.stderr.take().map(Said::listen).unwrap_or_default();
     let (send, lines) = std::sync::mpsc::channel();
     if let Some(output) = process.0.stdout.take() {
@@ -401,6 +425,27 @@ pub(crate) mod tests {
             eprintln!("no FFmpeg on this computer: not tested");
         }
         found
+    }
+
+    /// As with the small program that winget puts before the real FFmpeg.
+    #[cfg(windows)]
+    #[test]
+    fn what_a_program_started_ends_with_it() {
+        let mut command = Command::new("cmd");
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // no window
+        let child = command.args(["/c", "ping -n 60 127.0.0.1"]).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().unwrap();
+        let mut process = Running::new(child);
+        let mut output = std::io::BufReader::new(process.0.stdout.take().unwrap());
+        // It says something once it runs, and its output only ends when it is gone too.
+        let mut line = String::new();
+        while line.trim().is_empty() {
+            line.clear();
+            assert!(output.read_line(&mut line).unwrap() > 0);
+        }
+        let start = Instant::now();
+        process.kill();
+        output.read_to_end(&mut Vec::new()).unwrap();
+        assert!(start.elapsed() < Duration::from_secs(20));
     }
 
     #[test]

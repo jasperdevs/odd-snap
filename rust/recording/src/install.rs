@@ -52,7 +52,7 @@ pub fn find_newest(package: &str, cancel: &AtomicBool) -> Result<Option<String>>
 
 fn winget(args: &[&str], cancel: &AtomicBool) -> Result<String> {
     let mut command = ffmpeg::command(Path::new("winget"));
-    let mut process = ffmpeg::Running(command.args(args).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
+    let mut process = ffmpeg::Running::alone(command.args(args).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
     let mut output = process.0.stdout.take().ok_or_else(|| Error::new("winget did not start."))?;
     let reading = std::thread::spawn(move || {
         let mut said = Vec::new();

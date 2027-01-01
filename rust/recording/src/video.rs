@@ -146,7 +146,7 @@ impl VideoRecorder {
         let nv12 = sources.converts && output == options.size && nv12::is_even(options.size) && sources.camera.is_none();
         let args = encode::recording(options.format, options.fps, options.size, output, nv12, path);
         let mut process =
-            Running(ffmpeg::command(ffmpeg).args(args.0).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?);
+            Running::new(ffmpeg::command(ffmpeg).args(args.0).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?);
         let said = process.0.stderr.take().map(Said::listen).unwrap_or_default();
         let input = process.0.stdin.take().ok_or_else(|| Error::new("FFmpeg did not start."))?;
 
