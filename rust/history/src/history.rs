@@ -341,21 +341,14 @@ impl History {
         hash.finish()
     }
 
-    /// Adds a recording that is a file already.
+    /// Adds a recording that is a file already, or one that was edited: what was uploaded is not that recording any more.
     pub fn track_recording(&self, path: &str) -> io::Result<Arc<Entry>> {
         let file = file(path)?;
         let kind = match kind_for_path(path, Kind::Video, "") {
             Kind::Gif => Kind::Gif,
             _ => Kind::Video,
         };
-        let mut state = lock(&self.state);
-        let old = state.by_path.get(&key(path)).cloned();
-        Ok(state.put_first(Entry {
-            upload_url: old.as_ref().and_then(|e| e.upload_url.clone()),
-            upload_provider: old.as_ref().and_then(|e| e.upload_provider.clone()),
-            upload_error: old.as_ref().and_then(|e| e.upload_error.clone()),
-            ..entry(path, created(&file), 0, 0, file.len(), kind, None)
-        }))
+        Ok(lock(&self.state).put_first(entry(path, created(&file), 0, 0, file.len(), kind, None)))
     }
 
     /// Adds a capture that is a file already, or one that was edited: what was uploaded is not that picture any more.

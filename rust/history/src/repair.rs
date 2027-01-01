@@ -44,10 +44,39 @@ pub(crate) fn finish(database: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-/// Whether all of it could be read. If not, the damaged database is kept as `history.damaged.db`.
+/// The first name that is free, because what an earlier repair could not read must stay. When only the changes of the
+/// database have that name, a repair was interrupted before it moved the database itself, and they are put back.
+fn place_for_damaged(database: &Path) -> std::io::Result<PathBuf> {
+    for number in 1.. {
+        let name = if number == 1 { "history.damaged.db".into() } else { format!("history.damaged-{number}.db") };
+        let place = database.with_file_name(name);
+        if place.exists() {
+            continue;
+        }
+        if !with_end(database, "-wal").exists() {
+            move_if_there(&place, database, "-wal")?;
+        }
+        if with_end(&place, "-wal").exists() {
+            continue;
+        }
+        remove(&with_end(&place, "-shm"))?;
+        return Ok(place);
+    }
+    unreachable!()
+}
+
+fn move_if_there(from: &Path, to: &Path, end: &str) -> std::io::Result<()> {
+    let from = with_end(from, end);
+    if from.exists() { oddsnap_core::patient::rename(from, with_end(to, end)) } else { Ok(()) }
+}
+
+/// Whether all of it could be read. If not, the damaged database is kept as `history.damaged.db`. This can be interrupted
+/// at any point, and goes on the next time history is loaded.
 pub(crate) fn run(database: &Path) -> Result<bool, Error> {
+    std::fs::write(marker(database), "")?;
     let repaired = with_end(database, ".repaired");
     delete(&repaired)?;
+    let damaged = place_for_damaged(database)?;
     store::create(&repaired)?;
     let mut complete = true;
     {
@@ -61,13 +90,13 @@ pub(crate) fn run(database: &Path) -> Result<bool, Error> {
         target.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
     }
 
-    let damaged = database.with_file_name("history.damaged.db");
-    delete(&damaged)?;
-    for end in ["-wal", "-shm", ""] {
-        let from = with_end(database, end);
-        if from.exists() {
-            oddsnap_core::patient::rename(from, with_end(&damaged, end))?;
+    // The new one must not be read together with the changes that belong to the damaged one.
+    if let Err(error) = ["-wal", "-shm", ""].iter().try_for_each(|end| move_if_there(database, &damaged, end)) {
+        if database.exists() && !damaged.exists() {
+            let _ = move_if_there(&damaged, database, "-wal");
+            let _ = remove(&with_end(&damaged, "-shm"));
         }
+        return Err(error.into());
     }
     oddsnap_core::patient::rename(&repaired, database)?;
     delete(&repaired)?;

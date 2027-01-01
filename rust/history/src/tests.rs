@@ -498,7 +498,7 @@ fn an_edited_capture_moves_to_the_front_without_its_upload() {
     history.track_recording(&video).unwrap();
     let entries = history.entries();
     assert_eq!(paths_of(&entries), [&video, &first, &second]);
-    assert_eq!(entries.iter().map(|entry| entry.upload_url.is_some()).collect::<Vec<_>>(), [true, false, true]);
+    assert_eq!(entries.iter().map(|entry| entry.upload_url.is_some()).collect::<Vec<_>>(), [false, false, true]);
     assert_eq!((entries[1].width, entries[1].upload_provider.as_deref()), (7, Some("editor")));
     assert!(history.track(&folder.path("none.png"), 1, 1, Kind::Image, None).is_err());
 }
@@ -737,6 +737,44 @@ fn a_repair_that_leaves_out_a_row_keeps_the_old_database() {
     let history = folder.history();
     assert_eq!((history.notes(NoteKind::Text).len(), history.notes(NoteKind::Code).len()), (1, 1));
     assert_eq!(value(&folder.0.join("history/history.damaged.db"), "SELECT count(*) FROM code_entries"), "2");
+}
+
+#[test]
+fn a_second_repair_keeps_what_the_first_could_not_read() {
+    let folder = Folder::new();
+    folder.file("history/history.damaged.db", "the first one");
+    for name in ["history.damaged-2.db", "history.damaged-3.db"] {
+        folder.file("history/history.db", &"this is no database".repeat(200));
+        folder.history();
+        assert!(folder.0.join("history").join(name).exists(), "{name}");
+    }
+    assert_eq!(std::fs::read_to_string(folder.0.join("history/history.damaged.db")).unwrap(), "the first one");
+    assert!(!repair::is_needed(&folder.database()));
+    // One that leaves nothing out cleans up after itself, and only that.
+    track(&folder.history(), &folder.file("one.png", ""));
+    folder.file("history/history.db.damaged", "");
+    assert_eq!(folder.history().entries().len(), 1);
+    assert_eq!(names(&folder.path("history")).iter().filter(|name| name.contains("damaged")).count(), 3);
+}
+
+#[test]
+fn a_repair_that_stopped_halfway_gives_the_changes_back() {
+    let folder = Folder::new();
+    track(&folder.history(), &folder.file("one.png", ""));
+    let database = folder.database();
+    // Written, but only in the changes beside the database.
+    let other = Connection::open(&database).unwrap();
+    other.execute_batch("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; INSERT INTO color_entries(hex, captured_at_ticks) VALUES('112233', 5);").unwrap();
+    let (main, changes) = (std::fs::read(&database).unwrap(), std::fs::read(format!("{}-wal", database.display())).unwrap());
+    drop(other);
+    for end in ["-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{end}", database.display()));
+    }
+    std::fs::write(&database, main).unwrap();
+    std::fs::write(folder.0.join("history/history.damaged.db-wal"), changes).unwrap();
+    folder.file("history/history.db.damaged", "");
+    assert_eq!(folder.history().notes(NoteKind::Color).len(), 1);
+    assert!(!folder.0.join("history/history.damaged.db-wal").exists());
 }
 
 #[test]
