@@ -1,68 +1,70 @@
 //! Recognizes private info by its shape: email addresses, phone, card and bank numbers, IP addresses, passwords and
 //! keys. Names and street addresses have no shape, so those still need to be typed in.
 
-use fancy_regex::{Error, Regex};
+use crate::pattern::Pattern;
 use std::ops::Range;
 use std::sync::LazyLock;
 
-macro_rules! pattern {
-    ($name:ident, $pattern:expr) => {
-        static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($pattern).expect("the pattern is right"));
+macro_rules! patterns {
+    ($($name:ident $pattern:literal)*) => {
+        $(static $name: LazyLock<Pattern> = LazyLock::new(|| Pattern::new($pattern).expect("the pattern is right"));)*
+        #[cfg(test)]
+        pub const PATTERNS: &[&str] = &[$($pattern),*];
     };
 }
 
 // Recognition reads @ as a similar symbol now and then, and puts spaces around it.
-pattern!(EMAIL, r"(?i)[\w.+%-]+\s?(?:@|©|®|\(a\))\s?[\w-]+(?:\s?\.\s?[\w-]+)*\s?\.\s?[a-z]{2,}");
-pattern!(KNOWN_KEY, r"(?:(?<![a-z0-9])(?:sk|pk|rk|ghp|gho|ghu|ghs|github_pat|glpat|xox[abeprs]|hf|npm|dop_v1|whsec|shpat)\s?[-_]\s?|\bAKIA|\bASIA|\bAIza|\bya29\.|\beyJ)[A-Za-z0-9_.\-]{8,}");
-pattern!(LABELED, r"(?i)\b(?:password|passcode|passwort|contrase\w{1,3}a|mot de passe|pin(?: code)?|secret|api[ _-]?key|access[ _-]?key|token|otp|cvv|cvc|security code|phone|tel|telephone|mobile|cell)\b\s*[:=]\s*(?<value>\S+(?:[ -]\d+)*)");
-pattern!(LONG_TOKEN, r"(?<![\w./\\-])[A-Za-z0-9_\-]{24,}(?![\w./\\-])");
-pattern!(BANK_ACCOUNT, r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?\b");
-pattern!(DIGITS, r"(?<![\w.,:/-])\+?\(?\d[\d ().\-–/]{6,26}\d(?![\w:%/]|[.,-]\d)");
-pattern!(ADDRESS, r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])");
-pattern!(SOCIAL_SECURITY, r"^\d{3}-\d{2}-\d{4}$");
-pattern!(DATE, r"^\d{1,4}[-./]\d{1,2}[-./]\d{1,4}(?:[ -]+\d.*)?$");
+patterns! {
+    EMAIL r"(?i)[\w.+%-]+\s?(?:@|©|®|\(a\))\s?[\w-]+(?:\s?\.\s?[\w-]+)*\s?\.\s?[a-z]{2,}"
+    KNOWN_KEY r"(?:(?<![a-z0-9])(?:sk|pk|rk|ghp|gho|ghu|ghs|github_pat|glpat|xox[abeprs]|hf|npm|dop_v1|whsec|shpat)\s?[-_]\s?|\bAKIA|\bASIA|\bAIza|\bya29\.|\beyJ)[A-Za-z0-9_.\-]{8,}"
+    LABELED r"(?i)\b(?:password|passcode|passwort|contrase\w{1,3}a|mot de passe|pin(?: code)?|secret|api[ _-]?key|access[ _-]?key|token|otp|cvv|cvc|security code|phone|tel|telephone|mobile|cell)\b\s*[:=]\s*(?<value>\S+(?:[ -]\d+)*)"
+    LONG_TOKEN r"(?<![\w./\\-])[A-Za-z0-9_\-]{24,}(?![\w./\\-])"
+    BANK_ACCOUNT r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?\b"
+    DIGITS r"(?<![\w.,:/-])\+?\(?\d[\d ().\-–/]{6,26}\d(?![\w:%/]|[.,-]\d)"
+    ADDRESS r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])"
+    SOCIAL_SECURITY r"^\d{3}-\d{2}-\d{4}$"
+    DATE r"^\d{1,4}[-./]\d{1,2}[-./]\d{1,4}(?:[ -]+\d.*)?$"
+}
 
-/// Where private info is in a line of recognized text. An error means that it is not known: too hard to tell.
-pub fn find(text: &str) -> Result<Vec<Range<usize>>, Error> {
+/// Where private info is in a line of recognized text.
+pub fn find(text: &str) -> Vec<Range<usize>> {
     let mut found = Vec::new();
-    let mut search = |pattern: &Regex, group: usize, is_private: &dyn Fn(&str) -> Result<bool, Error>| {
-        for one in pattern.captures_iter(text) {
-            if let Some(part) = one?.get(group) {
-                if is_private(part.as_str())? {
-                    found.push(part.range());
-                }
+    let mut search = |pattern: &Pattern, is_private: &dyn Fn(&str) -> bool| {
+        for one in pattern.find(text) {
+            let part = one.kept.unwrap_or(one.all);
+            if is_private(&text[part.clone()]) {
+                found.push(part);
             }
         }
-        Ok::<(), Error>(())
     };
-    search(&EMAIL, 0, &|_| Ok(true))?;
-    search(&KNOWN_KEY, 0, &|_| Ok(true))?;
-    search(&LABELED, 1, &|_| Ok(true))?;
-    search(&LONG_TOKEN, 0, &|value| Ok(looks_random(value)))?;
-    search(&BANK_ACCOUNT, 0, &|value| Ok(digits(value).len() >= 10))?;
-    search(&DIGITS, 0, &is_private_number)?;
-    search(&ADDRESS, 0, &|value| Ok(is_public_address(value)))?;
-    Ok(found)
+    search(&EMAIL, &|_| true);
+    search(&KNOWN_KEY, &|_| true);
+    search(&LABELED, &|_| true);
+    search(&LONG_TOKEN, &looks_random);
+    search(&BANK_ACCOUNT, &|value| digits(value).len() >= 10);
+    search(&DIGITS, &is_private_number);
+    search(&ADDRESS, &is_public_address);
+    found
 }
 
 fn digits(value: &str) -> Vec<u32> {
     value.chars().filter_map(|c| c.to_digit(10)).collect()
 }
 
-fn is_private_number(value: &str) -> Result<bool, Error> {
+fn is_private_number(value: &str) -> bool {
     if !value.starts_with('0') && value.split('.').count() == 4 && value.split('.').all(|part| part.parse::<u8>().is_ok()) {
         // The address of a computer has a rule of its own.
-        return Ok(false);
+        return false;
     }
     let digits = digits(value);
     if (13..=19).contains(&digits.len()) {
-        return Ok(passes_card_check(&digits));
+        return passes_card_check(&digits);
     }
-    if SOCIAL_SECURITY.is_match(value)? {
-        return Ok(true);
+    if SOCIAL_SECURITY.is_in(value) {
+        return true;
     }
-    if !(8..=15).contains(&digits.len()) || DATE.is_match(value)? {
-        return Ok(false);
+    if !(8..=15).contains(&digits.len()) || DATE.is_in(value) {
+        return false;
     }
     // A plain number can be anything. A phone number is written in groups, or starts with its country.
     let groups: Vec<usize> =
@@ -71,11 +73,11 @@ fn is_private_number(value: &str) -> Result<bool, Error> {
         && (3..=6).contains(&groups.len())
         && groups[0] <= 5
         && groups[1..].iter().all(|length| (2..=5).contains(length));
-    Ok(value.starts_with('+')
+    value.starts_with('+')
         || in_groups
             && (value.contains(['(', '-', '.'])
                 || value.contains(' ') && digits[0] == 0
-                || groups.len() == 3 && groups[2] == 4))
+                || groups.len() == 3 && groups[2] == 4)
 }
 
 /// The check digit every payment card has.
@@ -111,7 +113,7 @@ mod tests {
     use super::*;
 
     fn found(text: &str) -> Vec<&str> {
-        find(text).unwrap().into_iter().map(|range| &text[range]).collect()
+        find(text).into_iter().map(|range| &text[range]).collect()
     }
 
     #[test]

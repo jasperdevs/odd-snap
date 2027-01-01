@@ -4,9 +4,11 @@
 pub mod backdrop;
 pub mod hide;
 pub mod ink;
+mod letters;
 pub mod office;
 pub mod open;
 pub mod paint;
+mod pattern;
 pub mod pdf;
 pub mod private;
 pub mod read;

@@ -6,9 +6,12 @@ publish = false
 
 [dependencies]
 oddsnap-core = { path = "../core" }
-fancy-regex = "0.22.0"
 flate2 = "1.1.11"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png"] }
 # Builds libwebp from the source in the package.
 libwebp-sys = { version = "0.14.5", default-features = false, features = ["std"] }
 serde_json = "1.0.157"
+
+# What `pattern` has to find.
+[dev-dependencies]
+fancy-regex = "0.22.0"

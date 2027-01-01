@@ -3,9 +3,9 @@
 //! a little too much over leaving something readable.
 
 use crate::ink::{word_space, Ink, Place};
+use crate::pattern::{escape, Pattern};
 use crate::private;
 use crate::read::Reader;
-use fancy_regex::Regex;
 use oddsnap_core::geometry::Rect;
 use oddsnap_core::image::Image;
 use oddsnap_core::read_text::Line;
@@ -71,7 +71,7 @@ struct Placed {
 }
 
 struct Search {
-    patterns: Vec<Regex>,
+    patterns: Vec<Pattern>,
     /// Long enough to recognize even with a wrong letter or two.
     loose: Vec<Vec<char>>,
     by_itself: bool,
@@ -86,7 +86,7 @@ impl Search {
                 loose.push(piece);
             }
         }
-        let patterns = keywords.iter().map(|keyword| pattern(keyword)).collect::<Result<_, _>>().map_err(|error| error.to_string())?;
+        let patterns = keywords.iter().map(|keyword| Pattern::new(&shape(keyword))).collect::<Result<_, _>>()?;
         Ok(Self { patterns, loose, by_itself })
     }
 
@@ -104,7 +104,7 @@ impl Search {
                 text.extend(word.text.chars());
                 words.push(Placed { from, to: text.len(), at: place(word) });
             }
-            let hidden = self.hidden(&text, &words, ink).map_err(|error| error.to_string())?;
+            let hidden = self.hidden(&text, &words, ink);
             let mut i = 0;
             while i < words.len() {
                 if !hidden[i] {
@@ -127,7 +127,7 @@ impl Search {
         Ok(covers)
     }
 
-    fn hidden(&self, text: &[char], words: &[Placed], ink: Option<&Ink>) -> Result<Vec<bool>, fancy_regex::Error> {
+    fn hidden(&self, text: &[char], words: &[Placed], ink: Option<&Ink>) -> Vec<bool> {
         let mut hidden = vec![false; words.len()];
         let mut hide = |from: usize, to: usize| {
             for (hidden, word) in hidden.iter_mut().zip(words) {
@@ -136,15 +136,14 @@ impl Search {
         };
         if self.by_itself {
             let line: String = text.iter().collect();
-            for range in private::find(&line)? {
+            for range in private::find(&line) {
                 hide(line[..range.start].chars().count(), line[..range.end].chars().count());
             }
         }
         let folded: String = text.iter().map(|c| fold(*c)).collect();
         for pattern in &self.patterns {
-            for found in pattern.find_iter(&folded) {
-                let found = found?;
-                hide(folded[..found.start()].chars().count(), folded[..found.end()].chars().count());
+            for found in pattern.find(&folded) {
+                hide(folded[..found.all.start].chars().count(), folded[..found.all.end].chars().count());
             }
         }
         let compact = compact(text);
@@ -160,7 +159,7 @@ impl Search {
         for i in (1..words.len()).rev() {
             hidden[i - 1] |= hidden[i] && touches(words[i - 1].at, words[i].at, ink);
         }
-        Ok(hidden)
+        hidden
     }
 }
 
@@ -243,7 +242,7 @@ fn merge(mut covers: Vec<Rect>) -> Vec<Rect> {
 }
 
 /// * stands for anything without a space. Spaces around symbols are optional, since recognition adds them.
-fn pattern(keyword: &str) -> Result<Regex, fancy_regex::Error> {
+pub(crate) fn shape(keyword: &str) -> String {
     let mut pattern = String::new();
     for c in keyword.chars().map(fold) {
         match c {
@@ -252,12 +251,12 @@ fn pattern(keyword: &str) -> Result<Regex, fancy_regex::Error> {
             '@' => pattern += r"\s?(?:[@©®qo]|\(a\))\s?",
             c if c.is_whitespace() => pattern += r"\s*",
             c if c.is_alphanumeric() => pattern.push(c),
-            c => pattern += &format!(r"\s?{}\s?", fancy_regex::escape(&c.to_string())),
+            c => pattern += &format!(r"\s?{}\s?", escape(c)),
         }
     }
     // "an" should not hide "banana".
     let whole_word = keyword.chars().filter(|c| c.is_alphanumeric()).count() <= 2 && !keyword.contains('*');
-    Regex::new(&if whole_word { format!(r"(?<!\w){pattern}(?!\w)") } else { pattern })
+    if whole_word { format!(r"(?<!\w){pattern}(?!\w)") } else { pattern }
 }
 
 /// Characters that look the same become equal, one for one so places stay right.
