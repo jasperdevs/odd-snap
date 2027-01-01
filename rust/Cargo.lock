@@ -2769,12 +2769,12 @@ dependencies = [
  "libloading",
  "md-5",
  "oddsnap-core",
+ "oddsnap-pictures",
  "oddsnap-uploads",
  "png",
  "serde_json",
  "sha2",
  "zip",
- "zune-jpeg",
 ]
 
 [[package]]

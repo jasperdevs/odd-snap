@@ -2,8 +2,6 @@
 
 use crate::{Error, Result};
 use oddsnap_core::image::Image;
-use zune_jpeg::zune_core::{bytestream::ZCursor, colorspace::ColorSpace, options::DecoderOptions};
-use zune_jpeg::JpegDecoder;
 
 /// Blue, green, red and alpha.
 pub fn channels(pixel: u32) -> [u8; 4] {
@@ -47,7 +45,7 @@ pub fn png(picture: &Image) -> Result<Vec<u8>> {
 pub fn read(file: &[u8]) -> Result<Image> {
     let bad = |error: String| Error::new(format!("The picture cannot be read: {error}"));
     if file.starts_with(&[0xFF, 0xD8]) {
-        return read_jpeg(file).map_err(bad);
+        return oddsnap_pictures::open::read(file).map_err(bad);
     }
     read_png(file).map_err(|error| bad(error.to_string()))
 }
@@ -64,15 +62,6 @@ fn read_png(file: &[u8]) -> std::result::Result<Image, png::DecodingError> {
         _ => bytes.chunks_exact(4).map(|p| u32::from_le_bytes([p[2], p[1], p[0], p[3]])).collect(),
     };
     Ok(Image { pixels, width: info.width as i32, height: info.height as i32 })
-}
-
-fn read_jpeg(file: &[u8]) -> std::result::Result<Image, String> {
-    let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGB);
-    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(file), options);
-    let bytes = decoder.decode().map_err(|error| error.to_string())?;
-    let (width, height) = decoder.dimensions().ok_or("It has no size.")?;
-    let pixels = bytes.chunks_exact(3).map(|p| u32::from_le_bytes([p[2], p[1], p[0], 255])).collect();
-    Ok(Image { pixels, width: width as i32, height: height as i32 })
 }
 
 #[cfg(test)]
