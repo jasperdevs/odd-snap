@@ -40,11 +40,15 @@ impl Turn {
 /// Whether nearly nothing is in a picture, which is what Windows gives for a game or a video that it cannot copy.
 /// Looks only at a few pixels.
 pub fn is_black(pixels: &[u32], width: usize) -> bool {
-    let height = pixels.len() / width.max(1);
+    is_black_part(pixels, width, width, pixels.len() / width.max(1))
+}
+
+/// Sample one monitor without copying its rows. The slice starts at its top left pixel.
+pub fn is_black_part(pixels: &[u32], stride: usize, width: usize, height: usize) -> bool {
     let (across, down) = ((width / 12).max(1), (height / 12).max(1));
     let (mut all, mut black) = (0, 0);
     for y in (0..height).step_by(down) {
-        for pixel in pixels[y * width..][..width].iter().step_by(across) {
+        for pixel in pixels[y * stride..][..width].iter().step_by(across) {
             let [b, g, r, a] = pixel.to_le_bytes();
             all += 1;
             black += usize::from(a <= 4 || r <= 6 && g <= 6 && b <= 6);
@@ -117,6 +121,17 @@ mod tests {
         pixels[..240 * 40].fill(0xFF20_2020);
         assert!(!is_black(&pixels, 240));
         assert!(is_black(&[0x00FF_FFFF; 100], 10)); // nothing is seen of it
+    }
+
+    #[test]
+    fn only_the_monitor_in_question_counts() {
+        let mut pixels = vec![0xFFFF_FFFF; 57 * 32];
+        for row in pixels.chunks_exact_mut(57).skip(7) {
+            row[16..].fill(0xFF00_0000);
+        }
+        assert!(is_black_part(&pixels[7 * 57 + 16..], 57, 41, 25));
+        assert!(!is_black_part(&pixels[7 * 57..], 57, 16, 25));
+        assert!(!is_black_part(&pixels[16..], 57, 41, 7));
     }
 
     #[test]

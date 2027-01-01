@@ -7,10 +7,9 @@ use super::surface::dpi_of;
 use super::{pointer, white};
 use crate::handle::Handle;
 use crate::screen::{is_compatible, Monitor};
-use oddsnap_core::canvas::make_opaque;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
-use oddsnap_core::light::is_black;
+use oddsnap_core::light::{is_black, is_black_part};
 use oddsnap_core::look::{Color, Look, Style};
 use oddsnap_recording::windows::screen::{can_read_windows, read_monitor};
 use std::ptr::{null, null_mut};
@@ -126,7 +125,10 @@ fn copy_part(picture: &[u32], place: Rect, to: &mut [u32], area: Rect, part: Rec
 }
 
 pub fn grab_quickly(area: Rect, pointer: bool) -> Result<Image, String> {
-    let Some(mut pixels) = copy_from_screen(area).filter(|_| !is_compatible()) else { return grab(area, pointer) };
+    if is_compatible() {
+        return grab(area, pointer);
+    }
+    let Some(mut pixels) = copy_from_screen(area) else { return grab(area, pointer) };
     let (full, is_ordinary) = front_window();
     for monitor in monitors() {
         let part = monitor.area.intersect(area);
@@ -135,21 +137,19 @@ pub fn grab_quickly(area: Rect, pointer: bool) -> Result<Image, String> {
         }
         // A plain copy has wrong colors with HDR, and misses some games that have the screen to themselves.
         let misses_game = || {
-            let mut own = Vec::new();
-            let shown = if part == area {
-                &pixels
-            } else {
-                own.resize(part.w as usize * part.h as usize, 0);
-                copy_part(&pixels, area, &mut own, part, part);
-                &own
-            };
-            is_black(shown, part.w as usize) || !is_ordinary && may_have_game()
+            let stride = area.w as usize;
+            let start = (part.y - area.y) as usize * stride + (part.x - area.x) as usize;
+            is_black_part(&pixels[start..], stride, part.w as usize, part.h as usize) || !is_ordinary && may_have_game()
         };
         let is_wrong = info_of(monitor.id as usize as HMONITOR).is_some_and(|info| white::mixes_light(&info.szDevice));
         if is_wrong || full.intersect(monitor.area) == monitor.area && misses_game() {
             let better = grab_monitor(&mut CARD.lock().unwrap_or_else(PoisonError::into_inner), &monitor);
             if let Some(better) = better {
-                copy_part(&better, monitor.area, &mut pixels, area, part);
+                if monitor.area == area {
+                    pixels = better;
+                } else {
+                    copy_part(&better, monitor.area, &mut pixels, area, part);
+                }
             }
         }
     }
@@ -211,9 +211,7 @@ fn copy_from_screen(area: Rect) -> Option<Vec<u32>> {
         ReleaseDC(null_mut(), screen);
         copied != 0
     };
-    let mut pixels = picture.pixels().to_vec();
-    make_opaque(&mut pixels);
-    copied.then_some(pixels)
+    copied.then(|| picture.pixels().iter().map(|pixel| pixel | 0xFF00_0000).collect())
 }
 
 pub fn grab_window(window: Handle) -> Result<Image, String> {
