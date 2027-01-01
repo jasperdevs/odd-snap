@@ -115,7 +115,7 @@ where
         self.pane.draw(&mut self.window, reaction.redraw);
         // After drawing in another window it starts anew, so mostly it only goes on.
         self.times += 1;
-        if self.times % 4 != 0 {
+        if !self.times.is_multiple_of(4) {
             return reaction.want;
         }
         let mut all = vec![0; self.window.len()];

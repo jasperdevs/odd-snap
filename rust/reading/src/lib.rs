@@ -156,7 +156,7 @@ pub fn draw(code: &Code) -> Option<Image> {
         BarcodeFormat::CODE_93 => &Code93Writer,
         BarcodeFormat::CODABAR => &CodaBarWriter,
         BarcodeFormat::ITF => &ITFWriter,
-        BarcodeFormat::EAN_13 => &EAN13Writer::default(),
+        BarcodeFormat::EAN_13 => &EAN13Writer,
         BarcodeFormat::EAN_8 => &EAN8Writer,
         BarcodeFormat::UPC_A => &UPCAWriter::default(),
         BarcodeFormat::UPC_E => &UPCEWriter,

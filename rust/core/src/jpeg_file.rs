@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn strips_hold_the_same_as_one_piece() {
         for (width, height) in [(50, 40), (500, 129), (333, 1030), (9000, 300)] {
-            let pixels: Vec<u32> = (0..width * height).map(|i: i32| 0xFF00_0000 | (i.wrapping_mul(7919) as u32 >> 3 & 0x1F1F1F) + (i % width / 7) as u32 * 0x01_0301).collect();
+            let pixels: Vec<u32> = (0..width * height).map(|i: i32| 0xFF00_0000 | ((i.wrapping_mul(7919) as u32 >> 3 & 0x1F1F1F) + (i % width / 7) as u32 * 0x01_0301)).collect();
             for quality in [70, 85, 92] {
                 let mut plain = Vec::new();
                 let rgb: Vec<u8> = pixels.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();

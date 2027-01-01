@@ -180,8 +180,6 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
     let (class, title) = (wide("OddSnapSurface"), wide(&title));
     let in_captures = start.in_captures;
     let is_cover = start.kind == Kind::Cover;
-    // Such as the bar of a capture that is still coming.
-    let is_early = start.is_click_through && in_captures == InCaptures::Never;
     // SAFETY: the texts live until the window is made. It owns the box, which is freed when it is gone.
     let window = unsafe {
         let module = GetModuleHandleW(null());
@@ -240,7 +238,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
         if !owner.is_null() {
             EnableWindow(owner, 0);
         }
-        if is_cover || is_early {
+        if is_cover {
             cover::no_transitions(window);
         }
         if has_title {

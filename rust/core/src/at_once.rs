@@ -46,7 +46,7 @@ pub fn each<T: Send>(count: usize, threads: usize, work: impl Fn(usize) -> T + S
 /// Gives the rows of a picture to several threads, a part to each: the number of its first row, and its pixels. `width`
 /// is how many values a row has.
 pub fn rows<T: Send>(pixels: &mut [T], width: usize, threads: usize, work: impl Fn(usize, &mut [T]) + Sync) {
-    let height = if width == 0 { 0 } else { pixels.len() / width };
+    let height = pixels.len().checked_div(width).unwrap_or(0);
     let threads = threads.min(height);
     if threads <= 1 {
         return work(0, pixels);

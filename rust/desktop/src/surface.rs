@@ -5,6 +5,7 @@ use crate::system::surface as system;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::look::{Color, Look};
 use oddsnap_core::readable::Readable;
+use oddsnap_core::region::Region;
 use oddsnap_drawing::Modifiers;
 use oddsnap_editor::{Cursor, MouseButton};
 use std::path::PathBuf;
@@ -134,6 +135,22 @@ pub fn get_ready(window: Handle, area: Rect) {
 /// one, all at once when the system can. Before `show` it is what is seen first, so it never flashes empty.
 pub fn draw(window: Handle, pixels: &[u32], size: (i32, i32), part: Rect) {
     system::draw(window, pixels, size, part);
+}
+
+/// The same when only these parts changed: a few lines far from each other are much less than the area around them.
+pub fn draw_parts(window: Handle, pixels: &[u32], size: (i32, i32), parts: &Region) {
+    /// More of them take longer than what is between them.
+    const MOST: usize = 24;
+    let around = parts.bounds();
+    let in_all: i64 = parts.parts().iter().map(|part| i64::from(part.w) * i64::from(part.h)).sum();
+    // The Mac always gets a whole picture.
+    if cfg!(target_os = "macos") || parts.parts().len() > MOST || in_all * 2 > i64::from(around.w) * i64::from(around.h) {
+        if !around.is_empty() {
+            draw(window, pixels, size, around);
+        }
+        return;
+    }
+    parts.parts().iter().for_each(|part| draw(window, pixels, size, *part));
 }
 
 /// `Input::Draw` comes once, after the input that waits already and not more often than the monitor shows pictures. So many

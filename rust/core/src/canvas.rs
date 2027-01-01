@@ -289,7 +289,7 @@ mod tests {
         for alpha in 0..=255 {
             for over in [0u8, 1, 77, 128, 254, 255] {
                 let color = Color { r: over, g: 255 - over, b: over / 2, a: alpha };
-                let under: Vec<u32> = (0..256).map(|v| 0xFF00_0000 | v << 16 | (255 - v) << 8 | v * 7 % 256).collect();
+                let under: Vec<u32> = (0..256).map(|v| 0xFF00_0000 | v << 16 | (255 - v) << 8 | (v * 7 % 256)).collect();
                 let mut row = under.clone();
                 mix_row(&mut row, number(color), u32::from(alpha));
                 assert!(row.iter().zip(under).all(|(row, under)| *row == mix(under, color, 255)), "{color:?}");

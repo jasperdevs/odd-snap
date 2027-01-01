@@ -1,17 +1,15 @@
 //! The window of the capture screen. It is made once and stays hidden between captures, because making a window takes
 //! longer than showing one.
 
-use super::{fonts, now, Float};
+use super::{fonts, now};
 use oddsnap_core::bar::Bar;
-use oddsnap_core::canvas::Canvas;
 use oddsnap_core::capture::{CaptureScreen, Named, Options, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
 use oddsnap_core::image::Image;
 use oddsnap_core::prompt::Prompt;
-use oddsnap_core::look::{Color, Look};
 use oddsnap_core::settings::Settings;
-use oddsnap_core::tools::{arrange, Kind as ToolKind, ALL, PINNED};
+use oddsnap_core::tools::{arrange, PINNED};
 use oddsnap_desktop::screen::{self, Monitor};
 use oddsnap_desktop::surface::{self, InCaptures, Input, Kind};
 use oddsnap_desktop::{caught, clipboard, events, input, shortcuts, window_list, Handle, NO_WINDOW};
@@ -97,22 +95,6 @@ pub fn was_escape_pressed() -> bool {
     input::was_pressed(ESCAPE)
 }
 
-/// The bar without what is behind it. `room` is any memory as large as the screen, `width` pixels wide.
-fn bar_alone(bar: &Bar, look: &Look, tool: &str, color: Color, room: &mut [u32], width: i32, icons: &mut IconCache) -> Image {
-    let (place, height) = (bar.area, room.len() as i32 / width);
-    let mut on = |under: u32| {
-        let rows = place.y as usize * width as usize..place.bottom() as usize * width as usize;
-        room[rows.clone()].fill(under);
-        bar.draw(&mut Canvas::new(room, width, height, place), icons, look, tool, None, color);
-        let row = |row: &[u32]| row[place.x as usize..place.right() as usize].to_vec();
-        room[rows].chunks_exact(width as usize).flat_map(row).collect::<Vec<u32>>()
-    };
-    let (on_black, on_white) = (on(0xFF00_0000), on(0xFFFF_FFFF));
-    // The difference between the two says how solid it is.
-    let alone = |(black, white): (u32, u32)| (255 - ((white >> 8 & 255).saturating_sub(black >> 8 & 255))) << 24 | black & 0xFF_FFFF;
-    Image { pixels: on_black.into_iter().zip(on_white).map(alone).collect(), width: place.w, height: place.h }
-}
-
 /// How a capture starts, with texts in the language of the user.
 pub struct Start<'a> {
     pub tool: &'a str,
@@ -180,19 +162,12 @@ impl Overlay {
         STATE.with_borrow_mut(|s| if let Some(s) = s.as_mut().filter(|s| s.spare.len() != length) { s.spare = new_memory(length) });
     }
 
-    /// Shows the frozen picture with the bar on it. Where the system can leave windows out of pictures of the screen, the bar
-    /// is there while that one is still coming. The bar is on the monitor with the pointer. `frozen` waits
+    /// Shows the frozen picture with the bar on it, both at once. The bar is on the monitor with the pointer. `frozen` waits
     /// for the picture and is asked as late as possible. False without one, or when it is not that of the area.
     pub fn open(&self, monitor: &Monitor, area: Rect, frozen: impl FnOnce() -> Option<Image>, settings: &Settings, start: Start) -> bool {
         if area.is_empty() {
             return false;
         }
-        let mut shown = STATE.with_borrow_mut(|s| std::mem::take(&mut s.as_mut().unwrap().spare));
-        if shown.len() != area.w as usize * area.h as usize {
-            shown = new_memory(area.w as usize * area.h as usize);
-        }
-        // The window comes above everything, which a game can take badly before its picture is there.
-        let is_early = !screen::is_full(area);
         let look = screen::look(monitor.scale * settings.ui_scale);
         let work = Rect::new(monitor.work.x - area.x, monitor.work.y - area.y, monitor.work.w, monitor.work.h);
         let tools = arrange(settings.tool_order.as_deref(), settings.enabled_tools.as_deref());
@@ -213,21 +188,11 @@ impl Overlay {
             origin: Point { x: area.x, y: area.y },
             right_to_left: start.right_to_left,
         };
-        let bar = Bar::new(&tools, &pinned, work, settings.side, &look);
-        // The names of the fonts are not needed for this, and asking for them takes time.
-        let color = Choices::read(&(start.settings)(), &[]).style.color;
-        let has_bar = options.prompt.is_none() && !bar.area.is_empty() && bar.area.intersect(Rect::new(0, 0, area.w, area.h)) == bar.area;
-        let bar_first = (is_early && has_bar && surface::can_leave_out()).then(|| {
-            let tool = ALL.iter().find(|tool| tool.id == start.tool && tool.kind != ToolKind::Action).map_or("rect", |tool| tool.id);
-            let alone = STATE.with_borrow_mut(|s| bar_alone(&bar, &look, tool, color, &mut shown, area.w, &mut s.as_mut().unwrap().icons));
-            Float::picture(Point { x: area.x + bar.area.x, y: area.y + bar.area.y }, &alone, InCaptures::Never)
-        });
-        if is_early {
-            surface::get_ready(self.window, area);
-        }
-        let mut capture = CaptureScreen::new(area.w, area.h, bar, look, options, fonts());
+        let mut capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, settings.side, &look), look, options, fonts());
         capture.set_names(start.names);
         let (all_settings, words, ui_scale) = (start.settings, start.words, settings.ui_scale);
+        // The names of the fonts are not needed for this, and asking for them takes time.
+        let color = Choices::read(&all_settings(), &[]).style.color;
         let make = move || {
             let settings = all_settings();
             let families = fonts().borrow_mut().families();
@@ -241,11 +206,13 @@ impl Overlay {
                 words: words.clone(),
             }
         };
-        // Those that are there now are in the picture.
-        let early_windows = (is_early && settings.detect_windows).then(|| window_list::all(area, self.window));
-        let frozen = frozen().filter(|frozen| (frozen.width, frozen.height) == (area.w, area.h));
-        let Some(frozen) = frozen else {
-            surface::hide(self.window);
+        // While the picture is still coming, where it does. This window is not made ready then: both would wait for the card.
+        let early_windows = (cfg!(windows) && settings.detect_windows).then(|| window_list::all(area, self.window));
+        let mut shown = STATE.with_borrow_mut(|s| std::mem::take(&mut s.as_mut().unwrap().spare));
+        if shown.len() != area.w as usize * area.h as usize {
+            shown = new_memory(area.w as usize * area.h as usize);
+        }
+        let Some(frozen) = frozen().filter(|frozen| (frozen.width, frozen.height) == (area.w, area.h)) else {
             STATE.with_borrow_mut(|s| s.as_mut().unwrap().spare = shown);
             return false;
         };
@@ -262,9 +229,7 @@ impl Overlay {
 
         let is_wanted = !was_escape_pressed();
         if is_wanted {
-            if !is_early {
-                surface::get_ready(self.window, area);
-            }
+            surface::get_ready(self.window, area);
             surface::draw(self.window, &shown, (area.w, area.h), all);
             surface::set_cursor(self.window, Some(capture.cursor()));
             surface::set_readable(self.window, capture.readable());
@@ -280,7 +245,6 @@ impl Overlay {
             return true;
         }
         surface::show(self.window, true);
-        drop(bar_first);
         // On a slow computer a second click is heard only now, however long ago it was.
         CLICKED.set(CLICKED.get().filter(|(when, _)| when.elapsed() < LONGEST_START).map(|(_, at)| (Instant::now(), at)));
         // Also while another program has the keyboard. Windows is asked in another way.
@@ -312,7 +276,7 @@ fn handle(act: impl FnOnce(&mut CaptureBoard) -> Step) -> bool {
             let step = act(&mut open.capture);
             if !step.redraw.is_empty() {
                 open.capture.draw(&mut open.shown, &mut s.icons, step.redraw);
-                surface::draw(window, &open.shown, (open.area.w, open.area.h), step.redraw);
+                surface::draw_parts(window, &open.shown, (open.area.w, open.area.h), open.capture.drawn());
             }
             let caret = open.capture.caret_area();
             let caret = (std::mem::replace(&mut open.caret, caret) != caret).then_some(caret);
