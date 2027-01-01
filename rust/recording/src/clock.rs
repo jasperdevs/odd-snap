@@ -62,12 +62,14 @@ impl Pause {
 
     /// A start for `active`, for a recording that begins now. A pause before that does not count any more.
     pub fn start(&self) -> Duration {
-        self.clock.now().saturating_sub(self.total())
+        // Reading the clock twice during a pause can put the counter just before the second it stopped on.
+        let state = self.state.lock().unwrap();
+        state.0.unwrap_or_else(|| self.clock.now()).saturating_sub(state.1)
     }
 
     /// Recorded time since `start`.
     pub fn active(&self, start: Duration) -> Duration {
-        self.clock.now().saturating_sub(start + self.total())
+        self.start().saturating_sub(start)
     }
 
     /// `meanwhile` runs ten times a second during a pause.
@@ -119,6 +121,29 @@ impl Clock for TestClock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_paused_clock_stays_exactly_on_the_second() {
+        struct Ticking(TestClock);
+        impl Clock for Ticking {
+            fn now(&self) -> Duration {
+                let now = self.0.now();
+                self.0.sleep(Duration::from_millis(1));
+                now
+            }
+            fn sleep(&self, time: Duration) {
+                self.0.sleep(time);
+            }
+        }
+        let clock = Arc::new(Ticking(TestClock::default()));
+        let pause = Pause::new(clock.clone());
+        let start = pause.start();
+        clock.sleep(Duration::from_millis(999));
+        pause.set(true);
+        clock.sleep(Duration::from_secs(2));
+        assert_eq!(pause.active(start), Duration::from_secs(1));
+        assert_eq!(pause.start(), start + Duration::from_secs(1));
+    }
 
     #[test]
     fn paused_time_does_not_count() {

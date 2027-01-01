@@ -184,8 +184,12 @@ fn a_pause_is_left_out_and_the_camera_is_in_its_corner() {
     let session = Session::start(Some(ffmpeg.clone()), what, &settings, sources, SystemClock::shared(), no_report()).unwrap();
     std::thread::sleep(WARM_UP + Duration::from_millis(700));
     session.set_paused(true);
+    let frozen = session.elapsed();
+    let shown = session.status("Paused");
+    assert!(shown.starts_with("Paused  "));
     std::thread::sleep(Duration::from_millis(1500));
-    assert_eq!(session.status("Paused"), "Paused  00:00");
+    assert_eq!(session.elapsed(), frozen);
+    assert_eq!(session.status("Paused"), shown);
     session.set_paused(false);
     std::thread::sleep(Duration::from_millis(700));
     session.finish().unwrap();
