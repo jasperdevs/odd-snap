@@ -97,6 +97,12 @@ fn times(header: &[u8]) -> Option<(u64, u64)> {
     Some((number(header.get(scale)?), number(header.get(length)?)))
 }
 
+/// How many pictures or pieces of sound there are, and how long they take together.
+fn samples(list: &[u8]) -> (u64, u64) {
+    let entries = list.chunks_exact(8).map(|entry| (number(&entry[..4]), number(&entry[4..])));
+    entries.fold((0, 0), |(count, all), (more, length)| (count + more, all + more * length))
+}
+
 fn mp4(movie: &[u8]) -> Option<RecordingInfo> {
     // Still in pieces: the lengths are all over the file.
     if find(movie, &[b"mvex"]).is_some() {
@@ -106,6 +112,11 @@ fn mp4(movie: &[u8]) -> Option<RecordingInfo> {
     for (_, track) in boxes(movie).filter(|(name, _)| name == b"trak") {
         let kind = find(track, &[b"mdia", b"hdlr"])?.get(8..12)?;
         let (scale, mut length) = times(find(track, &[b"mdia", b"mdhd"])?)?;
+        // After a cut, the header can count the time of pictures that are not there any more.
+        let (count, all) = samples(find(track, &[b"mdia", b"minf", b"stbl", b"stts"])?.get(8..)?);
+        if all > 0 {
+            length = length.min(all);
+        }
         // Sound begins with a little that is not played. The times of the movie itself are wrong after a cut.
         if let Some(edits) = find(track, &[b"edts", b"elst"]) {
             if edits.first() != Some(&0) || number(edits.get(4..8)?) != 1 || edits.get(12..16)? == [0xFF; 4] {
@@ -124,12 +135,7 @@ fn mp4(movie: &[u8]) -> Option<RecordingInfo> {
                 let table = find(track, &[b"mdia", b"minf", b"stbl"])?;
                 let (_, look) = boxes(find(table, &[b"stsd"])?.get(8..)?).next()?;
                 info.size = Size::new(number(look.get(24..26)?) as i32, number(look.get(26..28)?) as i32);
-                let (mut count, mut length) = (0, 0);
-                for entry in find(table, &[b"stts"])?.get(8..)?.chunks_exact(8) {
-                    count += number(&entry[..4]);
-                    length += number(&entry[..4]) * number(&entry[4..]);
-                }
-                info.fps = two_digits(count as f64 * scale as f64 / length.max(1) as f64);
+                info.fps = two_digits(count as f64 * scale as f64 / all.max(1) as f64);
             }
             _ => {}
         }
@@ -215,6 +221,24 @@ mod tests {
                 let (quick, asked) = (quickly(&path).unwrap(), crate::export::ask(&ffmpeg, &path).unwrap());
                 assert!(quick.duration.abs_diff(asked.duration) <= Duration::from_millis(10), "{ending} {more} {quick:?} {asked:?}");
                 assert_eq!(RecordingInfo { duration: asked.duration, ..quick }, asked, "{ending} {more}");
+            }
+        }
+    }
+
+    /// The last pictures of such a file are shown later than others that come after them and are gone.
+    #[test]
+    fn a_cut_without_making_it_again_is_as_long_as_ffmpeg_says() {
+        let Some(ffmpeg) = ffmpeg::tests::installed() else { return };
+        let folder = crate::Folder::new("oddsnap_test_").unwrap();
+        let (whole, cut) = (folder.0.join("whole.mp4"), folder.0.join("cut.mp4"));
+        for more in ["-c:a aac", "-an"] {
+            let make = Args::new(&format!("-y -f lavfi -i testsrc2=size=320x180:rate=20:duration=3 -f lavfi -i sine=duration=3 -pix_fmt yuv420p -bf 3 {more}")).one(&whole);
+            run_quietly(&ffmpeg, &make, None, &Default::default(), |_| ()).unwrap();
+            for tenths in 5..20 {
+                let length = Duration::from_millis(tenths * 100);
+                crate::trim::trim(&ffmpeg, &whole, &cut, Duration::ZERO, length, &Default::default()).unwrap();
+                let (quick, asked) = (quickly(&cut).unwrap(), crate::export::ask(&ffmpeg, &cut).unwrap());
+                assert!(quick.duration.abs_diff(asked.duration) <= Duration::from_millis(10), "{more} {length:?} {quick:?} {asked:?}");
             }
         }
     }
