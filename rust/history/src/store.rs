@@ -5,7 +5,7 @@ use crate::files::CaptureFiles;
 use crate::moment::Moment;
 use crate::Error;
 use rusqlite::types::ValueRef;
-use rusqlite::{params, Connection, Row, Transaction, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 use std::collections::HashSet;
 use std::path::Path;
 use std::time::Duration;
@@ -146,6 +146,7 @@ pub(crate) fn load(database: &Path, stickers: &str) -> Result<Loaded, Error> {
 
     let mut loaded = Loaded { entries: vec![], notes: Default::default(), gone: vec![], corrected: vec![] };
     let mut files = CaptureFiles::new(saved.iter().map(|entry| entry.path.as_str()));
+    loaded.entries.reserve(saved.len());
     for mut entry in saved {
         if files.is_deleted(&entry.path) || !is_supported(&entry.path) {
             loaded.gone.push(entry.path);
@@ -256,9 +257,30 @@ fn remove_search_text(transaction: &Transaction) -> rusqlite::Result<usize> {
     if tables < 2 {
         return Ok(0);
     }
-    let removed = transaction.execute("DELETE FROM image_search_records WHERE filePath NOT IN (SELECT file_path FROM history_entries);", [])?;
-    if removed > 0 {
-        transaction.execute("DELETE FROM image_search_fts WHERE filePath NOT IN (SELECT file_path FROM history_entries);", [])?;
+    const GONE: &str = "filePath NOT IN (SELECT file_path FROM history_entries)";
+    let gone = transaction
+        .prepare(&format!("SELECT rowid, filePath FROM image_search_records WHERE {GONE};"))?
+        .query_map([], |row| Ok((row.get(0)?, text(row, 1)?)))?
+        .collect::<rusqlite::Result<Vec<(i64, String)>>>()?;
+    if gone.is_empty() {
+        return Ok(0);
     }
-    Ok(removed)
+    for (row, path) in &gone {
+        if !remove_from_text_index(transaction, *row, path)? {
+            transaction.execute(&format!("DELETE FROM image_search_fts WHERE {GONE};"), [])?;
+            break;
+        }
+    }
+    transaction.execute(&format!("DELETE FROM image_search_records WHERE {GONE};"), [])
+}
+
+/// The text index has no key for the path, so looking for one reads all of it. What this app writes has the same row
+/// there as in the records. False when something else is in that row: then it has to be looked for.
+pub(crate) fn remove_from_text_index(transaction: &Transaction, row: i64, path: &str) -> rusqlite::Result<bool> {
+    let found = transaction.prepare_cached("SELECT filePath FROM image_search_fts WHERE rowid = ?1;")?.query_row([row], |row| text(row, 0)).optional()?;
+    if found.as_deref() != Some(path) {
+        return Ok(false);
+    }
+    transaction.prepare_cached("DELETE FROM image_search_fts WHERE rowid = ?1;")?.execute([row])?;
+    Ok(true)
 }

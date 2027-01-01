@@ -2,11 +2,12 @@
 
 use crate::entry::{Entry, Kind};
 use crate::files::{facts, CaptureFiles};
-use crate::matching::{index_query, normalize, phrase_query, score, KnownWord};
+use crate::matching::{has_similar, index_query, normalize, phrase_query, score, KnownWord};
 use crate::moment::{minutes, utc_ticks, Moment};
 use crate::paths::{self, key};
 use crate::store::{self, number, text};
 use crate::{lock, repair, Error, Log};
+use rusqlite::types::ValueRef;
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -47,8 +48,11 @@ const CREATE_INDEX: &str = "
     );";
 
 const FILL_INDEX: &str = "
-    INSERT INTO image_search_fts(filePath, fileName, ocrText)
-        SELECT filePath, fileName, ocrText FROM image_search_records;";
+    INSERT INTO image_search_fts(rowid, filePath, fileName, ocrText)
+        SELECT rowid, filePath, fileName, ocrText FROM image_search_records;";
+
+/// Nobody types a longer word.
+const SHORT_ENOUGH: &str = "length(term) < 32";
 
 /// Where to look for the words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -274,9 +278,16 @@ impl SearchIndex {
                 record.next_try = utc_ticks(now) + minutes([2, 10, 30][before.clamp(0, 2) as usize]);
             }
         }
-        self.noting_damage(write_record(&self.database, &record, text, now))?;
+        let before = self.noting_damage(write_record(&self.database, &record, text, now))?;
         state.records.insert(key(path), record);
+        let version = state.version;
         state.version += 1;
+        // Reading all of them again for the next search takes much longer than counting the new ones.
+        if let Some((_, mut words)) = state.words.take().filter(|(known, _)| *known == version) {
+            if count_words(&mut words, before.as_ref().map(|(name, text)| (&**name, &**text)), (paths::stem(path), text)).unwrap_or(false) {
+                state.words = Some((state.version, words));
+            }
+        }
         Ok(())
     }
 
@@ -314,33 +325,45 @@ impl SearchIndex {
             .iter()
             .filter_map(|entry| Some((scores.as_ref().map_or(Some(0), |scores| scores.get(&key(&entry.path)).copied())?, entry)))
             .collect();
-        found.sort_by_key(|(score, entry)| std::cmp::Reverse((*score, entry.captured_at.utc_ticks(0))));
+        found.sort_by_cached_key(|(score, entry)| std::cmp::Reverse((*score, entry.captured_at.utc_ticks(0))));
         Ok(found.into_iter().map(|(_, entry)| entry.clone()).collect())
     }
 
     fn scores(&self, query: &str, sources: Sources, exact: bool) -> Result<HashMap<String, i32>, Error> {
-        let connection = store::open(&self.database)?;
         // Which pictures have the words next to each other, in this order. The index knows that: reading the whole text
         // of every match took three times as long as the search itself.
-        let mut together = HashSet::new();
-        if sources.text {
-            let find = || -> rusqlite::Result<HashSet<String>> {
+        let together = || {
+            let find = || -> Result<HashSet<String>, Error> {
+                let connection = store::open(&self.database)?;
                 let mut statement = connection.prepare("SELECT filePath FROM image_search_fts WHERE image_search_fts MATCH ?1 LIMIT 5000;")?;
-                let paths = statement.query_map([phrase_query(query, exact)], |row| Ok(key(&text(row, 0)?)))?.collect();
-                paths
+                let paths = statement.query_map([phrase_query(query, exact)], |row| Ok(key(&text(row, 0)?)))?.collect::<rusqlite::Result<_>>()?;
+                Ok(paths)
             };
-            match find() {
-                Ok(paths) => together = paths,
-                // Then the order is only what the index makes of it.
-                Err(error) => (self.log)(&format!("history.search-phrase: {error}")),
-            }
-        }
+            // After an error the order is only what the index makes of it.
+            find().unwrap_or_else(|error| {
+                (self.log)(&format!("history.search-phrase: {error}"));
+                HashSet::new()
+            })
+        };
+        // At the same time, because someone is typing.
+        std::thread::scope(|scope| {
+            let together = sources.text.then(|| scope.spawn(together));
+            let mut found = self.ranked(query, sources, exact)?;
+            let together = together.map(|thread| thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))).unwrap_or_default();
+            found.iter_mut().filter(|(path, _)| together.contains(*path)).for_each(|(_, points)| *points += 650);
+            Ok(found)
+        })
+    }
 
+    fn ranked(&self, query: &str, sources: Sources, exact: bool) -> Result<HashMap<String, i32>, Error> {
+        let connection = store::open(&self.database)?;
         let mut statement = connection.prepare(
             "SELECT filePath, fileName, bm25(image_search_fts, 2.0, 1.2) AS rank
              FROM image_search_fts WHERE image_search_fts MATCH ?1 ORDER BY rank LIMIT 5000;",
         )?;
-        let mut rows = statement.query([index_query(query, sources, exact, &self.words(&connection)?)])?;
+        // Shorter ones are only looked for as they are typed.
+        let words = if exact || !query.split(' ').any(has_similar) { Arc::default() } else { self.words(&connection)? };
+        let mut rows = statement.query([index_query(query, sources, exact, &words)])?;
         let mut scores = HashMap::new();
         while let Some(row) = rows.next()? {
             let path = key(&text(row, 0)?);
@@ -350,9 +373,6 @@ impl SearchIndex {
             let mut points = 1 + (-rank * factor).round_ties_even().clamp(0.0, most) as i32;
             if sources.name {
                 points += score(query, "", &normalize(&text(row, 1)?), exact);
-            }
-            if together.contains(&path) {
-                points += 650;
             }
             scores.insert(path, points);
         }
@@ -369,7 +389,7 @@ impl SearchIndex {
             }
         };
         connection.execute_batch("CREATE VIRTUAL TABLE IF NOT EXISTS temp.image_search_words USING fts5vocab('main', 'image_search_fts', 'row');")?;
-        let mut statement = connection.prepare("SELECT term, doc FROM temp.image_search_words WHERE length(term) < 32;")?;
+        let mut statement = connection.prepare(&format!("SELECT term, doc FROM temp.image_search_words WHERE {SHORT_ENOUGH};"))?;
         let words = statement.query_map([], |row| Ok(KnownWord::new(text(row, 0)?, number(row, 1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
         let words = Arc::new(words);
         lock(&self.state).words = Some((version, words.clone()));
@@ -387,6 +407,38 @@ impl SearchIndex {
         }
         result
     }
+}
+
+/// The words of one picture, split up by SQLite itself so they are the same as in the index.
+fn words_of((name, text): (&str, &str)) -> rusqlite::Result<Vec<String>> {
+    let connection = Connection::open_in_memory()?;
+    connection.execute_batch(
+        "CREATE VIRTUAL TABLE one USING fts5(fileName, ocrText, content = '', tokenize = 'unicode61');
+         CREATE VIRTUAL TABLE words USING fts5vocab('one', 'row');",
+    )?;
+    connection.execute("INSERT INTO one(rowid, fileName, ocrText) VALUES(1, ?1, ?2);", [name, text])?;
+    let mut statement = connection.prepare(&format!("SELECT term FROM words WHERE {SHORT_ENOUGH};"))?;
+    let words = statement.query_map([], |row| store::text(row, 0))?.collect();
+    words
+}
+
+/// Counts a picture that was read, and what was known of it before. False when that does not fit.
+fn count_words(known: &mut Arc<Vec<KnownWord>>, before: Option<(&str, &str)>, now: (&str, &str)) -> rusqlite::Result<bool> {
+    let (old, new) = (before.map_or(Ok(vec![]), words_of)?, words_of(now)?);
+    let known = Arc::make_mut(known);
+    for word in old {
+        // In the order of the index.
+        let Ok(i) = known.binary_search_by(|other| other.text.as_bytes().cmp(word.as_bytes())) else { return Ok(false) };
+        known[i].pictures -= 1;
+    }
+    for word in new {
+        match known.binary_search_by(|other| other.text.as_bytes().cmp(word.as_bytes())) {
+            Ok(i) => known[i].pictures += 1,
+            Err(i) => known.insert(i, KnownWord::new(word, 1)),
+        }
+    }
+    known.retain(|word| word.pictures > 0);
+    Ok(true)
 }
 
 /// Makes the tables of an earlier version again from the text they hold, so no picture has to be read again. All or
@@ -426,14 +478,15 @@ fn update(connection: &mut Connection) -> Result<(), Error> {
 
 fn read_records(connection: &Connection) -> Result<HashMap<String, Record>, Error> {
     let mut statement = connection.prepare(
-        "SELECT filePath, trim(ocrText) <> '', indexedAt, ocrState, ocrRetryCount, nextOcrRetryUtcTicks,
+        "SELECT filePath, ocrText, indexedAt, ocrState, ocrRetryCount, nextOcrRetryUtcTicks,
                 fileLengthBytes, lastWriteTimeUtcTicks, ocrLanguageTag, ocrEngineId, ocrCompleted, lastError
          FROM image_search_records;",
     )?;
     let records = statement.query_map([], |row| {
         let path = text(row, 0)?;
         let record = Record {
-            has_text: number(row, 1)? != 0,
+            // Looked at where it is: together the texts are tens of megabytes.
+            has_text: !matches!(row.get_ref(1)?, ValueRef::Null) && row.get_ref(1)?.as_bytes().map_or(true, |text| text.iter().any(|c| *c != b' ')),
             read_at: Moment::parse(&text(row, 2)?),
             state: ReadState::from_number(number(row, 3)?),
             tries: number(row, 4)?,
@@ -451,13 +504,15 @@ fn read_records(connection: &Connection) -> Result<HashMap<String, Record>, Erro
     Ok(records.collect::<rusqlite::Result<_>>()?)
 }
 
-fn write_record(database: &Path, record: &Record, text: &str, now: SystemTime) -> Result<(), Error> {
+/// Gives the name and text that were there before.
+fn write_record(database: &Path, record: &Record, text: &str, now: SystemTime) -> Result<Option<(String, String)>, Error> {
     let mut connection = store::open(database)?;
     let transaction = store::begin(&mut connection)?;
     let name = paths::stem(&record.path);
     // Finding a row in the text index by its path reads all of it. A new picture has none, and the path is a key in the
     // other table.
-    let is_known = transaction.query_row("SELECT 1 FROM image_search_records WHERE filePath = ?1;", [&record.path], |_| Ok(())).optional()?.is_some();
+    let find = "SELECT rowid, fileName, ocrText FROM image_search_records WHERE filePath = ?1;";
+    let (known, before) = transaction.query_row(find, [&record.path], |row| Ok((row.get::<_, i64>(0)?, (store::text(row, 1)?, store::text(row, 2)?)))).optional()?.unzip();
     transaction.execute(
         "INSERT INTO image_search_records(filePath, fileName, ocrText, indexedAt, ocrState, ocrRetryCount, nextOcrRetryUtcTicks,
              fileLengthBytes, lastWriteTimeUtcTicks, ocrLanguageTag, ocrEngineId, ocrCompleted, lastError)
@@ -480,9 +535,83 @@ fn write_record(database: &Path, record: &Record, text: &str, now: SystemTime) -
             record.size, record.written, record.language, record.engine, record.completed, record.last_error
         ],
     )?;
-    if is_known {
-        transaction.execute("DELETE FROM image_search_fts WHERE filePath = ?1;", [&record.path])?;
+    let row = match known {
+        Some(row) => {
+            if !store::remove_from_text_index(&transaction, row, &record.path)? {
+                transaction.execute("DELETE FROM image_search_fts WHERE filePath = ?1;", [&record.path])?;
+            }
+            row
+        }
+        None => transaction.last_insert_rowid(),
+    };
+    // The same row, so it is found the next time. When another app put something else there, any row will do.
+    let is_taken = transaction.query_row("SELECT 1 FROM image_search_fts WHERE rowid = ?1;", [row], |_| Ok(())).optional()?.is_some();
+    transaction.execute(
+        "INSERT INTO image_search_fts(rowid, filePath, fileName, ocrText) VALUES(?1, ?2, ?3, ?4);",
+        params![(!is_taken).then_some(row), record.path, name, text],
+    )?;
+    transaction.commit()?;
+    Ok(before)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::Folder;
+
+    fn count(connection: &Connection, query: &str) -> i64 {
+        connection.query_row(query, [], |row| row.get(0)).unwrap()
     }
-    transaction.execute("INSERT INTO image_search_fts(filePath, fileName, ocrText) VALUES(?1, ?2, ?3);", [record.path.as_str(), name, text])?;
-    Ok(transaction.commit()?)
+
+    #[test]
+    fn counting_new_words_is_the_same_as_reading_all_of_them() {
+        let folder = Folder::new();
+        let database = PathBuf::from(folder.path("index.db"));
+        let index = SearchIndex::new(database.clone(), "engine", Box::new(|_| {}));
+        index.load(None).unwrap();
+        let connection = store::open(&database).unwrap();
+        let save = |name: &str, text: &str| index.save_reading(&folder.path(name), "en", Ok(text), SystemTime::now()).unwrap();
+        save("first one.png", "Hello world, hello \"ÉTÉ\" 2026 don't हिन्दी 漢字");
+        index.words(&connection).unwrap();
+        let long = "x".repeat(40);
+        for (name, text) in [("second.png", "hello again été"), ("first one.png", "world"), ("second.png", ""), ("third world.png", long.as_str()), ("first one.png", "zebra a apple world")] {
+            save(name, text);
+            let words = |index: &SearchIndex| index.words(&connection).unwrap().iter().map(|word| (word.text.clone(), word.pictures)).collect::<Vec<_>>();
+            assert!(lock(&index.state).words.is_some(), "{name}");
+            let counted = words(&index);
+            index.trim_memory();
+            assert_eq!(counted, words(&index), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_picture_is_once_in_the_text_index_whoever_wrote_it() {
+        let folder = Folder::new();
+        let database = PathBuf::from(folder.path("index.db"));
+        let index = SearchIndex::new(database.clone(), "engine", Box::new(|_| {}));
+        index.load(None).unwrap();
+        let connection = store::open(&database).unwrap();
+        let save = |name: &str, text: &str| index.save_reading(&folder.path(name), "en", Ok(text), SystemTime::now()).unwrap();
+        let apart = "SELECT COUNT(*) FROM image_search_records r LEFT JOIN image_search_fts f ON f.rowid = r.rowid WHERE f.filePath IS NOT r.filePath;";
+        for name in ["a.png", "b.png", "c.png"] {
+            save(name, "first");
+        }
+        assert_eq!(count(&connection, apart), 0);
+        // The C# app takes whatever row comes next.
+        for name in ["a.png", "b.png"] {
+            connection.execute("DELETE FROM image_search_fts WHERE filePath = ?1;", [folder.path(name)]).unwrap();
+            connection.execute("INSERT INTO image_search_fts(filePath, fileName, ocrText) VALUES(?1, 'x', 'second');", [folder.path(name)]).unwrap();
+        }
+        assert_eq!(count(&connection, apart), 2);
+        connection.execute("UPDATE image_search_fts SET rowid = 1 WHERE filePath = ?1;", [folder.path("b.png")]).unwrap();
+        for name in ["a.png", "d.png", "b.png", "a.png", "d.png"] {
+            save(name, "third");
+            let twice = "SELECT COUNT(*) - COUNT(DISTINCT filePath) FROM image_search_fts;";
+            assert_eq!(count(&connection, twice), 0, "{name}");
+        }
+        assert_eq!(count(&connection, apart), 0);
+        assert_eq!(count(&connection, "SELECT COUNT(*) FROM image_search_fts WHERE image_search_fts MATCH 'third';"), 3);
+        // None of them is in history.
+        assert_eq!(store::remove_search_text_without_capture(&database).is_err(), !connection.table_exists(None, "history_entries").unwrap());
+    }
 }

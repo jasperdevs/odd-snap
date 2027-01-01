@@ -88,6 +88,9 @@ pub(crate) fn index_query(query: &str, sources: Sources, exact: bool, known: &[K
         .split(' ')
         .filter(|word| !word.is_empty())
         .map(|word| {
+            if !has_similar(word) {
+                return format!("\"{word}\"*");
+            }
             let mut similar = misread(word, known);
             // A typo can be in a screenshot too, so one or two pictures with the word don't prove it was typed right.
             if known.iter().filter(|other| other.text.starts_with(word)).map(|other| other.pictures).sum::<i64>() < 3 {
@@ -116,12 +119,14 @@ fn fold_lookalikes(word: &str) -> String {
     word.replace("rn", "m").replace("vv", "w").replace('0', "o").replace(['1', 'i'], "l").replace('5', "s")
 }
 
+/// Whether other words are looked for too.
+pub(crate) fn has_similar(word: &str) -> bool {
+    word.chars().nth(2).is_some()
+}
+
 /// Words that look like the typed one, or start like it. They are the same word, read wrong.
 fn misread<'a>(word: &str, known: &'a [KnownWord]) -> Vec<&'a str> {
     let length = word.chars().count();
-    if length < 3 {
-        return vec![];
-    }
     // A zero with a line through it is often read as an "e". Only for numbers: "feel" is not "fool".
     let number = word.contains(char::is_numeric);
     let fold = |look: &str| if number { look.replace('e', "o") } else { look.to_owned() };
@@ -129,7 +134,7 @@ fn misread<'a>(word: &str, known: &'a [KnownWord]) -> Vec<&'a str> {
     let mut found: Vec<_> = known
         .iter()
         .filter(|other| {
-            fold(&other.look).starts_with(&look)
+            (if number { fold(&other.look).starts_with(&look) } else { other.look.starts_with(&look) })
                 && !other.text.starts_with(word)
                 // "100" is not "look", and "look" is not "100".
                 && other.text.chars().take(length).any(|c| if number { c.is_numeric() } else { c.is_alphabetic() })
@@ -146,12 +151,18 @@ fn with_typo<'a>(word: &str, known: &'a [KnownWord]) -> Vec<&'a str> {
         return vec![];
     }
     let allowed = if letters.len() >= 8 { 2 } else { 1 };
+    let (mut text, mut rows) = (Vec::new(), Default::default());
     let mut found: Vec<_> = known
         .iter()
         .filter(|other| !other.text.starts_with(word))
         .filter_map(|other| {
-            let text: Vec<_> = other.text.chars().collect();
-            let distance = if text.len() + allowed < letters.len() { return None } else { typos(&letters, &text, allowed, true) };
+            // There are at least as many bytes as letters.
+            if other.text.len() + allowed < letters.len() {
+                return None;
+            }
+            text.clear();
+            text.extend(other.text.chars());
+            let distance = if text.len() + allowed < letters.len() { return None } else { typos(&letters, &text, allowed, true, &mut rows) };
             (distance <= allowed).then(|| ((distance, text.len().abs_diff(letters.len()), std::cmp::Reverse(other.pictures)), other))
         })
         .collect();
@@ -161,12 +172,14 @@ fn with_typo<'a>(word: &str, known: &'a [KnownWord]) -> Vec<&'a str> {
 
 /// Letters added, left out, replaced or swapped with their neighbor. Stops counting past the limit. With `unfinished`
 /// it compares with the start of the second word, wherever it fits best.
-fn typos(a: &[char], b: &[char], limit: usize, unfinished: bool) -> usize {
+fn typos(a: &[char], b: &[char], limit: usize, unfinished: bool, rows: &mut [Vec<usize>; 3]) -> usize {
     // Nothing after this can be part of the best start.
     let b = if unfinished { &b[..b.len().min(a.len() + limit)] } else { b };
-    let mut before_previous = vec![0; b.len() + 1];
-    let mut previous: Vec<_> = (0..=b.len()).collect();
-    let mut current = before_previous.clone();
+    let [before_previous, previous, current] = rows;
+    for row in [&mut *before_previous, &mut *previous, &mut *current] {
+        row.clear();
+        row.extend(0..=b.len());
+    }
     for i in 1..=a.len() {
         current[0] = i;
         for j in 1..=b.len() {
@@ -179,10 +192,10 @@ fn typos(a: &[char], b: &[char], limit: usize, unfinished: bool) -> usize {
         if current.iter().all(|value| *value > limit) {
             return limit + 1;
         }
-        std::mem::swap(&mut before_previous, &mut previous);
-        std::mem::swap(&mut previous, &mut current);
+        std::mem::swap(before_previous, previous);
+        std::mem::swap(previous, current);
     }
-    if unfinished { previous.into_iter().min().unwrap_or(0) } else { previous[b.len()] }
+    if unfinished { previous.iter().copied().min().unwrap_or(0) } else { previous[b.len()] }
 }
 
 #[cfg(test)]
@@ -199,7 +212,7 @@ mod tests {
 
     #[test]
     fn counts_typos() {
-        let count = |a: &str, b: &str| typos(&a.chars().collect::<Vec<_>>(), &b.chars().collect::<Vec<_>>(), 2, false);
+        let count = |a: &str, b: &str| typos(&a.chars().collect::<Vec<_>>(), &b.chars().collect::<Vec<_>>(), 2, false, &mut Default::default());
         // Swapped letters are one typo.
         for (typed, meant, expected) in [("recipt", "receipt", 1), ("pasword", "password", 1), ("reciept", "receipt", 1), ("invoice", "invoice", 0), ("cat", "horse", 3)] {
             assert_eq!(count(typed, meant), expected, "{typed}");

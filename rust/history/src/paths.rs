@@ -5,6 +5,10 @@ use std::path::{Component, Path, PathBuf};
 
 /// The same for paths that only differ in upper and lower case, like `StringComparer.OrdinalIgnoreCase`.
 pub fn key(path: &str) -> String {
+    // Nearly all of them, and there can be thousands.
+    if path.is_ascii() {
+        return path.to_ascii_uppercase();
+    }
     let upper = |c: char| {
         let mut upper = c.to_uppercase();
         match (upper.next(), upper.next()) {
@@ -23,6 +27,9 @@ pub(crate) fn text(path: &Path) -> String {
 
 /// `Path.GetFullPath`: without `..`, and without asking the disk.
 pub(crate) fn full(path: &str) -> Option<String> {
+    if is_full(path) {
+        return Some(path.to_owned());
+    }
     let path = std::path::absolute(path).ok()?;
     if cfg!(windows) {
         return Some(text(&path));
@@ -36,6 +43,17 @@ pub(crate) fn full(path: &str) -> Option<String> {
         }
     }
     Some(text(&result))
+}
+
+/// Whether Windows would certainly leave a path as it is. Asking it about thousands takes a while.
+fn is_full(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    let is_plain = |name: &str| {
+        // Names such as "con" and "lpt1" mean something else.
+        let start = name.split(['.', ' ']).next().unwrap_or("").len();
+        start > 4 && !name.ends_with(['.', ' ']) && name.bytes().all(|c| (b' '..127).contains(&c) && !b"/:*?\"<>|$".contains(&c))
+    };
+    cfg!(windows) && bytes.len() < 250 && bytes.len() > 3 && bytes[0].is_ascii_alphabetic() && &bytes[1..3] == b":\\" && path[3..].split('\\').all(is_plain)
 }
 
 /// Names the thumbnails of a capture: SHA-1 of its full path.
@@ -128,6 +146,8 @@ mod tests {
     #[test]
     fn ignores_case_like_dotnet() {
         assert_eq!(key(r"c:\Çé\straße ı"), r"C:\ÇÉ\STRAßE ı");
+        let all: String = (0..128u8).map(char::from).collect();
+        assert_eq!(key(&all), key(&format!("{all}é")).trim_end_matches('É'));
     }
 
     #[test]
@@ -146,6 +166,21 @@ mod tests {
         assert_ne!(stable_key(r"C:\Temp\a.png"), stable_key(r"C:\Temp\b.png"));
         assert_eq!(stable_key(r"C:\Temp\a.png"), stable_key(r"C:\Temp\sub\..\a.png"));
         assert_eq!(stable_key(r"C:\Temp\a.png"), stable_key("C:/Temp/a.png"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn what_is_full_stays_as_it_is() {
+        let mut count = 0;
+        for path in [
+            r"C:\Users\someone\Pictures\oddsnap_1.png", r"c:\first folder\picture (2).PNG", r"C:\shots1\..\other", r"C:\shots1\lpt1.png", r"C:\shots1\nul", r"C:\shots1.\picture",
+            r"C:\shots1\picture ", r"C:\shots1\\picture", "C:/shots1/picture", r"C:\shots1\", r"C:shots1", r"\\server\share\picture", r"C:\", "", r"C:\shots1\CONIN$.png", r"C:\shots1\COM1 .png",
+        ] {
+            let asked = std::path::absolute(path).ok().map(|path| text(&path));
+            assert_eq!(full(path), asked, "{path}");
+            count += usize::from(is_full(path));
+        }
+        assert_eq!(count, 2);
     }
 
     #[cfg(not(windows))]

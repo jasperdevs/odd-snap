@@ -3,12 +3,14 @@
 use crate::lock;
 use crate::moment::utc_ticks;
 use crate::paths::{self, key};
+use oddsnap_core::at_once::each;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Mutex;
 
 const MANY_IN_ONE_FOLDER: usize = 8;
 const OTHERS_PER_CAPTURE: usize = 8;
+const MOST_THREADS: usize = 8;
 
 /// Folders with too many other files, and how many captures they had. Windows needs a while for even the first name in
 /// a very large one, so that is not tried every time.
@@ -42,6 +44,7 @@ impl CaptureFiles {
                 folders.entry(folder).or_default().entry(name).or_insert(path);
             }
         }
+        let mut many = vec![];
         for (folder, names) in folders {
             let before = lock(&CROWDED).as_ref().and_then(|crowded| crowded.get(folder).copied()).unwrap_or(0);
             // Windows drops a dot or space at the end, so another folder would be listed.
@@ -50,39 +53,20 @@ impl CaptureFiles {
                 && Path::new(folder).is_absolute()
                 && !folder.ends_with(['.', ' '])
                 && files.is_connected(folder)
-                && files.list(folder, &names).is_err()
             {
+                many.push((folder, names));
+            }
+        }
+        // More than one at a time, because most of it is waiting for the system.
+        let threads = many.len().min(MOST_THREADS);
+        for (i, (found, result)) in each(many.len(), threads, |i| list(many[i].0, &many[i].1)).into_iter().enumerate() {
+            files.listed.extend(found);
+            if result.is_err() {
                 // The rest is asked about one by one, unless the drive is gone by now.
-                files.connected.remove(&root_key(folder));
+                files.connected.remove(&root_key(many[i].0));
             }
         }
         files
-    }
-
-    fn list(&mut self, folder: &str, names: &HashMap<&str, &str>) -> std::io::Result<()> {
-        let (mut left, mut others) = (names.len(), names.len() * OTHERS_PER_CAPTURE);
-        for entry in std::fs::read_dir(folder)? {
-            let entry = entry?;
-            let name = entry.file_name();
-            match name.to_str().and_then(|name| names.get(name)) {
-                // Links are asked about like the rest.
-                Some(path) if entry.file_type()?.is_file() => {
-                    let facts = entry.metadata()?;
-                    self.listed.insert((*path).to_owned(), (facts.len(), facts.modified().map_or(0, utc_ticks)));
-                    left -= 1;
-                    if left == 0 {
-                        break;
-                    }
-                }
-                // Among very many other files, asking about each capture is faster.
-                _ if others == 0 => {
-                    lock(&CROWDED).get_or_insert_default().insert(folder.to_owned(), names.len());
-                    break;
-                }
-                _ => others -= 1,
-            }
-        }
-        Ok(())
     }
 
     /// Whether the drive of the file is there. Asks about each drive once.
@@ -125,7 +109,44 @@ impl CaptureFiles {
     }
 }
 
+/// Those of the captures that are in the folder. After an error it is what was found until then.
+fn list(folder: &str, names: &HashMap<&str, &str>) -> (Vec<(String, Facts)>, std::io::Result<()>) {
+    let mut listed = Vec::with_capacity(names.len());
+    let (mut left, mut others) = (names.len(), names.len() * OTHERS_PER_CAPTURE);
+    let mut look = || {
+        for entry in std::fs::read_dir(folder)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            match name.to_str().and_then(|name| names.get(name)) {
+                // Links are asked about like the rest.
+                Some(path) if entry.file_type()?.is_file() => {
+                    let facts = entry.metadata()?;
+                    listed.push(((*path).to_owned(), (facts.len(), facts.modified().map_or(0, utc_ticks))));
+                    left -= 1;
+                    if left == 0 {
+                        break;
+                    }
+                }
+                // Among very many other files, asking about each capture is faster.
+                _ if others == 0 => {
+                    lock(&CROWDED).get_or_insert_default().insert(folder.to_owned(), names.len());
+                    break;
+                }
+                _ => others -= 1,
+            }
+        }
+        Ok(())
+    };
+    let result = look();
+    (listed, result)
+}
+
 fn root_key(path: &str) -> String {
+    if let (true, [letter, b':', b'\\', ..]) = (cfg!(windows), path.as_bytes()) {
+        if letter.is_ascii_alphabetic() {
+            return format!("{}:\\", letter.to_ascii_uppercase() as char);
+        }
+    }
     key(&paths::text(&paths::root(path)))
 }
 
