@@ -6,6 +6,13 @@ use std::path::Path;
 
 const ICON: &str = "../../src/OddSnap/Assets/oddsnap.ico";
 
+/// Libraries of Windows for what not every start needs: sound, recording, uploads, printing and choosing files. Windows
+/// loads them with the first call, and not before the program begins.
+const LATER: [&str; 15] = [
+    "comdlg32.dll", "crypt32.dll", "d3d11.dll", "dxgi.dll", "mfplat.dll", "mfreadwrite.dll", "oleacc.dll", "propsys.dll", "secur32.dll", "userenv.dll",
+    "usp10.dll", "winhttp.dll", "winmm.dll", "winspool.drv", "ws2_32.dll",
+];
+
 fn main() {
     println!("cargo:rerun-if-changed=app.manifest");
     println!("cargo:rerun-if-changed={ICON}");
@@ -18,6 +25,12 @@ fn main() {
         let file = Path::new(&std::env::var("OUT_DIR").unwrap()).join("oddsnap.res");
         fs::write(&file, resources(&fs::read(ICON).unwrap(), &version)).unwrap();
         println!("cargo:rustc-link-arg-bins={}", file.display());
+        for library in LATER {
+            println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{library}");
+        }
+        println!("cargo:rustc-link-arg-bins=delayimp.lib");
+        // For when something is only in a part of them, such as a printer.
+        println!("cargo:rustc-link-arg-bins=/IGNORE:4199");
     }
 }
 
