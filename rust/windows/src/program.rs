@@ -104,7 +104,8 @@ pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> Ex
     let is_apart = settings.is_some() || made_up;
     let Ok(program) = Program::find(settings) else { return ExitCode::FAILURE };
     if is_apart {
-        return windows_app::run(program, Asked::from_arguments(arguments), false, made_up, |_| {});
+        let result = windows_app::run(program, Asked::from_arguments(arguments), false, made_up, |_| {});
+        return finish(result);
     }
     let normal = match start(&program.copy, arguments) {
         Start::Hook(hook) => {
@@ -157,6 +158,11 @@ pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> Ex
             eprintln!("{why}");
         }
     }
+    finish(result)
+}
+
+/// After the app has saved its data, isolated copies need the same Windows shutdown as the installed one.
+fn finish(result: ExitCode) -> ExitCode {
     #[cfg(windows)]
     if result == ExitCode::SUCCESS && !cfg!(test) {
         oddsnap_desktop::this_pc::end_now();
