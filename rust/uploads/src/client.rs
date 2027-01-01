@@ -1,16 +1,15 @@
 //! The real connections: HTTP with the TLS of the system, FTP with TLS, and SFTP.
 
+use crate::ftp::{Ftp, Problem};
 use crate::request::{Client, Failure, FtpUpload, Limits, Request, Response, SftpUpload, Stop, ASK_FIRST};
 use native_tls::TlsConnector;
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{self, Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use suppaftp::types::{FileType, FtpError, Mode};
-use suppaftp::{NativeTlsConnector, NativeTlsFtpStream};
 use ureq::config::AutoHeaderValue;
 use ureq::http::{header, HeaderName, HeaderValue};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
@@ -252,51 +251,35 @@ fn set_limits(stream: &TcpStream, limits: &Limits) -> io::Result<()> {
     stream.set_write_timeout(Some(left))
 }
 
-fn ftp_failure(error: FtpError) -> Failure {
-    match error {
-        FtpError::ConnectionError(error) if matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) => Failure::TimedOut,
-        FtpError::ConnectionError(_) => Failure::Unreachable,
-        error => other(error),
+fn ftp_failure(problem: Problem) -> Failure {
+    match problem {
+        Problem::Connection(error) if matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) => Failure::TimedOut,
+        Problem::Connection(_) => Failure::Unreachable,
+        problem => other(problem),
     }
 }
 
 fn send_ftp(upload: &FtpUpload, mut file: File, limits: &Limits, tls: TlsConnector) -> Result<(), Failure> {
-    let stream = connect(&upload.host, upload.port, limits).map_err(|error| ftp_failure(FtpError::ConnectionError(error)))?;
+    let stream = connect(&upload.host, upload.port, limits).map_err(|error| ftp_failure(error.into()))?;
     let to_close = stream.try_clone().map_err(other)?;
     limits.stop.when_canceled(move || {
         let _ = to_close.shutdown(std::net::Shutdown::Both);
     });
-    let (gap, stop) = (limits.gap, limits.stop.clone());
     // The login never goes over a connection that isn't encrypted: without TLS on the server this fails.
-    let mut ftp = NativeTlsFtpStream::connect_with_stream(stream)
-        .and_then(|ftp| ftp.into_secure(NativeTlsConnector::from(tls), &upload.host))
-        .map_err(ftp_failure)?
-        .passive_stream_builder(move |address| {
-            let limits = Limits { gap, answer: gap, stop: stop.clone() };
-            connect(&address.ip().to_string(), address.port(), &limits).map_err(FtpError::ConnectionError)
-        });
+    let mut ftp = Ftp::start(stream, tls, &upload.host).map_err(ftp_failure)?;
     ftp.login(upload.username, upload.password).map_err(ftp_failure)?;
-    ftp.transfer_type(FileType::Binary).map_err(ftp_failure)?;
+    ftp.files_stay_as_they_are().map_err(ftp_failure)?;
 
     let folder = upload.remote_path.rsplit_once('/').map_or("", |(folder, _)| folder);
-    if !folder.is_empty() && ftp.cwd(folder).is_err() {
+    if !folder.is_empty() && ftp.goes_to(folder).is_err() {
         // One after another. Those that are there already refuse, and if one can't be made the upload says so.
         for (end, _) in folder.match_indices('/').skip(1).chain([(folder.len(), "")]) {
-            let _ = ftp.mkdir(&folder[..end]);
+            let _ = ftp.makes_folder(&folder[..end]);
         }
     }
 
-    // Servers behind a router often tell an address that only works inside.
-    ftp.set_passive_nat_workaround(true);
-    ftp.set_mode(Mode::ExtendedPassive);
-    let mut data = match ftp.put_with_stream(&upload.remote_path) {
-        Err(FtpError::UnexpectedResponse(_)) => {
-            ftp.set_mode(Mode::Passive);
-            ftp.put_with_stream(&upload.remote_path)
-        }
-        data => data,
-    }
-    .map_err(ftp_failure)?;
+    let connect = |address: SocketAddr| connect(&address.ip().to_string(), address.port(), limits);
+    let mut data = ftp.puts(&upload.remote_path, connect).map_err(ftp_failure)?;
     let mut piece = vec![0; PIECE];
     loop {
         within(limits.gap, limits)?;
@@ -304,10 +287,10 @@ fn send_ftp(upload: &FtpUpload, mut file: File, limits: &Limits, tls: TlsConnect
         if read == 0 {
             break;
         }
-        data.write_all(&piece[..read]).map_err(|error| ftp_failure(FtpError::ConnectionError(error)))?;
+        data.write_all(&piece[..read]).map_err(|error| ftp_failure(error.into()))?;
     }
-    data.finish().map_err(ftp_failure)?;
-    let _ = ftp.quit();
+    data.finishes().map_err(ftp_failure)?;
+    ftp.quits();
     Ok(())
 }
 

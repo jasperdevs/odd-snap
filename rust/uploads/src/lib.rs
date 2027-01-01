@@ -6,6 +6,8 @@
 pub mod client;
 mod cloud;
 mod destination;
+#[cfg(feature = "client")]
+mod ftp;
 mod hosts;
 #[cfg(feature = "client")]
 mod proxy;
