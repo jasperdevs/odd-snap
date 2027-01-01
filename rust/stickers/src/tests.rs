@@ -68,6 +68,7 @@ fn half() -> Image {
 }
 
 #[test]
+#[cfg_attr(target_arch = "x86", ignore = "32-bit OddSnap runs the model through rembg instead")]
 fn a_model_someone_already_has_makes_a_sticker() {
     let Some(library) = library_folder() else { return };
     let folder = Folder::new();
@@ -110,6 +111,7 @@ fn a_model_someone_already_has_makes_a_sticker() {
 }
 
 #[test]
+#[cfg_attr(target_arch = "x86", ignore = "32-bit OddSnap downloads models through rembg instead")]
 fn downloads_a_model_once() {
     let Some(library) = library_folder() else { return };
     let folder = Folder::new();
@@ -139,6 +141,7 @@ fn downloads_a_model_once() {
 /// The server gives the same part of the same package as NuGet does.
 #[cfg(windows)]
 #[test]
+#[cfg_attr(target_arch = "x86", ignore = "ONNX Runtime has no win-x86 library")]
 fn the_library_comes_out_of_its_package() {
     use std::io::{Read, Seek, SeekFrom};
     let Some(package) = package() else { return };
@@ -225,13 +228,26 @@ fn says_what_an_online_service_did_wrong() {
     assert!(error(200, b"hello".to_vec()).starts_with("The picture cannot be read"));
 }
 
-/// The graphics card way, with programs that do nothing but what they would leave behind.
 #[cfg(windows)]
 #[test]
 fn installs_rembg_and_uses_it() {
+    try_rembg(RunsOn::Gpu);
+}
+
+#[cfg(all(windows, target_arch = "x86"))]
+#[test]
+fn the_processor_uses_rembg_on_32_bit_windows() {
+    assert!(!RunsOn::Cpu.is_inside());
+    try_rembg(RunsOn::Cpu);
+}
+
+/// With programs that do nothing but what they would leave behind.
+#[cfg(windows)]
+fn try_rembg(runs_on: RunsOn) {
     let folder = Folder::new();
     let places = folder.places();
-    let runtime = places.data.join("rembg/runtime/gpu");
+    let gpu = runs_on == RunsOn::Gpu;
+    let runtime = places.data.join(if gpu { "rembg/runtime/gpu" } else { "rembg/runtime/cpu" });
     let cutout = noise(64, 48, true);
     let programs = Pretend::new(|line: &str| {
         let words: Vec<&str> = line.split(' ').collect();
@@ -255,14 +271,17 @@ fn installs_rembg_and_uses_it() {
     });
     let client = nobody();
     let maker = maker(&places, &client, &programs);
-    let settings = Settings { runs_on: RunsOn::Gpu, ..Settings::default() };
+    let settings = Settings { runs_on, cpu_engine: Engine::BiRefNetLite, ..Settings::default() };
     let mut steps = Vec::new();
-    maker.install_model(Engine::BiRefNetLite, RunsOn::Gpu, &mut |text| steps.push(text.to_owned()), &Stop::default()).unwrap();
-    assert_eq!(steps, [
-        "Creating isolated rembg runtime...", "Creating isolated Python environment...", "Installing rembg packages...",
-        "Installing rembg packages with CUDA support...", "CUDA package unavailable. Falling back to CPU runtime...",
-        "Preparing BiRefNet Lite (High quality)...",
-    ]);
+    let model = maker.install_model(Engine::BiRefNetLite, runs_on, &mut |text| steps.push(text.to_owned()), &Stop::default()).unwrap();
+    let mut expected = vec!["Creating isolated rembg runtime...", "Creating isolated Python environment...", "Installing rembg packages..."];
+    if gpu {
+        expected.extend(["Installing rembg packages with CUDA support...", "CUDA package unavailable. Falling back to CPU runtime..."]);
+    }
+    expected.push("Preparing BiRefNet Lite (High quality)...");
+    assert_eq!(steps, expected);
+    let again = maker.install_model(Engine::BiRefNetLite, runs_on, &mut |_| panic!("already installed"), &Stop::default()).unwrap();
+    assert_eq!(model, again);
     let made = maker.make(&half(), &settings, &Stop::default()).unwrap();
     assert_eq!((made.provider.as_str(), made.image), ("BiRefNet Lite (High quality)", picture::copied(&picture::copied(&picture::copied(&cutout)))));
     assert_eq!(maker.missing(&settings), None);
@@ -271,9 +290,13 @@ fn installs_rembg_and_uses_it() {
     assert!(ran[1].starts_with("py -3.12 -m venv "));
     assert_eq!(ran[2], "python -m pip install --disable-pip-version-check pip==26.1 setuptools==82.0.1 wheel==0.47.0");
     let packages = "python -m pip install --disable-pip-version-check --prefer-binary rembg==2.0.75 numpy==2.4.4 pillow==12.2.0";
-    assert_eq!((ran[3].clone(), ran[4].clone()), (format!("{packages} onnxruntime-gpu==1.25.1"), format!("{packages} onnxruntime==1.25.1")));
+    if gpu {
+        assert_eq!(ran[3], format!("{packages} onnxruntime-gpu==1.25.1"));
+    }
+    assert_eq!(ran[if gpu { 4 } else { 3 }], format!("{packages} onnxruntime==1.25.1"));
+    assert_eq!(ran.iter().filter(|line| line.contains("print(\"ok\")")).count(), 1);
     assert_eq!(fs::read_to_string(runtime.join(".oddsnap-runtime-version")).unwrap(), "4");
-    assert!(places.has_runtime(RunsOn::Gpu) && places.remove_runtime(RunsOn::Gpu) && !places.is_ready(RunsOn::Gpu));
+    assert!(places.has_runtime(runs_on) && places.remove_runtime(runs_on) && !places.is_ready(runs_on));
     assert!(!runtime.parent().unwrap().exists());
 }
 
