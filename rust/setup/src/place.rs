@@ -151,9 +151,16 @@ impl Copy {
 
 fn is_build(path: &Path) -> bool {
     let path = format!("{}\\", path.to_string_lossy().replace('/', "\\").to_lowercase());
-    ["\\bin\\debug\\", "\\bin\\release\\", "\\obj\\", "\\target\\debug\\", "\\target\\release\\", "\\target\\trial\\"]
-        .iter()
-        .any(|part| path.contains(part))
+    if ["\\bin\\debug\\", "\\bin\\release\\", "\\obj\\"].iter().any(|part| path.contains(part)) {
+        return true;
+    }
+    // With --target Cargo puts the target triple before the profile. pack.sh uses target/released as its root.
+    path.split("\\target\\").skip(1).any(|tail| {
+        let mut parts = tail.strip_prefix("released\\").unwrap_or(tail).split('\\');
+        let first = parts.next().unwrap_or_default();
+        let profile = if first.matches('-').count() >= 2 { parts.next().unwrap_or_default() } else { first };
+        matches!(profile, "debug" | "release" | "trial")
+    })
 }
 
 /// Where everything is kept.
@@ -362,6 +369,10 @@ mod tests {
             (r"C:\code\odd-snap\src\OddSnap\bin\Debug\net10.0\OddSnap.exe", true),
             (r"C:\code\odd-snap\rust\target\release\OddSnap.exe", true),
             ("C:/code/odd-snap/rust/target/trial/OddSnap.exe", true),
+            (r"C:\code\odd-snap\rust\target\i686-pc-windows-msvc\debug\deps\tests.exe", true),
+            (r"C:\code\odd-snap\rust\target\released\x86_64-pc-windows-msvc\release\oddsnap-rust.exe", true),
+            ("/home/a/odd-snap/rust/target/aarch64-unknown-linux-gnu/trial/oddsnap-rust", true),
+            ("/home/a/target/downloads/release/OddSnap", false),
             ("/home/a/odd-snap/src/OddSnap.Desktop/bin/Release/net9.0/OddSnap", true),
             (r"D:\Tools\OddSnap\current\OddSnap.exe", false),
         ] {
