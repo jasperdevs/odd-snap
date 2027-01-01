@@ -441,6 +441,10 @@ pub mod clipboard {
         NOW.with_borrow(Clone::clone)
     }
 
+    pub fn is_own() -> bool {
+        now() != Copied::default()
+    }
+
     pub fn copy(image: &Image, path: Option<&Path>) -> bool {
         NOW.set(Copied { picture: Some(image.clone()), text: None, file: path.map(Path::to_owned) });
         true

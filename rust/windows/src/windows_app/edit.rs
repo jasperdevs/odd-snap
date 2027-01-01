@@ -18,7 +18,7 @@ pub(super) struct Windows {
     editors: Rc<Editors>,
     stickers: Rc<StickerEditors>,
     pins: Rc<Pins>,
-    recordings: Rc<RecordingEditors>,
+    pub(super) recordings: Rc<RecordingEditors>,
 }
 
 impl Windows {
@@ -82,7 +82,13 @@ pub(super) fn edit_new_recording(app: &App, path: PathBuf, then: impl FnOnce(&Ap
         let Some(app) = self::app() else { return };
         match ended {
             Ended::Unchanged => then(&app, Some((before, false))),
-            Ended::Saved(path) => then(&app, Some((path, true))),
+            Ended::Saved(path) => {
+                // Saved as another one, so the one that was made is still there too.
+                if path != before && app.settings.borrow().history {
+                    record::track(&app, &before);
+                }
+                then(&app, Some((path, true)));
+            }
             Ended::Deleted => {
                 deleted_recording(&app, &before);
                 then(&app, None);
@@ -240,8 +246,8 @@ pub(super) fn may_quit(app: &App, answer: impl FnOnce(bool) + 'static) {
     }
     thread_local!(static ASKS: Cell<bool> = const { Cell::new(false) });
     if ASKS.replace(true) {
-        // The question is there already.
-        return;
+        // The question is there already, and is about something else.
+        return answer(false);
     }
     let answer = |discards| {
         ASKS.set(false);
@@ -470,7 +476,10 @@ pub(super) fn restyle_pins(app: &App) {
 }
 
 /// Before the program ends. What is not saved in them is lost: `have_changes` asks before.
-pub(super) fn close_all(app: &App) {
+pub(super) fn close_recordings(app: &App) {
     app.windows.recordings.close_all();
+}
+
+pub(super) fn close_pins(app: &App) {
     app.windows.pins.close_all();
 }

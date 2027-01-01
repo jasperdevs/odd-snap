@@ -12,6 +12,7 @@ const GONE: &str = "The file is no longer on disk.";
 
 thread_local! {
     static FAILED: Cell<Option<fn()>> = const { Cell::new(None) };
+    static COPIES: Cell<u64> = const { Cell::new(0) };
 }
 
 /// Calls this each time that the system does not let anything be copied.
@@ -21,12 +22,23 @@ pub fn when_busy(failed: fn()) {
 
 fn told(is_copied: bool) -> Copied {
     if is_copied {
+        COPIES.set(COPIES.get() + 1);
         return Ok(());
     }
     if let Some(failed) = FAILED.get() {
         failed();
     }
     Err(BUSY)
+}
+
+/// How often OddSnap copied something, which tells its copies apart.
+pub fn copies() -> u64 {
+    COPIES.get()
+}
+
+/// Whether that copy can still be pasted, and nobody copied something else.
+pub fn is_still_there(copy: u64) -> bool {
+    copy == copies() && system::is_own()
 }
 
 /// As a picture, and as a file for programs that take one. On Linux it is still there after OddSnap ended if a clipboard

@@ -98,6 +98,11 @@ fn put(all: Vec<(&str, Vec<u8>)>) -> bool {
     true
 }
 
+/// Whether the last thing that was copied is from here.
+pub fn is_own() -> bool {
+    x::main().is_some_and(|x| STATE.with_borrow(|state| state.offers.contains_key(&x.atom(CLIPBOARD))))
+}
+
 fn of_file(path: &Path) -> Vec<(&'static str, Vec<u8>)> {
     let path = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
     let uri = uris::of_path(path.as_os_str().as_bytes());

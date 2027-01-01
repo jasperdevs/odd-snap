@@ -43,6 +43,8 @@ pub fn handle(window: HWND) -> Handle {
 struct Surface {
     window: Cell<HWND>,
     start: Start,
+    /// Of the monitor it opened on. The sizes in `start` are for that one.
+    opened_dpi: Cell<u32>,
     listener: Rc<Listener>,
     picture: RefCell<Option<Picture>>,
     color: Cell<Option<Color>>,
@@ -78,6 +80,11 @@ struct Mouse {
 struct Clicks {
     last: Option<(MouseButton, Point, u32)>,
     count: u32,
+}
+
+/// What is this long on one monitor, on another one.
+fn on_dpi(length: i32, from: u32, to: u32) -> i32 {
+    if from == 0 || to == 0 { length } else { (i64::from(length) * i64::from(to) / i64::from(from)) as i32 }
 }
 
 impl Clicks {
@@ -197,6 +204,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
         let surface = Rc::new(Surface {
             window: Cell::new(window),
             start,
+            opened_dpi: Cell::new(GetDpiForWindow(window)),
             listener,
             picture: RefCell::default(),
             color: Cell::default(),
@@ -699,8 +707,18 @@ impl Surface {
 
     unsafe fn limits(&self, to: &mut MINMAXINFO) {
         let Kind::Titled { smallest, largest, .. } = &self.start.kind else { return };
+        // Nobody can drag the edges of such a window, and on a monitor with another scale it gets another size.
+        if smallest == largest {
+            return;
+        }
         let window = self.window.get();
-        let frame = outside(GetWindowLongW(window, GWL_STYLE) as u32, GetDpiForWindow(window), Rect::EMPTY);
+        let dpi = GetDpiForWindow(window);
+        let frame = outside(GetWindowLongW(window, GWL_STYLE) as u32, dpi, Rect::EMPTY);
+        let scaled = |size: &(i32, i32)| {
+            let here = |length: i32| if length == i32::MAX { length } else { on_dpi(length, self.opened_dpi.get(), dpi) };
+            (here(size.0), here(size.1))
+        };
+        let (smallest, largest) = (scaled(smallest), scaled(largest));
         to.ptMinTrackSize = POINT { x: smallest.0 + frame.w, y: smallest.1 + frame.h };
         if largest.0 != i32::MAX {
             to.ptMaxTrackSize.x = largest.0 + frame.w;

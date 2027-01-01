@@ -161,6 +161,8 @@ struct App {
     /// Recordings that are being written.
     working: RefCell<Vec<std::thread::JoinHandle<()>>>,
     leaving: Cell<bool>,
+    /// The package of an update that takes the place of this program once everything is written.
+    update_waits: RefCell<Option<PathBuf>>,
     /// The user does not want to wait until a recording is written.
     hurries: Cell<bool>,
     /// Uninstall when everything has ended.
@@ -245,6 +247,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         improving: RefCell::default(),
         working: RefCell::default(),
         leaving: Cell::default(),
+        update_waits: RefCell::default(),
         hurries: Cell::default(),
         removes: Cell::default(),
         hurry: Arc::default(),
@@ -404,10 +407,22 @@ impl App {
             return;
         }
         self.values_from.set(time);
-        self.values.replace(open_values(&self.program));
+        let old = self.values.replace(open_values(&self.program));
+        self.follow_shortcuts(&old, &self.values.borrow());
         self.use_values(&self.values.borrow());
         starting::follow(self, false);
         settings_window::refresh();
+    }
+
+    /// Takes the shortcuts again when they are others now.
+    fn follow_shortcuts(&self, old: &Values, new: &Values) {
+        let shortcuts = |values: &Values| COMMANDS.map(|command| values.shortcut_everywhere(command));
+        if shortcuts(old) != shortcuts(new) {
+            // Not at once, because whoever changed them still uses the settings.
+            run_here(|app| {
+                take_shortcuts(app);
+            });
+        }
     }
 
     fn use_values(&self, values: &Values) {
@@ -437,13 +452,7 @@ impl App {
         }
         events::stop_timer(SAVE_SETTINGS);
         self.values_from.set(changed(&self.settings_file));
-        let shortcuts = |values: &Values| COMMANDS.map(|command| values.shortcut_everywhere(command));
-        if shortcuts(new) != shortcuts(&self.values.borrow()) {
-            // Not at once, because the window still uses the settings.
-            run_here(|app| {
-                take_shortcuts(app);
-            });
-        }
+        self.follow_shortcuts(&self.values.borrow(), new);
         self.use_values(new);
         true
     }
@@ -946,6 +955,10 @@ fn chosen(app: &Rc<App>, id: usize) {
 
 fn quit(app: &Rc<App>) {
     if app.leaving.get() {
+        if app.update_waits.take().is_some() {
+            // It was leaving for an update, which can wait for another day. The recording cannot.
+            return;
+        }
         // Asking a second time does not wait for the recording any longer.
         app.hurries.set(true);
         return events::quit();
@@ -965,7 +978,10 @@ fn is_ready_to_leave(app: &App) {
         return events::timer(LEAVING, 100);
     }
     events::stop_timer(LEAVING);
-    events::quit();
+    match app.update_waits.take() {
+        Some(package) => updates::install(app, &package),
+        None => events::quit(),
+    }
 }
 
 fn finish(outcome: Outcome, capture: &CaptureBoard) {

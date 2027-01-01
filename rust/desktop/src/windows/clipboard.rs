@@ -34,6 +34,13 @@ pub fn copy(image: &Image, path: Option<&Path>) -> bool {
     })
 }
 
+/// Whether the last thing that was copied is from here.
+pub fn is_own() -> bool {
+    // SAFETY: only asks.
+    let owner = unsafe { GetClipboardOwner() };
+    !owner.is_null() && owner == events::window()
+}
+
 fn has_png(pixels: usize) -> bool {
     pixels <= MOST_PNG_PIXELS
 }

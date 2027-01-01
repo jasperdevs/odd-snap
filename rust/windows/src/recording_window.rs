@@ -117,6 +117,11 @@ impl RecordingEditors {
         }
     }
 
+    /// After `close_all`, when the app does not end.
+    pub fn stay(&self) {
+        self.is_leaving.set(false);
+    }
+
     /// `is_new` when it was just made. Then nothing is said when it cannot be edited, because it is still a recording.
     pub fn open(&self, path: PathBuf, is_new: bool, done: impl FnOnce(Outcome) + 'static) {
         if self.is_leaving.get() || bring_forward(&path) {

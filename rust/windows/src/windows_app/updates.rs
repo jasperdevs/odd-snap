@@ -148,17 +148,22 @@ pub(super) fn press(app: &App) {
     });
 }
 
-fn install(app: &App, package: &Path) {
-    // It waits for this program to end, and ends it after a minute.
+/// When nothing is written any more, because it waits for this program to end and ends it after a minute.
+pub(super) fn install(app: &App, package: &Path) {
     settings_window::close();
     app.save_settings();
     match apply(&app.program.copy, package, Some(&[])) {
         Ok(()) => events::quit(),
         Err(why) => {
+            record::stay(app);
             let opened = app.updates.found.borrow().as_ref().is_some_and(|found| files::open(&found.installer));
             app.updates.state.replace(State::Failed(Problem::Failed(why.to_string()), opened));
         }
     }
+    tell_state(app);
+}
+
+fn tell_state(app: &App) {
     let translate = translator(&app.settings.borrow().language);
     let message = texts::news(app.updates.state.borrow().step(true), &version(&app.program), &translate);
     if let Some(message) = message {
@@ -199,7 +204,14 @@ fn news(app: &Rc<App>, news: News) {
             let app = app.clone();
             return edit::may_quit(&app.clone(), move |quits| {
                 if quits {
-                    install(&app, &package);
+                    app.update_waits.replace(Some(package));
+                    record::end(&app);
+                    settings_window::close();
+                    if record::is_writing(&app) {
+                        // That can take a while.
+                        tell_state(&app);
+                    }
+                    is_ready_to_leave(&app);
                 } else {
                     app.updates.state.replace(State::Available);
                     settings_window::refresh();
@@ -208,10 +220,7 @@ fn news(app: &Rc<App>, news: News) {
         }
     }
     if tells {
-        let message = texts::news(app.updates.state.borrow().step(true), &version(&app.program), &translate);
-        if let Some(message) = message {
-            tell(app, message);
-        }
+        tell_state(app);
     }
     settings_window::refresh();
 }

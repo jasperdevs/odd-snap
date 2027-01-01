@@ -673,8 +673,11 @@ fn everything(checks: &mut Checks, area: Rect, red: Handle, heard: &Heard) {
     pump(500);
     checks.check("A page is scrolled at the pace of a mouse wheel", |_| try_wheel(area, heard));
     checks.check("Text in the clipboard", |_| {
+        clipboard::copy_text("before")?;
+        let before = clipboard::copies();
         clipboard::copy_text("Zażółć 日本語")?;
         pump(300);
+        require(clipboard::is_still_there(clipboard::copies()) && !clipboard::is_still_there(before), "it does not know its own copy")?;
         let text = clipboard::text();
         require(text.as_deref() == Some("Zażółć 日本語"), format!("{text:?}"))
     });

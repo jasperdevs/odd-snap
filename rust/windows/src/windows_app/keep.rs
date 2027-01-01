@@ -20,6 +20,8 @@ pub(super) struct Saved {
     /// For one from an editor, which only goes on when it is saved.
     waits: Option<Box<(u64, Image, Settings, bool)>>,
     is_copy_only: bool,
+    /// The copy that can be pasted as the file too, if that was promised before there was one.
+    promised: Option<u64>,
 }
 
 /// More about a picture than what it looks like.
@@ -154,13 +156,15 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
     }
     // Before it is copied, shown or saved, so nobody gets to see what has to be hidden.
     let log = app.log.clone();
-    in_background(changed, move || {
+    // The program does not end before it is done.
+    app.work(move || {
         let (image, unchecked) = changes.make(image, &mut plan.document, &log);
         if unchecked.is_some() {
             // What is kept for later must not show it either.
             plan.document = None;
         }
-        Changed { image, plan: Box::new(plan), unchecked }
+        let made = Changed { image, plan: Box::new(plan), unchecked };
+        run_here(move |app| changed(app, made));
     });
 }
 
@@ -223,13 +227,16 @@ fn changed(app: &Rc<App>, changed: Changed) {
 
 fn go_on(app: &App, image: Image, plan: Plan) {
     if plan.done.is_some() && (plan.settings.save || plan.settings.history) {
-        return save_soon(app, None, image, plan);
+        return save_soon(app, None, None, image, plan);
     }
     finish(app, plan.done, true);
-    let shown = show(app, &image, &plan.settings, plan.path.as_deref().filter(|_| plan.most_bytes.is_none()), plan.then, plan.sticker.is_some());
+    let before = clipboard::copies();
+    let file = plan.path.as_deref().filter(|_| plan.most_bytes.is_none());
+    let shown = show(app, &image, &plan.settings, file, plan.then, plan.sticker.is_some());
+    let promised = Some(clipboard::copies()).filter(|copy| file.is_some() && *copy != before);
     if plan.settings.save || plan.settings.history {
         // The preview does not wait for it.
-        save_soon(app, shown, image, plan);
+        save_soon(app, shown, promised, image, plan);
     }
 }
 
@@ -248,6 +255,9 @@ fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then
         app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", &app.text(why));
         preview::keep_for_next();
     }
+    if app.leaving.get() {
+        return None;
+    }
     let is_copied = copied == Some(Ok(()));
     // A sticker is shown too, because it is worth a look.
     if then != Then::Nothing && !(is_sticker && then == Then::Upload) {
@@ -264,7 +274,7 @@ fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then
     }
 }
 
-fn save_soon(app: &App, shown: Option<Handle>, image: Image, plan: Plan) {
+fn save_soon(app: &App, shown: Option<Handle>, promised: Option<u64>, image: Image, plan: Plan) {
     let shown = shown.unwrap_or(NO_WINDOW);
     let (jobs, log) = (app.history.jobs(), app.log.clone());
     let forget = past::forgetting(&app.values.borrow());
@@ -275,7 +285,7 @@ fn save_soon(app: &App, shown: Option<Handle>, image: Image, plan: Plan) {
         let stored = caught::attempt(|| store(&image, plan, &jobs, &log)).unwrap_or_else(|why| Err(std::io::Error::other(why)));
         let result = stored.map_err(|why| (why, image));
         forget(&jobs);
-        run_here(move |app| saved(app, shown, Saved { result, then, waits, is_copy_only }));
+        run_here(move |app| saved(app, shown, Saved { result, then, waits, is_copy_only, promised }));
     });
 }
 
@@ -388,6 +398,10 @@ fn saved(app: &Rc<App>, mut window: Handle, saved: Saved) {
             }
         }
         Err((why, image)) => {
+            // There will be no such file to paste.
+            if saved.promised.is_some_and(clipboard::is_still_there) {
+                let _ = clipboard::copy(&image, None);
+            }
             if !preview::saved(window, None) {
                 let settings = app.settings.borrow().clone();
                 if let Some(window) = preview::show(Rc::new(image), &settings, true) {

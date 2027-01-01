@@ -6,7 +6,18 @@ use objc2_app_kit::*;
 use objc2_foundation::{NSArray, NSData, NSDictionary, NSString};
 use oddsnap_core::image::Image;
 use oddsnap_pictures::open;
+use std::cell::Cell;
 use std::path::Path;
+
+thread_local! {
+    /// What the system counted up to with the last copy from here.
+    static OWN: Cell<Option<isize>> = const { Cell::new(None) };
+}
+
+/// Whether the last thing that was copied is from here.
+pub fn is_own() -> bool {
+    OWN.get() == Some(NSPasteboard::generalPasteboard().changeCount())
+}
 
 /// One thing that is copied, in every way that programs may want it.
 fn put(fill: impl FnOnce(&NSPasteboardItem) -> bool) -> bool {
@@ -14,7 +25,9 @@ fn put(fill: impl FnOnce(&NSPasteboardItem) -> bool) -> bool {
     let board = NSPasteboard::generalPasteboard();
     fill(&item) && {
         board.clearContents();
-        board.writeObjects(&NSArray::from_slice(&[ProtocolObject::from_ref(&*item)]))
+        let copied = board.writeObjects(&NSArray::from_slice(&[ProtocolObject::from_ref(&*item)]));
+        OWN.set(copied.then(|| board.changeCount()));
+        copied
     }
 }
 

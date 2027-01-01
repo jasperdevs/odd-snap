@@ -426,6 +426,11 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             (WM_DESTROY, Some(window)) => {
                 OPEN.set(None);
                 window.start.app.opened(None);
+                // The button only hears later that it lost the keyboard, and nobody is there then. All keys with Windows
+                // would do nothing any more.
+                if window.hearing.take().is_some() {
+                    crate::keys::listens(false);
+                }
                 let _ = window.source.Close();
             }
             _ => {}

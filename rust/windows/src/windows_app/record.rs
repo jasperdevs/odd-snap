@@ -401,8 +401,17 @@ impl App {
 /// Before the program ends: what is recorded now is saved, without anything that takes longer.
 pub(super) fn end(app: &App) {
     app.leaving.set(true);
+    // A recording that is still edited only goes into history. Its threads draw until its window is closed.
+    super::edit::close_recordings(app);
     app.hurry.store(true, std::sync::atomic::Ordering::Relaxed);
     recording::stop();
+}
+
+/// After `end`, when the program stays after all.
+pub(super) fn stay(app: &App) {
+    app.leaving.set(false);
+    app.hurry.store(false, std::sync::atomic::Ordering::Relaxed);
+    app.windows.recordings.stay();
 }
 
 pub(super) fn is_writing(app: &App) -> bool {
@@ -411,18 +420,21 @@ pub(super) fn is_writing(app: &App) -> bool {
 
 /// `end`, and waits until everything is written.
 pub(super) fn leave(app: &App) {
-    // A recording that is still edited only goes into history. Its threads draw until its window is closed.
-    app.leaving.set(true);
-    super::edit::close_all(app);
     end(app);
+    super::edit::close_pins(app);
     if app.hurries.get() {
         return;
     }
-    for thread in app.working.take() {
-        let _ = thread.join();
+    loop {
+        for thread in app.working.take() {
+            let _ = thread.join();
+        }
+        // What they had to say, so it gets into history. A capture that was changed is only saved after that.
+        events::do_waiting();
+        if app.working.borrow().is_empty() {
+            return;
+        }
     }
-    // What they had to say, so it gets into history.
-    events::do_waiting();
 }
 
 #[cfg(test)]
