@@ -120,9 +120,8 @@ internal static partial class PopupWindowHelper
     public static void ApplyNoActivateChrome(Window window)
     {
         window.ShowActivated = false;
-        nint handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
-        Toolkit.Desktop.Current.SetFree(handle);
-        Toolkit.Desktop.Current.AddShadow(handle);
+        window.LeaveWherePut = true;
+        Toolkit.Desktop.Current.AddShadow(new System.Windows.Interop.WindowInteropHelper(window).Handle);
     }
 
     private static (double X, double Y) GetScaleForPoint(System.Drawing.Point point)

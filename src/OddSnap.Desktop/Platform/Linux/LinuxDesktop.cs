@@ -521,6 +521,8 @@ internal sealed unsafe class LinuxDesktop : IDesktop
             return;
         _free.Add(window);
         XChangeWindowAttributes(_x.Display, window, overrideRedirect, attributes);
+        // Showing the window writes a 0,0 place into its size hints, and COSMIC puts it there instead of where it was put.
+        _x.Delete(window, "WM_NORMAL_HINTS");
     });
 
     /// <summary>
