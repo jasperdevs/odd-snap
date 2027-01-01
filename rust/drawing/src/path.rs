@@ -133,6 +133,20 @@ pub fn simplify(points: &[Point], most: f32) -> Vec<Point> {
     points.iter().zip(kept).filter(|(_, kept)| *kept).map(|(p, _)| *p).collect()
 }
 
+/// Points of a stroke that are made simpler together.
+const PART: usize = 64;
+
+/// A stroke that gets longer stays as it is, except for its last part. Together, any new point can change all of it.
+fn simplify_in_parts(points: &[Point], most: f32) -> Vec<Point> {
+    let mut all: Vec<Point> = Vec::new();
+    for start in (0..points.len().max(2) - 1).step_by(PART) {
+        // Each starts with the last point of the one before.
+        all.pop();
+        all.extend(simplify(&points[start..points.len().min(start + PART + 1)], most));
+    }
+    all
+}
+
 /// Each point moves a little towards the ones beside it.
 pub fn smooth(points: &[Point], least: f32) -> Vec<P> {
     let mut apart: Vec<P> = Vec::with_capacity(points.len());
@@ -155,7 +169,7 @@ pub fn freehand(points: &[Point], exact: bool) -> Vec<P> {
     if exact {
         return points.iter().map(|p| point(*p)).collect();
     }
-    let smoothed = smooth(&simplify(points, 2.0), 0.8);
+    let smoothed = smooth(&simplify_in_parts(points, 2.0), 0.8);
     match smoothed.len() {
         0 | 1 => Vec::new(),
         2 | 3 => smoothed,
@@ -180,5 +194,26 @@ mod tests {
     fn simple_lines_keep_only_their_ends_and_corners() {
         let line: Vec<Point> = (0..50).map(|x| Point { x, y: x / 20 }).chain((0..50).map(|y| Point { x: 50, y })).collect();
         assert_eq!(simplify(&line, 2.5), [line[0], line[50], line[99]]);
+    }
+
+    #[test]
+    fn a_longer_stroke_keeps_what_was_drawn_before() {
+        let at = |i: i32| Point { x: 400 + ((i as f32 / 40.0).cos() * 300.0) as i32, y: 300 + ((i as f32 / 23.0).sin() * 200.0) as i32 };
+        let points: Vec<Point> = (0..1000).map(at).collect();
+        assert_eq!([0, 1, 2].map(|n| simplify_in_parts(&points[..n], 2.0)), [0, 1, 2].map(|n| points[..n].to_vec()));
+        for n in [PART, PART + 1, PART + 2, 500, 999] {
+            let (shorter, longer) = (simplify_in_parts(&points[..n], 2.0), simplify_in_parts(&points, 2.0));
+            let same = shorter.iter().zip(&longer).take_while(|(a, b)| a == b).count();
+            let ends = points.iter().position(|p| *p == shorter[same - 1]).unwrap();
+            assert!(ends + PART + 1 >= n, "{ends} of {n}");
+            // No point is far from the line.
+            let is_near = |p: &Point| longer.windows(2).any(|pair| {
+                let (p, a, b) = (point(*p), point(pair[0]), point(pair[1]));
+                let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+                let along = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy).max(0.001)).clamp(0.0, 1.0);
+                distance(p, (a.0 + along * dx, a.1 + along * dy)) <= 2.0
+            });
+            assert!(points.iter().all(is_near));
+        }
     }
 }
