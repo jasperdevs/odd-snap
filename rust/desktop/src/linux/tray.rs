@@ -259,7 +259,7 @@ pub struct Tray {
 
 fn logo() -> Option<&'static Image> {
     static LOGO: OnceLock<Option<Image>> = OnceLock::new();
-    LOGO.get_or_init(|| oddsnap_pictures::open::read(include_bytes!("../../../../src/OddSnap/Assets/oddsnap_square.png")).ok()).as_ref()
+    LOGO.get_or_init(|| oddsnap_pictures::open::read(include_bytes!("../logo.png")).ok()).as_ref()
 }
 
 fn picture(dot: bool) -> Picture {

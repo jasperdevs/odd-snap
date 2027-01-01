@@ -3,7 +3,7 @@
 use oddsnap_core::image::Image;
 use oddsnap_core::look::Color;
 
-const PICTURE: &[u8] = include_bytes!("../../../../../src/OddSnap/Assets/oddsnap_square.png");
+const PICTURE: &[u8] = include_bytes!("../../logo.png");
 pub const SIZE: i32 = 64;
 /// How far the middle of the dot is from the right and the bottom, and how much room it has around it.
 const ROOM: f32 = 13.0;

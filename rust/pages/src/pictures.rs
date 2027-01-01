@@ -68,6 +68,7 @@ impl Group {
     }
 }
 
+// Those of `src/OddSnap/Assets`, with at most 64 pixels on a side: as large as any page shows them on a sharp screen.
 macro_rules! assets {
     ($($name:literal)*) => {
         /// A PNG. Logos with only one color follow the theme.
@@ -75,7 +76,7 @@ macro_rules! assets {
             let of_theme = if dark { "_on_dark" } else { "_on_light" };
             let name = if matches!(name, "github_sq.png" | "chatgpt_sq.png") { name.replace("_sq", of_theme) } else { name.to_owned() };
             match &*name {
-                $($name => Some(include_bytes!(concat!("../../../src/OddSnap/Assets/", $name))),)*
+                $($name => Some(include_bytes!(concat!("../logos/", $name))),)*
                 _ => None,
             }
         }
@@ -127,5 +128,21 @@ mod tests {
         assert!(LOGOS.iter().all(|name| logo(name, true).is_some_and(|bytes| bytes.starts_with(b"\x89PNG"))));
         let parts = pages().iter().flat_map(|p| &p.groups).filter_map(Group::logo).inspect(|name| check(Picture::Logo(name))).count();
         assert_eq!(parts, 17);
+    }
+
+    #[test]
+    fn logos_are_the_small_ones_of_the_pictures() {
+        for name in LOGOS {
+            let large = oddsnap_pictures::open::read(&std::fs::read(format!("../../src/OddSnap/Assets/{name}")).unwrap()).unwrap();
+            let wanted = oddsnap_pictures::smaller::with_longest_side(&large, 64).unwrap_or(large);
+            let path = format!("logos/{name}");
+            if std::env::var_os("MAKE_LOGOS").is_some() {
+                std::fs::write(&path, wanted.tight_png().unwrap()).unwrap();
+            }
+            let small = oddsnap_pictures::open::read(&std::fs::read(path).unwrap()).unwrap();
+            assert_eq!((small.width, small.height), (wanted.width, wanted.height), "{name}");
+            let far = small.pixels.iter().zip(&wanted.pixels).flat_map(|(a, b)| [0, 8, 16, 24].map(|shift| (a >> shift & 255).abs_diff(b >> shift & 255))).max();
+            assert!(far.unwrap() <= 2, "{name} is {far:?} off: make it again with MAKE_LOGOS=1");
+        }
     }
 }

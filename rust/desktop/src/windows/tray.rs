@@ -24,7 +24,8 @@ fn filled<const N: usize>(text: &str) -> [u16; N] {
 
 /// The logo in one color, as large as Windows wants it here, with a dot while something is recorded.
 fn picture(size: i32, white: bool, dot: bool) -> Option<Image> {
-    static LOGO: &[u8] = include_bytes!("../../../../src/OddSnap/Assets/oddsnap_square.png");
+    /// `oddsnap_square.png` with a fourth of its size. No tray has more, and it is there ten times as fast.
+    static LOGO: &[u8] = include_bytes!("../logo.png");
     let logo = read(LOGO).ok()?;
     let mut image = with_longest_side(&logo, size).unwrap_or(logo);
     let color = if white { 0x00FF_FFFF } else { 0 };

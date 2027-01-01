@@ -2601,6 +2601,7 @@ version = "0.0.1"
 dependencies = [
  "oddsnap-core",
  "oddsnap-languages",
+ "oddsnap-pictures",
  "oddsnap-uploads",
  "serde_json",
 ]

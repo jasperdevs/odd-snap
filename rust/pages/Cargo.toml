@@ -9,3 +9,6 @@ oddsnap-core = { path = "../core" }
 oddsnap-languages = { path = "../languages" }
 oddsnap-uploads = { path = "../uploads", default-features = false }
 serde_json = "1.0.157"
+
+[dev-dependencies]
+oddsnap-pictures = { path = "../pictures" }
