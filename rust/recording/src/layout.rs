@@ -217,6 +217,9 @@ fn start(tracks: &[Track]) -> f64 {
 /// The first samples of a sound only get the decoder going, and end where the first picture is shown. FFmpeg makes the
 /// very first one longer for that, but players then leave out as much of what comes after it.
 fn shorten_first(tracks: &mut [Track], start: f64) {
+    if start == 0.0 && tracks.len() > 1 {
+        return shorten_first_picture(tracks);
+    }
     for track in tracks.iter_mut().filter(|track| !track.is_video) {
         let Some(usual) = track.samples.get(1).map(|sample| sample.length) else { continue };
         let first = &mut track.samples[0];
@@ -227,6 +230,27 @@ fn shorten_first(tracks: &mut [Track], start: f64) {
     }
     for track in tracks.iter_mut().filter(|track| track.is_video) {
         track.skipped = (start * f64::from(track.scale)).round() as u64;
+    }
+}
+
+/// Without pictures that are decoded early, the first picture is the one that waits for the decoder of the sound.
+fn shorten_first_picture(tracks: &mut [Track]) {
+    /// Seconds. No sound needs more to get going.
+    const MOST: f64 = 0.1;
+    let Some(video) = tracks.iter_mut().find(|track| track.is_video) else { return };
+    let [first, second, ..] = &mut video.samples[..] else { return };
+    let more = first.length.saturating_sub(second.length);
+    let (scale, time) = (f64::from(video.scale), f64::from(more) / f64::from(video.scale));
+    if time > MOST {
+        return;
+    }
+    first.length -= more;
+    video.length -= u64::from(more);
+    for track in tracks.iter_mut().filter(|track| !track.is_video) {
+        let skipped = time * f64::from(track.scale);
+        // The time of a picture is less exact than that of a sound, which needs whole samples to get going.
+        let whole = f64::from(track.samples[0].length);
+        track.skipped = if (skipped - whole).abs() <= f64::from(track.scale) / scale { whole } else { skipped.round() } as u64;
     }
 }
 

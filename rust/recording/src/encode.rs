@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 const H264_QUALITY: i32 = 15;
-/// Looks as good as the one above, or better.
+/// Nobody sees a difference to the one above. Files are up to a fourth larger, and with much motion smaller.
 const NVIDIA_QUALITY: i32 = 24;
 const MOST_THREADS: usize = 14;
 const VP9_QUALITY: i32 = 22;
