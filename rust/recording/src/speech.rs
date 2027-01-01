@@ -207,8 +207,11 @@ fn by_sentence(captions: Vec<Caption>) -> Vec<Caption> {
         let words: Vec<_> = caption.text.split(' ').filter(|word| !word.is_empty()).collect();
         let all: usize = words.iter().map(|word| letters(word) + 1).sum();
         let mut at = caption.from;
+        let mut done = 0;
         for word in words {
-            let until = at + (caption.to - caption.from).mul_f64((letters(word) + 1) as f64 / all as f64);
+            // Adding individually rounded word lengths can move a subtitle into the previous millisecond.
+            done += letters(word) + 1;
+            let until = if done == all { caption.to } else { caption.from + (caption.to - caption.from).mul_f64(done as f64 / all as f64) };
             let starts = sentences.last().and_then(|sentence| sentence.last()).is_none_or(|last| {
                 last.text.ends_with(['.', '!', '?', '…']) && letters(&last.text) > 2 || at.saturating_sub(last.to) > Duration::from_millis(600)
             });
@@ -296,7 +299,15 @@ mod tests {
             s(10.0),
         );
         assert_eq!(texts(&all), ["Welcome to the club.", "This is what we planted in June.", "The tomatoes need water every morning."]);
-        assert!(all.windows(2).all(|pair| pair[0].to <= pair[1].from + Duration::from_millis(1)));
+        assert!(all.windows(2).all(|pair| pair[0].to <= pair[1].from));
+    }
+
+    #[test]
+    fn regrouping_words_keeps_the_exact_end_of_a_caption() {
+        let line = caption(3.6, 5.6, "Please close the window before you leave.");
+        let all = tidy(vec![line.clone()], s(5.6));
+        assert_eq!(all, [line]);
+        assert!(crate::captions::to_srt(&all).contains("00:00:03,600 --> 00:00:05,600"));
     }
 
     #[test]
@@ -304,6 +315,8 @@ mod tests {
         let sentence = vec!["garden"; 18].join(" ") + ".";
         let all = tidy(vec![caption(0.0, 9.0, &sentence)], s(10.0));
         assert_eq!(all.len(), 2);
+        assert_eq!(all[0].to, all[1].from);
+        assert_eq!(all[1].to, s(9.0));
         assert!(all[0].text.len().abs_diff(all[1].text.len()) <= 10);
         assert_eq!(texts(&all).join(" "), sentence);
     }
