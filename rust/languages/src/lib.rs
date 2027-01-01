@@ -10,7 +10,7 @@ pub use system::System;
 use flate2::read::DeflateDecoder;
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::io::BufReader;
+use std::io::{self, Read};
 
 pub const AUTO: &str = "auto";
 
@@ -29,9 +29,20 @@ pub struct Language {
     file: &'static [u8],
 }
 
+/// What the texts of every language are for, in the order of its file.
+const ENGLISH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/texts.packed"));
+
+fn unpack(file: &[u8]) -> io::Result<String> {
+    let mut texts = String::with_capacity(file.len() * 4);
+    DeflateDecoder::new(file).read_to_string(&mut texts)?;
+    Ok(texts)
+}
+
 impl Language {
-    fn texts(&self) -> serde_json::Result<HashMap<String, String>> {
-        serde_json::from_reader(BufReader::new(DeflateDecoder::new(self.file)))
+    fn texts(&self) -> io::Result<HashMap<String, String>> {
+        let (english, own) = (unpack(ENGLISH)?, unpack(self.file)?);
+        let own = own.split_terminator('\0').zip(english.split_terminator('\0'));
+        Ok(own.map(|(own, english)| (english.to_owned(), if own.is_empty() { english } else { own }.to_owned())).collect())
     }
 }
 
@@ -517,6 +528,29 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn unpacked_texts_are_those_of_the_files() {
+        for language in &LANGUAGES {
+            let file = format!("{}/../../src/OddSnap/Localization/{}.json", env!("CARGO_MANIFEST_DIR"), language.code);
+            let file: HashMap<String, String> = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+            assert!(language.texts().unwrap() == file, "{}", language.code);
+        }
+    }
+
+    #[test]
+    #[ignore = "only to measure"]
+    fn unpacking_a_language() {
+        let mut times: Vec<_> = (0..200)
+            .map(|_| {
+                let began = std::time::Instant::now();
+                assert!(LANGUAGES[13].texts().unwrap().len() > 2000);
+                began.elapsed()
+            })
+            .collect();
+        times.sort();
+        println!("{:?} at best, {:?} in the middle", times[0], times[100]);
     }
 
     #[test]
