@@ -51,6 +51,8 @@ jobs:
     needs: test
     name: Windows
     uses: ./.github/workflows/windows.yml
+    with:
+      test-upgrade: true
     secrets:
       WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
       WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}

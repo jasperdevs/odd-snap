@@ -4,6 +4,10 @@ name: Windows
 # release.yml both use this.
 on:
   workflow_call:
+    inputs:
+      test-upgrade:
+        type: boolean
+        default: false
     # Only releases give these. Without them the packages are not signed.
     secrets:
       WINDOWS_SIGN_PFX_BASE64:
@@ -171,3 +175,21 @@ jobs:
           name: Pictures-${{ matrix.rid }}
           path: pictures/
           if-no-files-found: ignore
+
+  switch:
+    if: inputs.test-upgrade
+    needs: package
+    name: Windows, from 0.11.4 to the new installer and back
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Velopack-win-x64
+          path: dist
+      - name: Check settings and history across upgrade and rollback
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/windows/switch.ps1 -Setup (Get-Item dist/*-Setup-x64.exe).FullName

@@ -16,27 +16,11 @@ jobs:
   windows:
     name: Windows
     uses: ./.github/workflows/windows.yml
+    with:
+      test-upgrade: true
     secrets:
       WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
       WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
-
-  # What the text of the beta says: the installer of the beta over the normal version, and that one over the beta.
-  switch:
-    needs: windows
-    name: Windows, to the beta and back
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: Velopack-win-x64
-          path: dist
-      - name: Install one over the other
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./scripts/windows/switch.ps1 -Beta (Get-Item dist/*-Setup-*.exe).FullName
 
   desktop:
     strategy:
@@ -136,7 +120,7 @@ jobs:
           if-no-files-found: ignore
 
   draft:
-    needs: [windows, switch, desktop]
+    needs: [windows, desktop]
     name: Draft of the release
     runs-on: ubuntu-latest
     steps:

@@ -1,6 +1,6 @@
-# Installs the beta over the real 0.11.4 and 0.11.4 over the beta, as people do it, and looks whether settings and history
+# Installs the candidate over the real 0.11.4 and 0.11.4 over the candidate, and looks whether settings and history
 # stay. Only for GitHub's machines.
-param([Parameter(Mandatory)] [string] $Beta)
+param([Parameter(Mandatory)] [Alias('Beta')] [string] $Setup)
 
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'This is only for a machine of GitHub.' }
@@ -46,11 +46,11 @@ New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
 $new = [regex]::Match((Get-Content src/OddSnap/OddSnap.csproj -Raw), '<Version>(.+?)</Version>').Groups[1].Value
 Install $normal '0.11.4'
 New-Capture
-Install $Beta $new
+Install $Setup $new
 Assert-Kept 1
 New-Capture
 Install $normal '0.11.4'
 Assert-Kept 2
 New-Capture
 Stop-OddSnap
-Write-Output 'To the beta and back: settings and history are kept.'
+Write-Output "To $new and back: settings and history are kept."

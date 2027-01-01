@@ -165,7 +165,9 @@ jobs:
             export LAST=$RUNNER_TEMP/OddSnap-Update-0.11.4-win-x64-full.nupkg
             curl -fsSL --retry 3 "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/$(basename "$LAST")" -o "$LAST"
           fi
-          scripts/pack.sh ${{ matrix.system.rid }} 0.11.5 "$GITHUB_WORKSPACE/packages"
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' ../src/OddSnap/OddSnap.csproj | head -1)
+          echo "ODDSNAP_PACKAGE_VERSION=${version:?Missing OddSnap version}" >> "$GITHUB_ENV"
+          scripts/pack.sh ${{ matrix.system.rid }} "$version" "$GITHUB_WORKSPACE/packages"
       - uses: actions/upload-artifact@v4
         if: (success() || failure()) && matrix.part == 'app'
         with:
@@ -176,7 +178,7 @@ jobs:
         timeout-minutes: 15
         if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Windows'
         shell: pwsh
-        run: scripts/update.ps1 -Package "$env:GITHUB_WORKSPACE/packages/OddSnap-Update-0.11.5-win-x64-full.nupkg" -Version 0.11.5 -Pictures "$env:GITHUB_WORKSPACE/pictures/update"
+        run: scripts/update.ps1 -Package "$env:GITHUB_WORKSPACE/packages/OddSnap-Update-$env:ODDSNAP_PACKAGE_VERSION-win-x64-full.nupkg" -Version $env:ODDSNAP_PACKAGE_VERSION -Pictures "$env:GITHUB_WORKSPACE/pictures/update"
       - name: Speed, memory and size next to 0.11.4
         timeout-minutes: 15
         if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Windows'
@@ -188,7 +190,7 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/update.sh" <<'TRY'
           openbox & sleep 1
-          scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.system.rid }} 0.11.5 "$GITHUB_WORKSPACE/pictures/update"
+          scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.system.rid }} "$ODDSNAP_PACKAGE_VERSION" "$GITHUB_WORKSPACE/pictures/update"
           TRY
           xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/update.sh"
       - name: On a Linux without GTK
@@ -218,7 +220,7 @@ jobs:
       - name: From the real 0.11.4 to this one and back on a Mac
         timeout-minutes: 15
         if: (success() || failure()) && matrix.part == 'app' && runner.os == 'macOS'
-        run: scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.system.rid }} 0.11.5 "$GITHUB_WORKSPACE/pictures/update"
+        run: scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.system.rid }} "$ODDSNAP_PACKAGE_VERSION" "$GITHUB_WORKSPACE/pictures/update"
       - name: Pictures of the editor
         timeout-minutes: 10
         if: (success() || failure()) && matrix.part == 'app'
