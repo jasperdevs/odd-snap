@@ -2,6 +2,7 @@
 //! drawings starts as fast as before.
 
 use crate::board::{Board, Change as Drawn, Cursor, Mouse, MouseButton, Options, What, Wish};
+use crate::last_window::LastWindow;
 use crate::{keys, toolset};
 use oddsnap_core::bar::{Action, Bar};
 use oddsnap_core::capture::{self, CaptureScreen, Key, Looks, Outcome};
@@ -62,8 +63,9 @@ pub struct CaptureBoard {
     look: Look,
     seed: i32,
     right_is_down: bool,
-    /// What the last `draw` left in which window, which is known by where its pixels are.
-    shown: Option<(usize, Looks)>,
+    /// What the last `draw` left in which window.
+    shown: Option<Looks>,
+    window: LastWindow,
     /// What changed since then and was not drawn.
     due: Region,
     drawn: Region,
@@ -73,7 +75,7 @@ impl CaptureBoard {
     /// `color` is the one that was chosen last. The bar shows it before anything is drawn.
     pub fn new(mut screen: CaptureScreen, frozen: Image, look: Look, seed: i32, color: Color, make: Make) -> Self {
         let _ = screen.set_color(color);
-        Self { screen, frozen: Arc::new(frozen), board: None, make, look, seed, right_is_down: false, shown: None, due: Region::default(), drawn: Region::default() }
+        Self { screen, frozen: Arc::new(frozen), board: None, make, look, seed, right_is_down: false, shown: None, window: LastWindow::default(), due: Region::default(), drawn: Region::default() }
     }
 
     pub fn screen(&self) -> &CaptureScreen {
@@ -126,10 +128,9 @@ impl CaptureBoard {
     /// was.
     pub fn draw(&mut self, to: &mut [u32], icons: &mut IconCache, clip: Rect) {
         let clip = clip.intersect(Rect::new(0, 0, self.frozen.width, self.frozen.height));
-        let window = to.as_ptr() as usize;
         let of_board = self.board.as_mut().map(Board::take_due).unwrap_or_default();
         self.drawn = match &self.shown {
-            Some((known, before)) if *known == window => {
+            Some(before) if self.window.is(to) => {
                 let mut due = std::mem::take(&mut self.due);
                 due.add_all(&self.screen.changed_since(before));
                 due.add_all(&of_board);
@@ -146,7 +147,7 @@ impl CaptureBoard {
                 clip.into()
             }
         };
-        self.shown = Some((window, self.screen.looks()));
+        self.shown = Some(self.screen.looks());
         let rows = self.drawn.rows();
         let picture = self.board.as_ref().map_or(&*self.frozen, Board::picture);
         self.screen.draw_rows(&picture.pixels, to, icons, &rows);
@@ -154,6 +155,7 @@ impl CaptureBoard {
             board.draw(to, self.frozen.width, self.frozen.height, &rows);
         }
         self.screen.draw_menu(to, icons, &rows);
+        self.window.keep(to);
     }
 
     /// What `draw` changed last.

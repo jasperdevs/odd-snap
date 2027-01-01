@@ -5,6 +5,7 @@ use crate::bars::{self, button_at, Below, Button, State, Tools};
 use crate::board::{self, tip_area, Board, Cursor, Mouse, MouseButton, Options, SharedFonts, What, Words};
 use crate::crop::{Crop, Ratio};
 use crate::ink::Ink;
+use crate::last_window::LastWindow;
 use crate::keys;
 use crate::menu::{Entry, Menu};
 use crate::pictures::{self, fit, Turn};
@@ -156,10 +157,10 @@ pub struct Editor {
     pieces: Vec<Piece>,
     /// Where the light part was when the pieces were made.
     was_cropped: Option<Rect>,
-    /// What changed since the last `draw`, and what that drew. The window is known by where its pixels are.
+    /// What changed since the last `draw`, and what that drew.
     due: Region,
     drawn: Region,
-    window: (usize, usize),
+    window: LastWindow,
     shares: Option<Shares>,
     /// What `finish` changed and nobody has drawn yet.
     owed: Rect,
@@ -230,7 +231,7 @@ impl Editor {
             focused: None,
             waits: false,
             now: 0,
-            pieces: Vec::new(), owed: Rect::EMPTY, was_cropped: None, due: Region::default(), drawn: Region::default(), window: (0, 0), shares: None,
+            pieces: Vec::new(), owed: Rect::EMPTY, was_cropped: None, due: Region::default(), drawn: Region::default(), window: LastWindow::default(), shares: None,
         };
         editor.place_bars();
         let canvas = editor.canvas_for(&real);
@@ -1189,9 +1190,8 @@ impl Editor {
     pub fn draw(&mut self, to: &mut [u32], clip: Rect) {
         let (width, height) = self.size;
         let clip = clip.intersect(Rect::new(0, 0, width, height));
-        let (due, window) = (std::mem::take(&mut self.due), (to.as_ptr() as usize, to.len()));
-        let is_same = std::mem::replace(&mut self.window, window) == window;
-        self.drawn = if is_same && due.bounds() == clip { due } else { clip.into() };
+        let due = std::mem::take(&mut self.due);
+        self.drawn = if self.window.is(to) && due.bounds() == clip { due } else { clip.into() };
         let all = self.drawn.rows();
         let region = self.drawn.within(self.room);
         let seen = region.rows();
@@ -1220,6 +1220,7 @@ impl Editor {
         if let Some((text, area)) = tip {
             labels::draw_tip(ink.to, &look, ink.fonts, &text, area);
         }
+        self.window.keep(to);
     }
 
     /// What `draw` changed last.

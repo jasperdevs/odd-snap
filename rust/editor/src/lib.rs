@@ -16,6 +16,7 @@ pub mod editor;
 pub mod form;
 mod ink;
 pub mod keys;
+mod last_window;
 mod line;
 mod lists;
 pub mod menu;
