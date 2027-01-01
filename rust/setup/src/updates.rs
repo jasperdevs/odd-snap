@@ -206,31 +206,32 @@ impl Updater {
         if !(200..300).contains(&response.status) {
             return Err(Problem::Failed(format!("GitHub returned HTTP {}.", response.status)));
         }
-        let mut file = File::create(to)?;
-        let mut piece = vec![0; 64 * 1024];
-        let (mut size, mut last) = (0, 0);
-        loop {
-            let read = response.body.read(&mut piece).map_err(|error| failed(read_failure(&error)))?;
+        let mut save = |mut file: File| {
+            let mut piece = vec![0; 64 * 1024];
+            let (mut size, mut last) = (0, 0);
+            while !stop.is_over() {
+                let read = response.body.read(&mut piece).map_err(|error| failed(read_failure(&error)))?;
+                if read == 0 || stop.is_over() {
+                    break;
+                }
+                size += read as u64;
+                if size > asset.size {
+                    return Err(Problem::Failed("The download is damaged.".into()));
+                }
+                file.write_all(&piece[..read])?;
+                let percent = (size * 100 / asset.size.max(1)) as u8;
+                if percent != last {
+                    last = percent;
+                    progress(percent);
+                }
+            }
             if stop.is_over() {
                 return Err(Problem::Canceled);
             }
-            if read == 0 {
-                break;
-            }
-            size += read as u64;
-            if size > asset.size {
-                break;
-            }
-            file.write_all(&piece[..read])?;
-            let percent = (size * 100 / asset.size.max(1)) as u8;
-            if percent != last {
-                last = percent;
-                progress(percent);
-            }
-        }
-        file.sync_all()?;
-        drop(file);
-        check_file(to, asset).inspect_err(|_| {
+            file.sync_all()?;
+            Ok(())
+        };
+        save(File::create(to)?).and_then(|()| check_file(to, asset)).inspect_err(|_| {
             let _ = fs::remove_file(to);
         })
     }

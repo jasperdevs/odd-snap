@@ -192,6 +192,19 @@ fn going_back_leaves_nothing_that_would_update_again() {
 }
 
 #[test]
+fn canceling_a_download_removes_the_partial_file() {
+    let (temp, server) = (Temp::new(), Server::new());
+    let copy = install(&temp.path("app"), "1.0.0", false);
+    server.release(&["1.0.1"]);
+    let updater = server.updater(&temp, "1.0.0");
+    let found = updater.check(false, &english).unwrap();
+    let stop = Stop::default();
+    assert_eq!(updater.download(&copy, &found, &stop, &mut |_| stop.cancel()), Err(Problem::Canceled));
+    assert!(names(&copy.packages()).is_empty());
+    assert_eq!(fs::read_to_string(copy.updater()).unwrap(), "old updater");
+}
+
+#[test]
 fn a_damaged_or_foreign_package_is_refused_and_what_is_here_stays() {
     let (temp, server) = (Temp::new(), Server::new());
     let copy = install(&temp.path("app"), "1.0.0", false);
