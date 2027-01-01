@@ -7,6 +7,8 @@ pub mod client;
 mod cloud;
 mod destination;
 mod hosts;
+#[cfg(feature = "client")]
+mod proxy;
 mod public;
 mod request;
 mod s3;

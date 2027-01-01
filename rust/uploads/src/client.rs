@@ -144,6 +144,7 @@ impl Hop<'_> {
         // A new one for each request. They are rare, and canceling one ends all of its connections.
         let agent: Agent = Agent::config_builder()
             .tls_config(tls)
+            .proxy(crate::proxy::of(self.url))
             .user_agent(USER_AGENT)
             .accept(AutoHeaderValue::None)
             .accept_encoding(AutoHeaderValue::None)
