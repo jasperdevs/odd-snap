@@ -25,7 +25,7 @@ use crate::drawn::{all_screens, monitor_under_pointer, preview, quick_bar, recen
 use crate::{files, settings_window};
 use oddsnap_desktop::events::{self, Event, Mouse};
 use oddsnap_desktop::menu::{self, Corner, Entry as Item, Row};
-use oddsnap_desktop::screen::{self, Monitor};
+use oddsnap_desktop::screen::{self, Coming, Monitor};
 use oddsnap_desktop::tray::Tray;
 use oddsnap_desktop::{caught, clipboard, input, reading, shortcuts, surface, this_pc, window_list, Handle, ThisUser, NO_WINDOW};
 use oddsnap_core::bar::Action;
@@ -300,6 +300,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         app.log.took("perf.startup", this_pc::running_for(), 0, "");
     }
     past::get_ready(&app);
+    screen::stay_ready(!made_up && app.values.borrow().is_on("FastCapture"));
     starting::follow(&app, is_new);
     if !made_up {
         listen(Box::new(|message| {
@@ -434,6 +435,7 @@ impl App {
             this_pc::set_direction(self.texts.borrow().language.right_to_left);
         }
         screen::be_compatible(settings.compatible);
+        screen::stay_ready(!self.made_up && values.is_on("FastCapture"));
         self.settings.replace(settings);
         sounds::set(&self.sounds, values);
         settings_window::keep_out(!values.is_on("ShowOddSnapUiInScreenshots"));
@@ -590,26 +592,39 @@ impl App {
     }
 
     fn grab(&self, monitor: &Monitor, all_monitors: bool) -> Option<(Image, Rect)> {
-        self.grab_with(monitor, all_monitors, screen::grab)
+        let area = self.area_of(monitor, all_monitors);
+        let picture = match self.made_up {
+            true => Coming::from(made_up_picture(area)),
+            // Some desktops ask the user first, and settings can change until there is an answer.
+            false => {
+                let with_pointer = self.settings.borrow().show_pointer;
+                screen::grab(area, with_pointer).into()
+            }
+        };
+        self.taken(picture).map(|picture| (picture, area))
     }
 
-    fn grab_with(&self, monitor: &Monitor, all_monitors: bool, grab: fn(Rect, bool) -> Result<Image, String>) -> Option<(Image, Rect)> {
-        let area = if all_monitors && !self.made_up { all_screens() } else { monitor.area };
-        if self.made_up {
-            return Some((Image { pixels: vec![0xFF46_82B4; area.w as usize * area.h as usize], width: area.w, height: area.h }, area));
-        }
-        // Some desktops ask the user first, and settings can change until there is an answer.
-        let with_pointer = self.settings.borrow().show_pointer;
-        let picture = grab(area, with_pointer).inspect_err(|why| {
+    fn area_of(&self, monitor: &Monitor, all_monitors: bool) -> Rect {
+        if all_monitors && !self.made_up { all_screens() } else { monitor.area }
+    }
+
+    /// The user is told why there is none.
+    fn taken(&self, picture: Coming) -> Option<Image> {
+        let picture = picture.wait().inspect_err(|why| {
             self.log.error(&format!("capture.screen: {why}"));
             self.why_not.replace(self.text(why));
         });
-        picture.map(|picture| (picture, area)).ok()
+        picture.ok()
     }
 
-    /// What the capture screen covers.
-    fn grab_to_choose(&self, monitor: &Monitor, all_monitors: bool) -> Option<(Image, Rect)> {
-        self.grab_with(monitor, all_monitors && screen::can_span(), screen::grab_quickly)
+    /// What the capture screen covers. The picture is taken now, and the capture screen is made ready meanwhile.
+    fn grab_to_choose(&self, monitor: &Monitor, all_monitors: bool) -> (Coming, Rect) {
+        let area = self.area_of(monitor, all_monitors && screen::can_span());
+        if self.made_up {
+            return (made_up_picture(area).into(), area);
+        }
+        let with_pointer = self.settings.borrow().show_pointer;
+        (Coming::start(area, with_pointer), area)
     }
 
     /// Only for files that can be see-through.
@@ -658,6 +673,10 @@ impl App {
         }
         copied.is_ok()
     }
+}
+
+fn made_up_picture(area: Rect) -> Image {
+    Image { pixels: vec![0xFF46_82B4; area.w as usize * area.h as usize], width: area.w, height: area.h }
 }
 
 /// From a shortcut, the tray or the bar.
@@ -790,15 +809,19 @@ fn choose_area(app: &App, command: &str) {
     let failed = || app.tell_error("Capture error", "OddSnap could not start the capture overlay. Try again, or check capture settings.", &app.why_not.take());
     overlay::was_escape_pressed();
     let all_monitors = app.settings.borrow().all_monitors;
-    let Some((picture, area)) = app.grab_to_choose(&monitor, all_monitors) else { return failed() };
+    let (picture, area) = app.grab_to_choose(&monitor, all_monitors);
     let tool = if command.starts_with('_') || command == USUAL { app.settings.borrow().first_tool } else { command };
     let adjust = app.settings.borrow().adjust.then(|| [app.text("Capture"), app.text("Cancel")]);
     let detail = format!("{}x{} mode={tool}", area.w, area.h);
-    app.log.took("perf.capture.overlay-screenshot", began.elapsed(), 80, &detail);
     app.area.set(area);
     let right_to_left = app.texts.borrow().language.right_to_left;
     let start = Start { tool, names: app.names(), right_to_left, adjust, prompt: None, settings: edit::settings_of_app(), words: edit::words() };
-    let is_open = app.overlay.open(&monitor, area, picture, &app.settings.borrow(), start);
+    let take = || {
+        let picture = app.taken(picture);
+        app.log.took("perf.capture.overlay-screenshot", began.elapsed(), 80, &detail);
+        picture
+    };
+    let is_open = app.overlay.open(&monitor, area, take, &app.settings.borrow(), start);
     if !is_open {
         return failed();
     }

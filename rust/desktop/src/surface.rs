@@ -91,7 +91,7 @@ pub enum Input {
     Dropped(Vec<PathBuf>),
     /// `set_timer`, once.
     Timer(usize),
-    /// The answer to `want_draw`: now is the time to call `draw`.
+    /// The answer to `want_draw`: now is the time to call `draw`. `Kind::Cover` also gets it when its picture is lost.
     Draw,
     /// It is gone. The last thing it hears, whoever closed it.
     Gone,
@@ -118,6 +118,15 @@ pub fn show(window: Handle, activate: bool) {
 
 pub fn hide(window: Handle) {
     system::hide(window);
+}
+
+/// For `Kind::Cover`, before its picture is there: does what takes time and nobody sees. Pictures of the screen that are
+/// taken now do not have it. Then `draw` and `show`, or `hide` when nothing comes of it. Long before is good too.
+pub fn get_ready(window: Handle, area: Rect) {
+    #[cfg(all(windows, not(feature = "made-up")))]
+    system::get_ready(window, area);
+    #[cfg(any(not(windows), feature = "made-up"))]
+    system::place(window, area);
 }
 
 /// What the window looks like. `pixels` are as many as `size` says, blue in the lowest byte. With `blends` their colors
@@ -261,6 +270,14 @@ impl Drop for Hidden {
 /// with the round corners of a window.
 pub fn flash(area: Rect, outline: Option<Vec<Point>>, is_window: bool, length: f64, level: fn(f64) -> f64) {
     system::flash(area, outline, is_window, length, level);
+}
+
+/// Whether a window can be shown while a picture of the screen is taken and not be in it.
+pub fn can_leave_out() -> bool {
+    #[cfg(all(windows, not(feature = "made-up")))]
+    return system::can_leave_out();
+    #[cfg(any(not(windows), feature = "made-up"))]
+    false
 }
 
 /// Without a compositor windows cannot be see-through.

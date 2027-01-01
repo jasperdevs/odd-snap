@@ -28,6 +28,8 @@ pub mod sounds;
 pub(crate) mod speaker;
 pub(crate) mod surface;
 pub(crate) mod this_pc;
+#[cfg(test)]
+mod times;
 pub(crate) mod tray;
 pub(crate) mod white;
 pub(crate) mod window_list;

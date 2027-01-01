@@ -71,6 +71,17 @@ impl Picture {
         }
     }
 
+    /// Has the memory of it ready on several threads, so whoever fills it does not wait for that. Reads only.
+    pub fn get_ready(&self) {
+        let (data, length) = (self.data as usize, self.len());
+        in_parts(length, |from, to| {
+            for at in (from..to).step_by(PAGE) {
+                // SAFETY: inside of the bitmap, which lives until all threads are done. What is there does not matter.
+                unsafe { std::hint::black_box((data as *const u32).add(at).read_volatile()) };
+            }
+        });
+    }
+
     pub fn show(&self, window: HDC, part: Rect) {
         // SAFETY: both DCs are valid for the length of the call.
         unsafe { BitBlt(window, part.x, part.y, part.w, part.h, self.dc, part.x, part.y, SRCCOPY) };
@@ -88,6 +99,66 @@ impl Drop for Picture {
     }
 }
 
+/// Pixels in 4 KB, which Windows gives all at once.
+const PAGE: usize = 1024;
+/// Below this one thread is faster.
+const SMALL: usize = 1 << 18;
+
+fn threads(length: usize) -> usize {
+    let all = std::thread::available_parallelism().map_or(1, usize::from);
+    if length < SMALL { 1 } else { (all / 2).clamp(1, 6) }
+}
+
+/// From where to where, for each thread.
+fn in_parts(length: usize, act: impl Fn(usize, usize) + Sync) {
+    let part = length.div_ceil(threads(length)).max(1);
+    std::thread::scope(|scope| {
+        for from in (part..length).step_by(part) {
+            let act = &act;
+            scope.spawn(move || act(from, (from + part).min(length)));
+        }
+        act(0, part.min(length));
+    });
+}
+
+/// A new picture, made by several threads. Most of the time goes into the memory being new. `fill` gets a row and its
+/// number.
+pub fn make_rows(width: usize, height: usize, fill: impl Fn(usize, &mut [u32]) + Sync) -> Vec<u32> {
+    let mut pixels = vec![0; width * height];
+    if pixels.is_empty() {
+        return pixels;
+    }
+    let rows = height.div_ceil(threads(pixels.len()));
+    std::thread::scope(|scope| {
+        let mut parts = pixels.chunks_mut(rows * width).enumerate();
+        let first = parts.next();
+        let fill = &fill;
+        let all = move |(i, part): (usize, &mut [u32])| part.chunks_mut(width).enumerate().for_each(|(y, row)| fill(i * rows + y, row));
+        for part in parts {
+            scope.spawn(move || all(part));
+        }
+        first.into_iter().for_each(all);
+    });
+    pixels
+}
+
+/// Shows a part of a picture in a window without a copy of it in between. `size` is that of the picture.
+pub fn show(pixels: &[u32], size: (i32, i32), window: HDC, part: Rect) {
+    let part = part.intersect(Rect::new(0, 0, size.0, size.1));
+    if part.is_empty() {
+        return;
+    }
+    let rows = &pixels[part.y as usize * size.0 as usize..][..part.h as usize * size.0 as usize];
+    // SAFETY: the header says how many rows there are, and nothing keeps them.
+    unsafe {
+        let info = BITMAPINFO { bmiHeader: header(size.0, -part.h), ..std::mem::zeroed() };
+        SetDIBitsToDevice(window, part.x, part.y, part.w as u32, part.h as u32, part.x, 0, 0, part.h as u32, rows.as_ptr().cast(), &info, DIB_RGB_COLORS);
+    }
+}
+
+// SAFETY: another thread can only ask for the memory. What draws with the DC is on the thread that has the picture.
+unsafe impl Sync for Picture {}
+
 /// 32 bits per pixel. With a negative height the first row is the top one.
 fn header(width: i32, height: i32) -> BITMAPINFOHEADER {
     BITMAPINFOHEADER {
@@ -102,5 +173,30 @@ fn header(width: i32, height: i32) -> BITMAPINFOHEADER {
         biYPelsPerMeter: 0,
         biClrUsed: 0,
         biClrImportant: 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_of_several_threads_is_whole() {
+        for (w, h) in [(0, 5), (7, 3), (1000, 701), (2560, 1440)] {
+            let made = make_rows(w, h, |y, row| row.iter_mut().enumerate().for_each(|(x, pixel)| *pixel = (y * w + x) as u32));
+            assert!(made.iter().enumerate().all(|(i, pixel)| *pixel == i as u32) && made.len() == w * h);
+        }
+    }
+
+    #[test]
+    fn a_part_is_shown_in_its_place() {
+        let (w, h) = (40, 30);
+        let pixels: Vec<u32> = (0..w * h).map(|i| i as u32 * 7).collect();
+        for part in [Rect::new(0, 0, w, h), Rect::new(5, 7, 11, 13), Rect::new(30, 20, 50, 50), Rect::new(-5, -5, 8, 8), Rect::EMPTY] {
+            let (mut direct, mut copied) = (Picture::new(w, h).unwrap(), Picture::new(w, h).unwrap());
+            show(&pixels, (w, h), direct.dc, part);
+            copied.take(&pixels, part);
+            assert_eq!(direct.pixels_mut(), copied.pixels_mut(), "{part:?}");
+        }
     }
 }

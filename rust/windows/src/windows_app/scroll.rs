@@ -8,7 +8,7 @@ pub(super) fn start(app: &App) {
     let failed = || app.tell_error("Scroll capture error", "OddSnap could not start scrolling capture. Try again with a visible scrollable window.", &app.why_not.take());
     overlay::was_escape_pressed();
     let all_monitors = app.settings.borrow().all_monitors;
-    let Some((picture, area)) = app.grab_to_choose(&monitor, all_monitors) else { return failed() };
+    let (picture, area) = app.grab_to_choose(&monitor, all_monitors);
     let prompt = Prompt {
         text: app.text("Drag to select scrolling area"),
         monitor: Rect::new(monitor.area.x - area.x, monitor.area.y - area.y, monitor.area.w, monitor.area.h),
@@ -21,7 +21,7 @@ pub(super) fn start(app: &App) {
     };
     app.area.set(area);
     let start = Start { tool: "rect", names: Vec::new(), right_to_left: false, adjust: None, prompt: Some(prompt), settings: edit::settings_of_app(), words: edit::words() };
-    let is_open = app.overlay.open(&monitor, area, picture, &app.settings.borrow(), start);
+    let is_open = app.overlay.open(&monitor, area, || app.taken(picture), &app.settings.borrow(), start);
     if !is_open {
         failed();
     }

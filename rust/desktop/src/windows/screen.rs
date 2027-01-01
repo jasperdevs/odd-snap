@@ -1,7 +1,7 @@
 //! The monitors, and pictures of them.
 
 use super::graphics_card::GraphicsCard;
-use super::picture::Picture;
+use super::picture::{make_rows, Picture};
 use super::registry::setting;
 use super::surface::dpi_of;
 use super::{pointer, white};
@@ -13,7 +13,8 @@ use oddsnap_core::light::{is_black, is_black_part};
 use oddsnap_core::look::{Color, Look, Style};
 use oddsnap_recording::windows::screen::{can_read_windows, read_monitor};
 use std::ptr::{null, null_mut};
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError, TryLockError};
 use std::time::Duration;
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{LPARAM, RECT};
@@ -21,8 +22,13 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
+/// How long a capture waits for the card before it copies the screen.
+const PATIENCE: Duration = Duration::from_millis(40);
+
 /// Kept, because opening it takes longer than a picture.
 static CARD: Mutex<Option<GraphicsCard>> = Mutex::new(None);
+/// The card is there before it is needed, and stays.
+static STAYS_READY: AtomicBool = AtomicBool::new(false);
 
 fn rect(r: RECT) -> Rect {
     Rect::edges(r.left, r.top, r.right, r.bottom)
@@ -124,13 +130,57 @@ fn copy_part(picture: &[u32], place: Rect, to: &mut [u32], area: Rect, part: Rec
     }
 }
 
+/// Opening the card takes several times as long as a capture, so it is only used for those when it is open already.
+pub fn stay_ready(stays: bool) {
+    STAYS_READY.store(stays, Ordering::Relaxed);
+    if stays {
+        open_card_soon();
+    }
+}
+
+fn open_card_soon() {
+    std::thread::spawn(|| {
+        let mut card = CARD.lock().unwrap_or_else(PoisonError::into_inner);
+        if STAYS_READY.load(Ordering::Relaxed) && card.as_ref().is_none_or(GraphicsCard::is_gone) {
+            *card = GraphicsCard::new();
+        }
+    });
+}
+
+/// From the card if that is open and nobody else uses it. None is no problem: then the screen is copied.
+fn read_from_open_card(monitor: &Monitor) -> Option<Vec<u32>> {
+    let mut card = match CARD.try_lock() {
+        Ok(card) => card,
+        Err(TryLockError::Poisoned(card)) => card.into_inner(),
+        Err(TryLockError::WouldBlock) => return None,
+    };
+    if card.as_ref().is_some_and(GraphicsCard::is_gone) {
+        *card = None;
+        drop(card);
+        if STAYS_READY.load(Ordering::Relaxed) {
+            open_card_soon();
+        }
+        return None;
+    }
+    let (w, h) = (monitor.area.w as u32, monitor.area.h as u32);
+    card.as_mut()?.read_within(monitor.id as usize as HMONITOR, w, h, PATIENCE).filter(|pixels| !is_black(pixels, w as usize))
+}
+
 pub fn grab_quickly(area: Rect, pointer: bool) -> Result<Image, String> {
     if is_compatible() {
         return grab(area, pointer);
     }
+    let monitors = monitors();
+    let whole = monitors.iter().find(|monitor| monitor.area == area);
+    if let Some(mut pixels) = whole.and_then(read_from_open_card) {
+        if pointer {
+            pointer::draw(&mut pixels, area);
+        }
+        return Ok(Image { pixels, width: area.w, height: area.h });
+    }
     let Some(mut pixels) = copy_from_screen(area) else { return grab(area, pointer) };
     let (full, is_ordinary) = front_window();
-    for monitor in monitors() {
+    for monitor in monitors {
         let part = monitor.area.intersect(area);
         if part.is_empty() {
             continue;
@@ -157,6 +207,23 @@ pub fn grab_quickly(area: Rect, pointer: bool) -> Result<Image, String> {
         pointer::draw(&mut pixels, area);
     }
     Ok(Image { pixels, width: area.w, height: area.h })
+}
+
+#[cfg(test)]
+pub fn is_mixing_light(monitor: u64) -> bool {
+    info_of(monitor as usize as HMONITOR).is_some_and(|info| white::mixes_light(&info.szDevice))
+}
+
+/// On a thread that is new, so Windows does not know yet that it wants real pixels.
+pub fn grab_beside(area: Rect, pointer: bool) -> Result<Image, String> {
+    super::this_pc::use_real_pixels();
+    grab_quickly(area, pointer)
+}
+
+/// Whether a game may have the screen to itself. Windows that come above it disturb that.
+pub fn is_full(area: Rect) -> bool {
+    let (full, is_ordinary) = front_window();
+    !is_ordinary && !full.is_empty() && monitors().iter().any(|monitor| !monitor.area.intersect(area).is_empty() && full.intersect(monitor.area) == monitor.area)
 }
 
 /// The place of the window that has the keyboard, in any program, and whether it is only maximized. Such a window also
@@ -202,16 +269,29 @@ fn grab_monitor(card: &mut Option<GraphicsCard>, monitor: &Monitor) -> Option<Ve
     other(false).or(read).or(copied)
 }
 
-fn copy_from_screen(area: Rect) -> Option<Vec<u32>> {
+pub fn copy_from_screen(area: Rect) -> Option<Vec<u32>> {
     let picture = Picture::new(area.w, area.h)?;
-    // SAFETY: the DC is given back, and the picture is as large as what is copied.
-    let copied = unsafe {
-        let screen = GetDC(null_mut());
-        let copied = BitBlt(picture.dc, 0, 0, area.w, area.h, screen, area.x, area.y, SRCCOPY);
-        ReleaseDC(null_mut(), screen);
-        copied != 0
-    };
-    copied.then(|| picture.pixels().iter().map(|pixel| pixel | 0xFF00_0000).collect())
+    let copied = std::thread::scope(|scope| {
+        // Windows first draws the screen for it, and only then writes here.
+        let beside = std::thread::Builder::new().spawn_scoped(scope, || picture.get_ready());
+        drop(beside);
+        // SAFETY: the DC is given back, and the picture is as large as what is copied.
+        unsafe {
+            let screen = GetDC(null_mut());
+            let copied = BitBlt(picture.dc, 0, 0, area.w, area.h, screen, area.x, area.y, SRCCOPY);
+            ReleaseDC(null_mut(), screen);
+            copied != 0
+        }
+    });
+    let (pixels, width) = (picture.pixels(), area.w as usize);
+    copied.then(|| make_rows(width, area.h as usize, |y, row| solid(&pixels[y * width..][..width], row)))
+}
+
+/// Without anything to see through.
+pub fn solid(from: &[u32], to: &mut [u32]) {
+    for (to, from) in to.iter_mut().zip(from) {
+        *to = from | 0xFF00_0000;
+    }
 }
 
 pub fn grab_window(window: Handle) -> Result<Image, String> {

@@ -77,6 +77,15 @@ pub unsafe fn cloak(window: HWND, is_on: bool) {
     set(window, DWMWA_CLOAK, is_on);
 }
 
+/// Without it Windows never chooses it, as when another window closes.
+///
+/// # Safety
+/// The window belongs to this thread.
+pub unsafe fn take_keyboard(window: HWND, takes: bool) {
+    let style = GetWindowLongW(window, GWL_EXSTYLE) as u32;
+    SetWindowLongW(window, GWL_EXSTYLE, if takes { style & !WS_EX_NOACTIVATE } else { style | WS_EX_NOACTIVATE } as i32);
+}
+
 /// It is there at once, and does not fade in.
 ///
 /// # Safety

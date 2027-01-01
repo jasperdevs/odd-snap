@@ -111,10 +111,7 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
             return app.tell_error("Recording error", &why, "");
         }
     }
-    let Some((picture, area)) = app.grab_to_choose(&monitor, true) else {
-        recorded::cancel();
-        return failed();
-    };
+    let (picture, area) = app.grab_to_choose(&monitor, true);
     // Without FFmpeg there is nothing to switch to.
     let formats = if ffmpeg.is_some() { Recorded::ALL.to_vec() } else { vec![Recorded::Gif] };
     let takes_windows = app.settings.borrow().detect_windows;
@@ -135,7 +132,7 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
     app.area.set(area);
     app.sounds.prepare_record_start();
     let start = Start { tool: "rect", names: Vec::new(), right_to_left: false, adjust, prompt: Some(prompt), settings: edit::settings_of_app(), words: edit::words() };
-    let is_open = app.overlay.open(&monitor, area, picture, &app.settings.borrow(), start);
+    let is_open = app.overlay.open(&monitor, area, || app.taken(picture), &app.settings.borrow(), start);
     if !is_open {
         app.wanted.take();
         recorded::cancel();

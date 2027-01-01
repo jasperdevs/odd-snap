@@ -1,7 +1,7 @@
 use super::long::{GetWindowLongPtrW, SetWindowLongPtrW};
 use super::frames::FRAME;
 use super::letters_typed::{self, letter};
-use super::picture::Picture;
+use super::picture::{self, Picture};
 use super::{cover, readable, wide};
 pub use super::flash::flash;
 use crate::surface::{InCaptures, Input, Kind, Listener, Start};
@@ -50,6 +50,8 @@ struct Surface {
     color: Cell<Option<Color>>,
     opacity: Cell<u8>,
     is_shown: Cell<bool>,
+    /// Where one that covers the screen is already, without anyone seeing it.
+    ready: Cell<Option<Rect>>,
     wants_draw: Cell<bool>,
     cursor: Cell<Option<Cursor>>,
     caret: Cell<Option<Rect>>,
@@ -178,6 +180,8 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
     let (class, title) = (wide("OddSnapSurface"), wide(&title));
     let in_captures = start.in_captures;
     let is_cover = start.kind == Kind::Cover;
+    // Such as the bar of a capture that is still coming.
+    let is_early = start.is_click_through && in_captures == InCaptures::Never;
     // SAFETY: the texts live until the window is made. It owns the box, which is freed when it is gone.
     let window = unsafe {
         let module = GetModuleHandleW(null());
@@ -210,6 +214,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
             color: Cell::default(),
             opacity: Cell::new(255),
             is_shown: Cell::default(),
+            ready: Cell::default(),
             wants_draw: Cell::default(),
             cursor: Cell::new(Some(Cursor::Arrow)),
             caret: Cell::default(),
@@ -235,7 +240,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
         if !owner.is_null() {
             EnableWindow(owner, 0);
         }
-        if is_cover {
+        if is_cover || is_early {
             cover::no_transitions(window);
         }
         if has_title {
@@ -292,14 +297,39 @@ pub fn hide(window: Handle) {
         cover::end();
         // SAFETY: as below. What it showed is not needed again.
         unsafe { KillTimer(of(window), ON_TOP) };
-        surface.picture.take();
+        surface.ready.set(None);
     }
     // SAFETY: the window belongs to this thread.
     unsafe { ShowWindow(of(window), SW_HIDE) };
 }
 
+/// Puts one that covers the screen there while nobody can see it, as Windows does with those on other desktops. Making
+/// room for one that large is most of what showing it takes. It gets no input, and pictures of the screen do not have it.
+pub fn get_ready(window: Handle, area: Rect) {
+    let Some(surface) = get(window).filter(|surface| surface.start.kind == Kind::Cover && !surface.is_shown.get()) else { return };
+    if surface.ready.replace(Some(area)) == Some(area) && self::area(window) == area {
+        return;
+    }
+    place(window, area);
+    let window = of(window);
+    // SAFETY: the window belongs to this thread. Nothing is borrowed while Windows sends messages to it.
+    unsafe {
+        cover::cloak(window, true);
+        cover::take_keyboard(window, false);
+        SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_NOACTIVATE);
+        // Windows gives the memory for it now and not with the picture.
+        let dc = GetDC(window);
+        PatBlt(dc, 0, 0, area.w, area.h, BLACKNESS);
+        ReleaseDC(window, dc);
+        ValidateRect(window, null());
+    }
+}
+
 pub fn draw(window: Handle, pixels: &[u32], size: (i32, i32), part: Rect) {
     let Some(surface) = get(window) else { return };
+    if surface.start.kind == Kind::Cover {
+        return surface.draw_cover(pixels, size, part);
+    }
     let part = {
         let mut picture = surface.picture.borrow_mut();
         let is_new = picture.as_ref().is_none_or(|picture| (picture.width, picture.height) != size);
@@ -528,9 +558,33 @@ pub fn can_blend() -> bool {
     true
 }
 
+pub fn can_leave_out() -> bool {
+    std::env::var_os("ODDSNAP_IN_PICTURES").is_none()
+}
+
 impl Surface {
     fn is_titled(&self) -> bool {
         matches!(self.start.kind, Kind::Titled { .. })
+    }
+
+    /// Without a copy, because it is as large as the screen. When Windows asks for the picture again, `Input::Draw` comes.
+    fn draw_cover(&self, pixels: &[u32], size: (i32, i32), part: Rect) {
+        let window = self.window.get();
+        let area = area(handle(window));
+        let wanted = Rect::new(area.x, area.y, size.0, size.1);
+        if self.is_shown.get() {
+            if area != wanted {
+                place(handle(window), wanted);
+            }
+        } else {
+            get_ready(handle(window), wanted);
+        }
+        // SAFETY: what was taken is given back.
+        unsafe {
+            let dc = GetDC(window);
+            picture::show(pixels, size, dc, part);
+            ReleaseDC(window, dc);
+        }
     }
 
     /// Shows one that covers the screen: drawn before anyone can see it, so it never flashes empty.
@@ -539,14 +593,9 @@ impl Surface {
         // SAFETY: the window belongs to this thread. Nothing is borrowed while Windows sends messages to it.
         unsafe {
             cover::begin(window);
-            cover::cloak(window, true);
-            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_NOACTIVATE);
-            if let Some(picture) = &*self.picture.borrow() {
-                let dc = GetDC(window);
-                picture.show(dc, Rect::new(0, 0, picture.width, picture.height));
-                ReleaseDC(window, dc);
-            }
+            self.ready.set(None);
             ValidateRect(window, null());
+            cover::take_keyboard(window, true);
             cover::cloak(window, false);
             to_front(window);
             SetFocus(window);
@@ -632,7 +681,7 @@ impl Surface {
             }
             EndPaint(self.window.get(), &paint);
         }
-        if self.wants_draw.replace(false) {
+        if self.wants_draw.replace(false) || self.start.kind == Kind::Cover && self.is_shown.get() {
             self.tell(Input::Draw);
         }
     }
@@ -1000,6 +1049,71 @@ mod tests {
         let mut click = |button, x, now| clicks.add(button, at(x), now, 500, (4, 4));
         assert_eq!([click(MouseButton::Left, 10, 0), click(MouseButton::Left, 11, 200), click(MouseButton::Left, 11, 600)], [1, 2, 3]);
         assert_eq!([click(MouseButton::Left, 11, 1200), click(MouseButton::Left, 20, 1300), click(MouseButton::Right, 20, 1400)], [1, 1, 1]);
+    }
+
+    /// On a desktop that nobody sees.
+    #[test]
+    fn a_window_that_covers_the_screen_shows_what_was_drawn_at_any_time() {
+        use windows_sys::Win32::System::StationsAndDesktops::{CreateDesktopW, SetThreadDesktop};
+        let work = || {
+            // SAFETY: the thread has no windows yet, and Windows cleans up after it.
+            unsafe {
+                let desktop = CreateDesktopW(wide("OddSnap cover test").as_ptr(), null(), null(), 0, 0x1000_0000, null());
+                assert!(!desktop.is_null() && SetThreadDesktop(desktop) != 0);
+            }
+            let (w, h) = (300, 200);
+            let start = Start { kind: Kind::Cover, area: Rect::new(0, 0, 1, 1), blends: false, is_click_through: false, in_captures: InCaptures::Usually, right_to_left: false };
+            let lost = Rc::new(Cell::new(0));
+            let heard = lost.clone();
+            let window = open(start, Rc::new(move |_, input| { heard.set(heard.get() + i32::from(input == Input::Draw)); false })).unwrap();
+            let is_seen = || unsafe { IsWindowVisible(of(window)) } != 0;
+            let is_cloaked = || {
+                let mut cloaked = 0;
+                // SAFETY: Windows writes one number.
+                unsafe { DwmGetWindowAttribute(of(window), DWMWA_CLOAKED as u32, (&raw mut cloaked).cast(), 4) };
+                cloaked
+            };
+            let shown = || {
+                let mut picture = Picture::new(w, h).unwrap();
+                // SAFETY: what was taken is given back.
+                unsafe {
+                    let dc = GetDC(of(window));
+                    BitBlt(picture.dc, 0, 0, w, h, dc, 0, 0, SRCCOPY);
+                    ReleaseDC(of(window), dc);
+                }
+                picture.pixels_mut().iter().map(|pixel| pixel & 0xFF_FFFF).collect::<Vec<u32>>()
+            };
+            let mut pixels: Vec<u32> = (0..w * h).map(|i| i as u32 * 31).collect();
+            let all = Rect::new(0, 0, w, h);
+            for is_early in [true, false] {
+                if is_early {
+                    get_ready(window, all);
+                }
+                draw(window, &pixels, (w, h), all);
+                show(window, true);
+                assert!(is_seen() && is_cloaked() == 0 && area(window) == all && shown() == pixels);
+                pixels.iter_mut().for_each(|pixel| *pixel ^= 0xFF00FF);
+                draw(window, &pixels, (w, h), Rect::new(0, 0, w, 50));
+                draw(window, &pixels, (w, h), Rect::new(0, 50, w, h));
+                assert_eq!(shown(), pixels);
+                // Nothing keeps the picture here, so its owner hears when it is needed.
+                lost.set(0);
+                // SAFETY: the window belongs to this thread.
+                unsafe { RedrawWindow(of(window), null(), null_mut(), RDW_INVALIDATE | RDW_UPDATENOW) };
+                assert_eq!(lost.get(), 1);
+                hide(window);
+                assert!(!is_seen());
+            }
+            // Nothing came of it.
+            for place in [all, all, Rect::new(10, 20, w, h)] {
+                get_ready(window, place);
+                assert!(is_seen() && is_cloaked() != 0 && area(window) == place);
+            }
+            hide(window);
+            assert!(!is_seen());
+            close(window);
+        };
+        std::thread::spawn(work).join().unwrap();
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! Reads a monitor straight from the graphics card. That is faster than copying the screen, and also has fullscreen
 //! games that copying misses. Only the few calls that are needed are declared here.
 
+use super::picture::make_rows;
+use super::screen::solid;
 use super::white;
 use oddsnap_core::light::{Mapper, Turn};
 use std::ffi::c_void;
@@ -169,11 +171,16 @@ impl GraphicsCard {
 
     /// None if it cannot be read this way: then it has to be copied from the screen.
     pub fn read(&mut self, monitor: HMONITOR, width: u32, height: u32) -> Option<Vec<u32>> {
+        self.read_within(monitor, width, height, PATIENCE)
+    }
+
+    /// The same, for who can wait only so long. With HDR it takes what it takes.
+    pub fn read_within(&mut self, monitor: HMONITOR, width: u32, height: u32, patience: Duration) -> Option<Vec<u32>> {
         // SAFETY: the slots and types are those of dxgi.h, dxgi1_2.h, dxgi1_6.h and d3d11.h.
         unsafe {
             let start = Instant::now();
             let mut output = self.output(monitor)?;
-            let patience = if output.white.is_some() { PATIENCE_WITH_HDR } else { PATIENCE };
+            let patience = if output.white.is_some() { PATIENCE_WITH_HDR } else { patience };
             // The first one can be only the pointer that moved, without a picture. That is common while a video or a
             // game draws straight to the screen: Windows first has to go back to composing the desktop.
             while let Some(left) = patience.checked_sub(start.elapsed()).filter(|left| left.as_millis() > 0) {
@@ -291,20 +298,22 @@ impl GraphicsCard {
         if result < 0 {
             return None;
         }
-        let mut pixels = Vec::with_capacity(width as usize * height as usize);
-        for y in 0..height as usize {
-            let row = mapped.data.add(y * mapped.row as usize);
-            if let Some(white) = output.white {
-                if self.mapper.as_ref().is_none_or(|mapper| mapper.white() != white) {
-                    self.mapper = Some(Mapper::new(white));
-                }
-                let row = std::slice::from_raw_parts(row as *const [u16; 4], width as usize);
-                pixels.extend(row.iter().map(|pixel| self.mapper.as_ref().unwrap().map(*pixel)));
-            } else {
-                let row = std::slice::from_raw_parts(row as *const u32, width as usize);
-                pixels.extend(row.iter().map(|pixel| pixel | 0xFF00_0000));
-            }
+        if let Some(white) = output.white.filter(|white| self.mapper.as_ref().is_none_or(|mapper| mapper.white() != *white)) {
+            self.mapper = Some(Mapper::new(white));
         }
+        let mapper = self.mapper.as_ref().filter(|_| output.white.is_some());
+        let (data, stride) = (mapped.data as usize, mapped.row as usize);
+        let pixels = make_rows(width as usize, height as usize, |y, to| {
+            let row = (data + y * stride) as *const u8;
+            // The memory is there until Unmap, and each row has `width` pixels of this kind.
+            match mapper {
+                Some(mapper) => {
+                    let row = std::slice::from_raw_parts(row as *const [u16; 4], to.len());
+                    to.iter_mut().zip(row).for_each(|(to, pixel)| *to = mapper.map(*pixel));
+                }
+                None => solid(std::slice::from_raw_parts(row as *const u32, to.len()), to),
+            }
+        });
         call!(self.context, 15, fn(what: *mut c_void, part: u32) -> ())(readable.0, 0);
         Some(output.turn.upright(pixels, width as usize, height as usize))
     }

@@ -68,6 +68,54 @@ pub fn grab_quickly(area: Rect, pointer: bool) -> Result<Image, String> {
     system::grab(area, pointer)
 }
 
+/// `grab_quickly` while the caller does something else. Starts now.
+pub struct Coming(Result<std::thread::JoinHandle<Result<Image, String>>, Result<Image, String>>);
+
+impl Coming {
+    pub fn start(area: Rect, pointer: bool) -> Self {
+        // Elsewhere the system can want it from the main thread, or asks the user first.
+        #[cfg(all(windows, not(feature = "made-up")))]
+        if let Ok(thread) = std::thread::Builder::new().spawn(move || system::grab_beside(area, pointer)) {
+            return Self(Ok(thread));
+        }
+        Self(Err(grab_quickly(area, pointer)))
+    }
+
+    pub fn wait(self) -> Result<Image, String> {
+        match self.0 {
+            Ok(thread) => thread.join().unwrap_or_else(|_| Err("Windows gave no picture of the screen.".into())),
+            Err(there) => there,
+        }
+    }
+}
+
+impl From<Image> for Coming {
+    fn from(picture: Image) -> Self {
+        Self(Err(Ok(picture)))
+    }
+}
+
+impl From<Result<Image, String>> for Coming {
+    fn from(picture: Result<Image, String>) -> Self {
+        Self(Err(picture))
+    }
+}
+
+/// Whether something that may be a game fills a screen there. Then no window should come above it before the picture is taken.
+pub fn is_full(area: Rect) -> bool {
+    #[cfg(all(windows, not(feature = "made-up")))]
+    return system::is_full(area);
+    #[cfg(any(not(windows), feature = "made-up"))]
+    !area.is_empty()
+}
+
+/// For who wants captures to be fast and does not mind the memory: what takes long to open is there before the next one.
+/// Only Windows has something for this.
+pub fn stay_ready(_stays: bool) {
+    #[cfg(all(windows, not(feature = "made-up")))]
+    system::stay_ready(_stays);
+}
+
 /// One window without anything in front of or behind it, with its see-through corners. For any program. Colors are
 /// multiplied by how solid they are.
 pub fn grab_window(window: Handle) -> Result<Image, String> {
