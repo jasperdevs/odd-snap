@@ -2463,6 +2463,7 @@ dependencies = [
 name = "oddsnap-core"
 version = "0.0.1"
 dependencies = [
+ "flate2",
  "jpeg-encoder",
  "png",
  "regex-lite",

@@ -2,12 +2,37 @@
 
 use crate::geometry::{Point, Rect};
 use crate::look::{Color, Look};
+use crate::region::Rows;
 
 pub struct Canvas<'a> {
     pixels: &'a mut [u32],
     width: i32,
     /// Nothing outside of it changes.
     clip: Rect,
+    /// And nothing outside of these.
+    rows: Option<&'a Rows>,
+}
+
+/// One color over all pixels of a row. `alpha` goes to 255, and nothing is see-through after it.
+pub fn mix_row(row: &mut [u32], color: u32, alpha: u32) {
+    if alpha == 255 {
+        return row.fill(0xFF00_0000 | color);
+    }
+    let rest = 255 - alpha;
+    // Two channels at once, which have room for it. This is the same as dividing by 255.
+    let add = |shift: u32| (color >> shift & 0xFF_00FF) * alpha + 0x7F_007F + 0x1_0001;
+    let (even, odd) = (add(0), add(8));
+    let part = |under: u32, add: u32| {
+        let sum = (under & 0xFF_00FF) * rest + add;
+        sum + ((sum - 0x1_0001) >> 8 & 0xFF_00FF)
+    };
+    for pixel in row {
+        *pixel = 0xFF00_0000 | part(*pixel, even) >> 8 & 0xFF_00FF | part(*pixel >> 8, odd) & 0xFF00;
+    }
+}
+
+fn number(color: Color) -> u32 {
+    u32::from(color.r) << 16 | u32::from(color.g) << 8 | u32::from(color.b)
 }
 
 fn mix(under: u32, color: Color, cover: u32) -> u32 {
@@ -34,65 +59,91 @@ fn covered(area: Rect, radius: f32, x: i32, y: i32) -> f32 {
 impl<'a> Canvas<'a> {
     pub fn new(pixels: &'a mut [u32], width: i32, height: i32, clip: Rect) -> Self {
         assert_eq!(pixels.len(), width as usize * height as usize);
-        Self { pixels, width, clip: clip.intersect(Rect::new(0, 0, width, height)) }
+        Self { pixels, width, clip: clip.intersect(Rect::new(0, 0, width, height)), rows: None }
     }
 
-    fn row(&mut self, y: i32, left: i32, right: i32) -> &mut [u32] {
-        let start = y as usize * self.width as usize;
-        &mut self.pixels[start + left as usize..start + right as usize]
+    /// Changes only what is in `rows`.
+    pub fn with_rows(pixels: &'a mut [u32], width: i32, height: i32, rows: &'a Rows) -> Self {
+        Self { rows: Some(rows), ..Self::new(pixels, width, height, rows.bounds()) }
+    }
+
+    /// Whether anything in an area can change.
+    pub fn reaches(&self, area: Rect) -> bool {
+        let area = area.intersect(self.clip);
+        !area.is_empty() && self.rows.is_none_or(|rows| rows.meets(area))
+    }
+
+    /// Gives each row of an area that may change: its first pixel, and all of them.
+    fn each_row(&mut self, area: Rect, mut change: impl FnMut(i32, i32, &mut [u32])) {
+        let area = area.intersect(self.clip);
+        for y in area.y..area.bottom() {
+            let start = y as usize * self.width as usize;
+            let mut row = |left: i32, right: i32| change(left, y, &mut self.pixels[start + left as usize..start + right as usize]);
+            match self.rows {
+                None => row(area.x, area.right()),
+                Some(rows) => rows.spans(y, area.x, area.right()).for_each(|(left, right)| row(left, right)),
+            }
+        }
     }
 
     pub fn copy(&mut self, from: &[u32]) {
         assert_eq!(from.len(), self.pixels.len());
-        let clip = self.clip;
-        for y in clip.y..clip.bottom() {
-            let start = y as usize * self.width as usize;
-            let part = start + clip.x as usize..start + clip.right() as usize;
-            self.pixels[part.clone()].copy_from_slice(&from[part]);
-        }
+        let width = self.width as usize;
+        self.each_row(self.clip, |x, y, row| {
+            let count = row.len();
+            row.copy_from_slice(&from[y as usize * width + x as usize..][..count]);
+        });
     }
 
     pub fn fill(&mut self, area: Rect, color: Color) {
-        let area = area.intersect(self.clip);
-        for y in area.y..area.bottom() {
-            for pixel in self.row(y, area.x, area.right()) {
-                *pixel = mix(*pixel, color, 255);
-            }
-        }
+        self.each_row(area, |_, _, row| mix_row(row, number(color), u32::from(color.a)));
     }
 
     pub fn fill_round(&mut self, area: Rect, radius: f32, color: Color) {
-        self.fill_round_with(area, radius, |_, _| color);
+        let corner = radius.max(0.0).ceil() as i32 + 1;
+        if area.w <= corner * 2 || area.h <= corner * 2 {
+            return self.fill_round_with(area, radius, |_, _| color);
+        }
+        // Only the corners are round.
+        for y in [area.y, area.bottom() - corner] {
+            self.fill_round_part(area, radius, Rect::new(area.x, y, corner, corner), |_, _| color);
+            self.fill_round_part(area, radius, Rect::new(area.right() - corner, y, corner, corner), |_, _| color);
+            self.fill(Rect::new(area.x + corner, y, area.w - corner * 2, corner), color);
+        }
+        self.fill(Rect::new(area.x, area.y + corner, area.w, area.h - corner * 2), color);
     }
 
     /// `color` gives the color of each pixel.
     pub fn fill_round_with(&mut self, area: Rect, radius: f32, color: impl Fn(i32, i32) -> Color) {
-        let shown = area.intersect(self.clip);
+        self.fill_round_part(area, radius, area, color);
+    }
+
+    fn fill_round_part(&mut self, area: Rect, radius: f32, part: Rect, color: impl Fn(i32, i32) -> Color) {
         let (hw, hh) = (area.w as f32 / 2.0, area.h as f32 / 2.0);
         let radius = radius.min(hw).min(hh);
-        for y in shown.y..shown.bottom() {
+        self.each_row(part, |left, y, row| {
             let dy = ((y - area.y) as f32 + 0.5 - hh).abs() - (hh - radius);
-            for (i, pixel) in self.row(y, shown.x, shown.right()).iter_mut().enumerate() {
-                let dx = ((shown.x - area.x) as f32 + i as f32 + 0.5 - hw).abs() - (hw - radius);
+            for (i, pixel) in row.iter_mut().enumerate() {
+                let dx = ((left - area.x) as f32 + i as f32 + 0.5 - hw).abs() - (hw - radius);
                 let cover = if dx <= 0.0 || dy <= 0.0 { 1.0 } else { (radius - dx.hypot(dy) + 0.5).clamp(0.0, 1.0) };
                 if cover > 0.0 {
-                    *pixel = mix(*pixel, color(shown.x + i as i32, y), (cover * 255.0 + 0.5) as u32);
+                    *pixel = mix(*pixel, color(left + i as i32, y), (cover * 255.0 + 0.5) as u32);
                 }
             }
-        }
+        });
     }
 
     /// A line just inside of a box with round corners.
     pub fn ring(&mut self, area: Rect, radius: f32, width: i32, color: Color) {
-        let (shown, inner) = (area.intersect(self.clip), area.grow(-width));
-        for y in shown.y..shown.bottom() {
-            for (x, pixel) in (shown.x..).zip(self.row(y, shown.x, shown.right())) {
+        let inner = area.grow(-width);
+        self.each_row(area, |left, y, row| {
+            for (x, pixel) in (left..).zip(row) {
                 let cover = covered(area, radius, x, y) - covered(inner, (radius - width as f32).max(0.0), x, y);
                 if cover > 0.0 {
                     *pixel = mix(*pixel, color, (cover * 255.0 + 0.5) as u32);
                 }
             }
-        }
+        });
     }
 
     /// The back of a bar, a menu or a label.
@@ -137,23 +188,22 @@ impl<'a> Canvas<'a> {
 
     /// `mask` says for each pixel of an area how much of it is covered.
     pub fn fill_mask(&mut self, mask: &[u8], area: Rect, color: Color) {
-        let shown = area.intersect(self.clip);
-        for y in shown.y..shown.bottom() {
-            let from = ((y - area.y) * area.w + shown.x - area.x) as usize;
-            for (pixel, cover) in self.row(y, shown.x, shown.right()).iter_mut().zip(&mask[from..]) {
+        self.each_row(area, |left, y, row| {
+            let from = ((y - area.y) * area.w + left - area.x) as usize;
+            for (pixel, cover) in row.iter_mut().zip(&mask[from..]) {
                 if *cover != 0 {
                     *pixel = mix(*pixel, color, u32::from(*cover));
                 }
             }
-        }
+        });
     }
 
     /// Everything but what is inside of a shape.
     pub fn fill_outside(&mut self, outline: &[Point], color: Color) {
-        let figure = [crate::shape::figure(outline)];
+        let sides = crate::shape::Sides::new(&crate::shape::figure(outline), self.clip.y, self.clip.bottom());
         let mut spans = Vec::new();
         for y in self.clip.y..self.clip.bottom() {
-            crate::shape::spans(&figure, y as f32 + 0.5, true, &mut spans);
+            sides.spans(y, &mut spans);
             let mut left = self.clip.x;
             for (from, to) in &spans {
                 self.fill(Rect::edges(left, y, *from, y + 1), color);
@@ -170,7 +220,8 @@ impl<'a> Canvas<'a> {
         if area.is_empty() {
             return;
         }
-        let mask = crate::shape::line_mask(points, closed, width, area);
+        let rows = self.rows;
+        let mask = crate::shape::line_mask_where(points, closed, width, area, |piece| rows.is_none_or(|rows| rows.meets(piece)));
         self.fill_mask(&mask, area, color);
     }
 }
@@ -231,6 +282,43 @@ mod tests {
         let at = |x: usize, y: usize| pixels[y * 40 + x] & 0xFF_FFFF;
         assert_eq!([at(4, 20), at(5, 20), at(6, 20), at(5, 5)], [0x80_8080, 0xFF_FFFF, 0, 0x80_8080]);
         assert_eq!([at(9, 20), at(10, 20), at(11, 20), at(12, 20), at(20, 20)], [0, 0xFF, 0xFF, 0, 0]);
+    }
+
+    #[test]
+    fn a_row_is_mixed_as_one_pixel_is() {
+        for alpha in 0..=255 {
+            for over in [0u8, 1, 77, 128, 254, 255] {
+                let color = Color { r: over, g: 255 - over, b: over / 2, a: alpha };
+                let under: Vec<u32> = (0..256).map(|v| 0xFF00_0000 | v << 16 | (255 - v) << 8 | v * 7 % 256).collect();
+                let mut row = under.clone();
+                mix_row(&mut row, number(color), u32::from(alpha));
+                assert!(row.iter().zip(under).all(|(row, under)| *row == mix(under, color, 255)), "{color:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn with_rows_only_those_change_and_as_always() {
+        let mut region = crate::region::Region::default();
+        [Rect::new(3, 2, 20, 9), Rect::new(15, 5, 30, 20), Rect::new(0, 30, 60, 3), Rect::new(-9, 50, 20, 200)].map(|part| region.add(part.intersect(Rect::new(0, 0, 60, 60))));
+        let rows = region.rows();
+        let draw = |to: &mut Canvas| {
+            to.fill(Rect::new(1, 1, 50, 50), Color::argb(99, 20, 200, 9));
+            to.fill_round(Rect::new(4, 3, 52, 50), 9.5, Color::argb(150, 250, 20, 9));
+            to.fill_round(Rect::new(7, 7, 9, 9), 9.5, Color::argb(150, 250, 20, 90));
+            to.ring(Rect::new(2, 2, 40, 40), 7.0, 3, Color::argb(150, 2, 20, 200));
+            let line: Vec<Point> = [(3, 3), (50, 20), (20, 55), (9, 9), (55, 40)].map(|(x, y)| Point { x, y }).into();
+            to.line(&line, true, 4.0, Color::argb(120, 0, 0, 0));
+            to.fill_outside(&line, Color::argb(110, 0, 0, 0));
+        };
+        let under: Vec<u32> = (0..3600u32).map(|i| 0xFF00_0000 | i.wrapping_mul(0x9E37_79B9) >> 8).collect();
+        let (mut all, mut part) = (under.clone(), under.clone());
+        draw(&mut Canvas::new(&mut all, 60, 60, Rect::new(0, 0, 60, 60)));
+        draw(&mut Canvas::with_rows(&mut part, 60, 60, &rows));
+        for i in 0..3600 {
+            let is_in = rows.meets(Rect::new(i % 60, i / 60, 1, 1));
+            assert_eq!(part[i as usize], if is_in { all[i as usize] } else { under[i as usize] }, "{i}");
+        }
     }
 
     #[test]

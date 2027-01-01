@@ -42,8 +42,68 @@ pub fn spans(figures: &[Vec<P>], y: f32, even_odd: bool, into: &mut Vec<(i32, i3
     }
 }
 
+/// The sides of one outline, sorted for asking row after row.
+pub struct Sides {
+    /// Its first row, the row after its last, and its ends.
+    sides: Vec<(i32, i32, P, P)>,
+    top: i32,
+    /// For each row the sides that start above it or in it.
+    started: Vec<u32>,
+    /// And the first of them that is still there, counted from one. Zero when there is none.
+    first: Vec<u32>,
+}
+
+impl Sides {
+    /// For rows from `top` up to `bottom`.
+    pub fn new(figure: &[P], top: i32, bottom: i32) -> Self {
+        let mut sides: Vec<(i32, i32, P, P)> = Vec::new();
+        for (i, &a) in figure.iter().enumerate() {
+            let b = figure[(i + 1) % figure.len()];
+            // The rows whose middle is between the two ends.
+            let row = |y: f32| (y - 0.5).ceil() as i32;
+            let (first, end) = (row(a.1.min(b.1)).max(top), row(a.1.max(b.1)).min(bottom));
+            if first < end {
+                sides.push((first, end, a, b));
+            }
+        }
+        sides.sort_unstable_by_key(|side| side.0);
+        let rows = (bottom - top).max(0) as usize;
+        let (mut started, mut first) = (vec![0; rows], vec![0; rows]);
+        for (i, side) in sides.iter().enumerate() {
+            started[(side.0 - top) as usize] = i as u32 + 1;
+            for row in &mut first[(side.0 - top) as usize..(side.1 - top) as usize] {
+                *row = if *row == 0 { i as u32 + 1 } else { *row };
+            }
+        }
+        for i in 1..rows {
+            started[i] = started[i].max(started[i - 1]);
+        }
+        Self { sides, top, started, first }
+    }
+
+    /// As `spans` gives them for the middle of a row, with what is inside an odd number of times.
+    pub fn spans(&self, row: i32, into: &mut Vec<(i32, i32)>) {
+        into.clear();
+        let (at, y) = ((row - self.top) as usize, row as f32 + 0.5);
+        let (Some(first), end) = (self.first[at].checked_sub(1), self.started[at]) else { return };
+        let mut crossings: Vec<f32> = self.sides[first as usize..end as usize].iter().filter(|side| side.1 > row).map(|(_, _, a, b)| a.0 + (y - a.1) * (b.0 - a.0) / (b.1 - a.1)).collect();
+        crossings.sort_unstable_by(f32::total_cmp);
+        for pair in crossings.chunks_exact(2) {
+            let (from, to) = ((pair[0] - 0.5).ceil() as i32, (pair[1] - 0.5).ceil() as i32);
+            if from < to {
+                into.push((from, to));
+            }
+        }
+    }
+}
+
 /// How much of each pixel in `area` a line covers, row by row.
 pub fn line_mask(points: &[Point], closed: bool, width: f32, area: Rect) -> Vec<u8> {
+    line_mask_where(points, closed, width, area, |_| true)
+}
+
+/// Without the pieces of the line that nobody looks at. `is_seen` gets the area around one.
+pub fn line_mask_where(points: &[Point], closed: bool, width: f32, area: Rect, is_seen: impl Fn(Rect) -> bool) -> Vec<u8> {
     let mut mask = vec![0u8; area.w as usize * area.h as usize];
     let points = figure(points);
     let reach = width / 2.0 + 0.5;
@@ -51,6 +111,10 @@ pub fn line_mask(points: &[Point], closed: bool, width: f32, area: Rect) -> Vec<
     for i in 0..count {
         let (a, b) = (points[i], points[(i + 1) % points.len()]);
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let around = Rect::edges((a.0.min(b.0) - reach) as i32, (a.1.min(b.1) - reach) as i32, (a.0.max(b.0) + reach) as i32, (a.1.max(b.1) + reach) as i32).grow(2);
+        if around.intersect(area).is_empty() || !is_seen(around) {
+            continue;
+        }
         let length = dx.hypot(dy);
         let rows = (a.1.min(b.1) - reach).floor() as i32..=(a.1.max(b.1) + reach).ceil() as i32;
         for y in (*rows.start()).max(area.y)..=(*rows.end()).min(area.bottom() - 1) {
@@ -77,6 +141,25 @@ pub fn line_mask(points: &[Point], closed: bool, width: f32, area: Rect) -> Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sorted_sides_give_the_same_spans() {
+        let mut number = 11u32;
+        let mut next = |below: u32| {
+            number = number.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (number >> 8) % below
+        };
+        for count in [1, 2, 3, 9, 120] {
+            let figure: Vec<P> = (0..count).map(|_| (next(200) as f32, next(100) as f32 - 20.0 + next(2) as f32 / 2.0)).collect();
+            let sides = Sides::new(&figure, 3, 70);
+            let (mut new, mut old) = (Vec::new(), Vec::new());
+            for y in 3..70 {
+                sides.spans(y, &mut new);
+                spans(std::slice::from_ref(&figure), y as f32 + 0.5, true, &mut old);
+                assert_eq!(new, old, "{count} {y}");
+            }
+        }
+    }
 
     #[test]
     fn a_line_has_its_width_everywhere() {

@@ -4,6 +4,7 @@ use crate::webp;
 use image::metadata::Orientation;
 use image::{ImageDecoder, ImageReader, Limits};
 use oddsnap_core::image::Image;
+use oddsnap_core::{at_once, png_file};
 use std::io::Cursor;
 use std::path::Path;
 
@@ -35,6 +36,8 @@ pub fn read(file: &[u8]) -> Result<Image, String> {
     let (image, turn) = if webp::is_webp(file) {
         let turn = webp::exif(file).and_then(Orientation::from_exif_chunk);
         (webp::read(file).ok_or(NOT_READ)?, turn.unwrap_or(Orientation::NoTransforms))
+    } else if let Some(own) = png_file::read(file) {
+        (own, Orientation::NoTransforms)
     } else {
         decode(file).ok_or(NOT_READ)?
     };
@@ -65,15 +68,24 @@ fn decode(file: &[u8]) -> Option<(Image, Orientation)> {
     }
     // The more important half of a number of two bytes.
     let high = if cfg!(target_endian = "little") { wide - 1 } else { 0 };
-    let pixels = bytes
-        .chunks_exact(channels * wide)
-        .map(|p| {
-            let at = |i: usize| u32::from(p[i * wide + high]);
-            let (r, g, b) = if channels < 3 { (at(0), at(0), at(0)) } else { (at(0), at(1), at(2)) };
-            let a = if channels.is_multiple_of(2) { at(channels - 1) } else { 255 };
-            a << 24 | r << 16 | g << 8 | b
-        })
-        .collect();
+    let count = bytes.len() / (channels * wide);
+    let mut pixels = Vec::new();
+    pixels.try_reserve_exact(count).ok()?;
+    pixels.resize(count, 0);
+    at_once::rows(&mut pixels, width as usize, at_once::threads_for(count), |first, to| {
+        let from = &bytes[first * width as usize * channels * wide..];
+        match (channels, wide) {
+            // Nearly every file.
+            (3, 1) => to.iter_mut().zip(from.chunks_exact(3)).for_each(|(to, p)| *to = 0xFF00_0000 | u32::from(p[0]) << 16 | u32::from(p[1]) << 8 | u32::from(p[2])),
+            (4, 1) => to.iter_mut().zip(from.chunks_exact(4)).for_each(|(to, p)| *to = u32::from_be_bytes([p[3], p[0], p[1], p[2]])),
+            _ => to.iter_mut().zip(from.chunks_exact(channels * wide)).for_each(|(to, p)| {
+                let at = |i: usize| u32::from(p[i * wide + high]);
+                let (r, g, b) = if channels < 3 { (at(0), at(0), at(0)) } else { (at(0), at(1), at(2)) };
+                let a = if channels.is_multiple_of(2) { at(channels - 1) } else { 255 };
+                *to = a << 24 | r << 16 | g << 8 | b;
+            }),
+        }
+    });
     Some((Image { pixels, width: width.try_into().ok()?, height: height.try_into().ok()? }, turn))
 }
 
@@ -118,6 +130,18 @@ mod tests {
         assert_eq!((jpeg.width, jpeg.height), (30, 20));
         let clear = Image { pixels: vec![0x8012_3456, 0, 0xFFFF_FFFF, 0x0100_0000], width: 2, height: 2 };
         assert!(read(&clear.png().unwrap()).unwrap() == clear);
+    }
+
+    #[test]
+    fn a_jpeg_in_strips_holds_what_each_strip_does_alone() {
+        let (width, height) = (700, 900);
+        let whole = Image { pixels: (0..width * height).map(|i: i32| 0xFF00_0000 | ((i % width) * 90 / (1 + i / width / 50)) as u32 & 0x3F_7F3F).collect(), width, height };
+        let all = read(&whole.file(Format::Jpeg, 92).unwrap()).unwrap();
+        for (i, rows) in whole.pixels.chunks(128 * width as usize).enumerate() {
+            let one = Image { pixels: rows.to_vec(), width, height: rows.len() as i32 / width };
+            let one = read(&one.file(Format::Jpeg, 92).unwrap()).unwrap();
+            assert!(all.pixels[i * 128 * width as usize..][..rows.len()] == one.pixels, "{i}");
+        }
     }
 
     #[test]

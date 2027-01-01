@@ -2,7 +2,9 @@
 
 use crate::capture::Outcome;
 use crate::geometry::Rect;
+use crate::jpeg_file;
 use crate::look::Color;
+use crate::png_file::{self, Effort};
 use crate::shape;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,7 +57,7 @@ impl Image {
     pub fn cut(frozen: &[u32], width: i32, outcome: &Outcome) -> Option<Self> {
         let (area, outline) = match outcome {
             Outcome::Area(area) | Outcome::Window(area) => (*area, None),
-            Outcome::Shape(points) => (shape::bounds(points)?, Some([shape::figure(points)])),
+            Outcome::Shape(points) => (shape::bounds(points)?, Some(shape::figure(points))),
             _ => return None,
         };
         let area = area.intersect(Rect::new(0, 0, width, frozen.len() as i32 / width));
@@ -63,19 +65,22 @@ impl Image {
             return None;
         }
         let mut pixels = Vec::with_capacity(area.w as usize * area.h as usize);
+        let outline = outline.map(|outline| shape::Sides::new(&outline, area.y, area.bottom()));
         let mut spans = Vec::new();
         for y in area.y..area.bottom() {
             let row = &frozen[y as usize * width as usize..][..width as usize];
-            let start = pixels.len();
-            pixels.extend_from_slice(&row[area.x as usize..area.right() as usize]);
-            if let Some(outline) = &outline {
-                shape::spans(outline, y as f32 + 0.5, true, &mut spans);
-                for (x, pixel) in (area.x..).zip(&mut pixels[start..]) {
-                    if !spans.iter().any(|(from, to)| (*from..*to).contains(&x)) {
-                        *pixel = 0;
-                    }
-                }
+            let Some(outline) = &outline else {
+                pixels.extend_from_slice(&row[area.x as usize..area.right() as usize]);
+                continue;
+            };
+            let end = pixels.len() + area.w as usize;
+            outline.spans(y, &mut spans);
+            for (from, to) in &spans {
+                let [from, to] = [from, to].map(|x| (*x).clamp(area.x, area.right()));
+                pixels.resize(end - (area.right() - from) as usize, 0);
+                pixels.extend_from_slice(&row[from as usize..to as usize]);
             }
+            pixels.resize(end, 0);
         }
         Some(Self { pixels, width: area.w, height: area.h })
     }
@@ -110,52 +115,63 @@ impl Image {
         Self { pixels, width, height }
     }
 
-    fn is_whole(&self) -> bool {
-        self.pixels.iter().all(|p| p >> 24 == 255)
+    /// Nothing in it is see-through.
+    pub fn is_whole(&self) -> bool {
+        // Many at once, and no further than needed.
+        self.pixels.chunks(4096).all(|part| part.iter().fold(u32::MAX, |all, p| all & p) >> 24 == 255)
     }
 
     /// Red, green and blue, on white.
+    #[cfg(test)]
     fn rgb(&self) -> Vec<u8> {
         self.pixels.iter().map(|p| on_white(*p)).flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, p as u8]).collect()
     }
 
-    /// Made fast. It can be three times as large as a tight one.
+    /// Made fast.
     pub fn png(&self) -> Option<Vec<u8>> {
-        self.png_with(png::Compression::Fast)
+        self.png_with(Effort::Fast)
     }
 
+    /// Takes a few times as long, and can be a third smaller.
     pub fn tight_png(&self) -> Option<Vec<u8>> {
-        self.png_with(png::Compression::Balanced)
+        self.png_with(Effort::Tight)
     }
 
-    fn png_with(&self, compression: png::Compression) -> Option<Vec<u8>> {
+    fn png_with(&self, effort: Effort) -> Option<Vec<u8>> {
+        if self.width < 1 || self.height < 1 || self.pixels.len() != self.width as usize * self.height as usize {
+            return None;
+        }
         let whole = self.is_whole();
-        let bytes = if whole {
-            self.rgb()
-        } else {
-            self.pixels.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, (p >> 24) as u8]).collect()
-        };
         let mut file = Vec::new();
         let mut encoder = png::Encoder::new(&mut file, self.width as u32, self.height as u32);
         encoder.set_color(if whole { png::ColorType::Rgb } else { png::ColorType::Rgba });
-        encoder.set_compression(compression);
         describe(&mut encoder);
         let mut writer = encoder.write_header().ok()?;
-        writer.write_image_data(&bytes).ok()?;
+        png_file::write_pixels(&mut writer, self, whole, effort)?;
         writer.finish().ok()?;
         Some(file)
     }
 
     /// A header and then the rows from the bottom up, which every Windows app can paste.
     pub fn dib(&self) -> Vec<u8> {
-        let mut dib = Vec::with_capacity(40 + self.pixels.len() * 4);
+        self.dib_after(Vec::new())
+    }
+
+    fn dib_after(&self, mut dib: Vec<u8>) -> Vec<u8> {
+        dib.reserve_exact(40 + self.pixels.len() * 4);
         for n in [40, self.width as u32, self.height as u32, 32 << 16 | 1, 0, self.pixels.len() as u32 * 4, 0, 0, 0, 0] {
             dib.extend(n.to_le_bytes());
         }
-        for row in self.pixels.chunks_exact(self.width as usize).rev() {
-            for pixel in row {
-                dib.extend(on_white(*pixel).to_le_bytes());
+        let whole = self.is_whole();
+        let mut row = vec![0; self.width as usize * 4];
+        for from in self.pixels.chunks_exact(self.width as usize).rev() {
+            let to = row.chunks_exact_mut(4).zip(from);
+            if whole {
+                to.for_each(|(to, pixel)| to.copy_from_slice(&pixel.to_le_bytes()));
+            } else {
+                to.for_each(|(to, pixel)| to.copy_from_slice(&on_white(*pixel).to_le_bytes()));
             }
+            dib.extend_from_slice(&row);
         }
         dib
     }
@@ -166,21 +182,13 @@ impl Image {
             Format::Webp => None,
             Format::Png => self.png(),
             Format::Bmp => {
-                let dib = self.dib();
                 let mut file = b"BM".to_vec();
-                for n in [dib.len() as u32 + 14, 0, 54] {
+                for n in [self.pixels.len() as u32 * 4 + 54, 0, 54] {
                     file.extend(n.to_le_bytes());
                 }
-                file.extend(dib);
-                Some(file)
+                Some(self.dib_after(file))
             }
-            Format::Jpeg => {
-                let mut file = Vec::new();
-                jpeg_encoder::Encoder::new(&mut file, jpeg_quality)
-                    .encode(&self.rgb(), self.width.try_into().ok()?, self.height.try_into().ok()?, jpeg_encoder::ColorType::Rgb)
-                    .ok()?;
-                Some(file)
-            }
+            Format::Jpeg => jpeg_file::write(&self.pixels, self.width, self.height, jpeg_quality, on_white),
         }
     }
 }

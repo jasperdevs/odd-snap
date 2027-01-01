@@ -10,6 +10,7 @@ use crate::labels;
 use crate::parts;
 use crate::prompt::{Prompt, PromptBar};
 use crate::readable::{name_and_key, Readable};
+use crate::region::{Region, Rows};
 use crate::shape;
 use crate::text::Fonts;
 use crate::tool_menu::{Item, ToolMenu};
@@ -189,6 +190,18 @@ const HANDLE: i32 = 9;
 /// How large a handle is for the pointer.
 const HANDLE_REACH: i32 = 22;
 
+/// What can be seen of a capture screen, without the picture below it.
+#[derive(Clone, Debug)]
+pub struct Looks {
+    scale: f32,
+    lit: Option<Rect>,
+    drawn: Vec<Point>,
+    guides: Option<Point>,
+    bar: Option<(Rect, &'static str, Option<usize>, Color)>,
+    /// Labels, handles, tips and menus.
+    pieces: Vec<Rect>,
+}
+
 impl CaptureScreen {
     pub fn new(width: i32, height: i32, bar: Bar, look: Look, mut options: Options, fonts: Rc<RefCell<dyn Fonts>>) -> Self {
         let prompt = options.prompt.take().map(|prompt| PromptBar::new(prompt, &look, &mut *fonts.borrow_mut()));
@@ -304,9 +317,80 @@ impl CaptureScreen {
         self.tool
     }
 
+    /// How it looks now, to find out later what changed.
+    pub fn looks(&self) -> Looks {
+        let (size, lens) = self.labels();
+        let mut pieces = vec![size, lens];
+        if let Some(adjust) = &self.adjust {
+            let reach = self.look.px(HANDLE) / 2 + 2;
+            pieces.extend(self.handles(adjust.resizer.area).into_iter().map(|at| Rect::new(at.x, at.y, 1, 1).grow(reach)));
+            pieces.push(adjust.controls.area);
+        }
+        pieces.extend(self.tip().map(|(at, _)| at));
+        pieces.extend(self.menu.as_ref().map(|menu| menu.area));
+        pieces.extend(self.prompt.as_ref().filter(|_| self.prompt_is_shown()).map(|prompt| prompt.area));
+        Looks {
+            scale: self.look.scale,
+            lit: Some(self.lit()).filter(|lit| is_shown(*lit)),
+            drawn: self.drawn.clone(),
+            guides: self.pointer.filter(|_| self.guides_are_shown()),
+            bar: (!self.bar_is_hidden()).then_some((self.bar.area, self.tool, self.hovered, self.color)),
+            pieces,
+        }
+    }
+
+    /// Where it looks different now. Small things count as different whenever they are there. What is below it, the
+    /// picture of the screen, is not looked at.
+    pub fn changed_since(&self, before: &Looks) -> Region {
+        let now = self.looks();
+        let mut changed = Region::default();
+        if before.scale != now.scale || before.lit.is_some() != now.lit.is_some() || encloses(&before.drawn) != encloses(&now.drawn) {
+            return self.size.into();
+        }
+        if let (Some(old), Some(new)) = (before.lit, now.lit) {
+            if old != new {
+                // The frame is just outside of what is light.
+                let edge = self.look.px(2) + 1;
+                changed.add_between(old.grow(edge), new.grow(edge), edge);
+            }
+        }
+        if before.drawn != now.drawn {
+            let (old, new) = (&before.drawn, &now.drawn);
+            let reach = self.look.px(2) as f32 / 2.0 + 3.0;
+            match (new.strip_prefix(&old[..]), old.first(), old.last()) {
+                // Each new point adds or takes away a triangle, with the line back to the start as its base.
+                (Some(more), Some(first), Some(last)) => {
+                    let p = |p: &Point| (p.x as f32, p.y as f32);
+                    let mut last = last;
+                    for point in more {
+                        changed.add_triangle([p(last), p(point), p(first)], reach);
+                        last = point;
+                    }
+                }
+                _ => return self.size.into(),
+            }
+        }
+        if before.guides != now.guides {
+            for at in [before.guides, now.guides].into_iter().flatten() {
+                changed.add(Rect::new(0, at.y, self.size.w, 1));
+                changed.add(Rect::new(at.x, 0, 1, self.size.h));
+            }
+        }
+        if before.bar != now.bar {
+            [&before.bar, &now.bar].into_iter().flatten().for_each(|bar| changed.add(bar.0));
+        }
+        before.pieces.iter().chain(&now.pieces).for_each(|piece| changed.add(*piece));
+        changed.within(self.size)
+    }
+
     /// Draws the part of the window that `clip` covers. `frozen` is the picture of the screen.
     pub fn draw(&self, frozen: &[u32], to: &mut [u32], icons: &mut IconCache, clip: Rect) {
-        let mut canvas = Canvas::new(to, self.size.w, self.size.h, clip);
+        self.draw_rows(frozen, to, icons, &Region::from(clip.intersect(self.size)).rows());
+    }
+
+    /// The same for more than one part.
+    pub fn draw_rows(&self, frozen: &[u32], to: &mut [u32], icons: &mut IconCache, rows: &Rows) {
+        let mut canvas = Canvas::with_rows(to, self.size.w, self.size.h, rows);
         canvas.copy(frozen);
         // With nothing chosen a click takes the whole screen, so none of it is dark.
         let lit = self.lit();
@@ -368,9 +452,9 @@ impl CaptureScreen {
     }
 
     /// Over everything else, so after what is drawn by others.
-    pub fn draw_menu(&self, to: &mut [u32], icons: &mut IconCache, clip: Rect) {
+    pub fn draw_menu(&self, to: &mut [u32], icons: &mut IconCache, rows: &Rows) {
         if let Some(menu) = &self.menu {
-            menu.draw(&mut Canvas::new(to, self.size.w, self.size.h, clip), icons, &mut *self.fonts.borrow_mut());
+            menu.draw(&mut Canvas::with_rows(to, self.size.w, self.size.h, rows), icons, &mut *self.fonts.borrow_mut());
         }
     }
 

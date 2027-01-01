@@ -10,7 +10,7 @@ pub fn file(image: &Image, format: Format, jpeg_quality: u8) -> Option<Vec<u8>> 
     match format {
         Format::Webp => webp::write(image),
         // These have nothing see-through.
-        Format::Jpeg | Format::Bmp if image.pixels.iter().any(|pixel| pixel >> 24 != 255) => {
+        Format::Jpeg | Format::Bmp if !image.is_whole() => {
             let mut solid = image.clone();
             fill_see_through(&mut solid);
             solid.file(format, jpeg_quality)
