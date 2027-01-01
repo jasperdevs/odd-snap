@@ -88,26 +88,37 @@ jobs:
 
   # Only checks that the Microsoft Store package still builds. store.yml sends it with every release.
   store:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, target: x86_64-pc-windows-msvc }
+          - { rid: win-x86, target: i686-pc-windows-msvc }
+          - { rid: win-arm64, target: aarch64-pc-windows-msvc }
     runs-on: windows-latest
-    name: Microsoft Store package
+    name: Microsoft Store package ${{ matrix.rid }}
+    env:
+      RUSTUP_TOOLCHAIN: 1.95.0
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup .NET 9
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '9.0.x'
+      - run: rustup toolchain install 1.95.0 --profile minimal --target ${{ matrix.target }}
 
       - name: Build package
         shell: pwsh
-        run: ./scripts/msix/Build-Msix.ps1
+        run: ./scripts/msix/Build-Msix.ps1 -Runtime ${{ matrix.rid }}
+
+      - name: Install, start and remove it
+        if: matrix.rid != 'win-arm64'
+        shell: pwsh
+        run: ./scripts/msix/Test-Msix.ps1 -Runtime ${{ matrix.rid }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Store-win-x64
+          name: Store-${{ matrix.rid }}
           path: artifacts/msix/*.msix
           if-no-files-found: error
 

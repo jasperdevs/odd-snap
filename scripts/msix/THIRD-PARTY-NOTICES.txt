@@ -1,28 +1,28 @@
 OddSnap is free software under the GNU General Public License, version 3 (LICENSE.txt).
 Its source code is at https://github.com/jasperdevs/odd-snap
 
-It includes the software below. The Licenses folder has the license files and notices that came with it.
+It includes the software below. The Licenses folder has the license files and notices that came with it, and a line for
+each library that came without one.
 
 MIT License
-  .NET, Windows Presentation Foundation, Windows Forms, C#/WinRT, Microsoft.Data.Sqlite and
-  Microsoft.Extensions (Microsoft Corporation and the .NET Foundation)
   ONNX Runtime (Microsoft Corporation)
-  SkiaSharp (Microsoft Corporation, Xamarin, Inc.); it contains Skia (Google LLC, BSD 3-Clause)
-  BouncyCastle.Cryptography (Legion of the Bouncy Castle Inc.)
-  FluentFTP (Robin Rodricks and FluentFTP Contributors)
-  NAudio (Mark Heath)
-  SharpGen.Runtime (Alexandre Mutel, Jeremy Koritzinsky, Amer Koleci)
-  SSH.NET (Renci)
-  Vortice.Windows, Vortice.Mathematics (Amer Koleci and Contributors)
-  Whisper.net (sandrohanea); it contains whisper.cpp and ggml (The ggml authors)
-  WPF UI (Leszek Pomianowski and WPF UI Contributors)
+  Whisper.net (sandrohanea), of which only whisper.cpp and ggml (The ggml authors) are used
+  Libraries for Rust, such as windows-rs (Microsoft Corporation), rusqlite, zip, lopdf and libwebp-sys
 
 Apache License 2.0
-  SQLitePCLRaw (SourceGear, LLC); it contains SQLite, which is in the public domain
-  ZXing.Net (Michael Jahn)
+  russh (Pierre-Étienne Meunier and contributors), for uploads with SFTP
+  rxing (its contributors), made from ZXing (ZXing authors), for codes
+  ring (Brian Smith and contributors; parts of it have the ISC license), for secure connections
 
-GNU General Public License, version 3
-  AnimatedGif (Marc Rousavy), https://github.com/mrousavy/AnimatedGif
+BSD 3-Clause
+  libwebp (Google LLC)
+  curve25519-dalek, ed25519-dalek, subtle
+
+Public domain
+  SQLite
+
+Microsoft Software License Terms
+  The Visual C++ runtime (Microsoft Corporation)
 
 CC0 1.0
   The shutter sound: a Canon 5D Mark III, recorded by Polecatz, https://freesound.org/people/Polecatz/sounds/261007/

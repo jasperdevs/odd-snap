@@ -3,7 +3,7 @@
 Builds the package for the Microsoft Store, in artifacts/msix. How to submit it is in README.md.
 
 .DESCRIPTION
-The package is not signed: the Store signs it. Needs PowerShell 7, the .NET 9 SDK and the Windows SDK.
+The package is not signed: the Store signs it. Needs PowerShell 7, Rust, Git and the Windows SDK.
 The name and publisher are in identity.json and have to be the ones from Partner Center.
 #>
 #requires -Version 7
@@ -57,10 +57,14 @@ foreach ($folder in $layout, $work) {
     New-Item -ItemType Directory -Path $folder | Out-Null
 }
 
-# Separate files rather than one: Windows can then load them where they are, and an update only downloads what changed.
-Invoke-Tool 'dotnet' @('publish', $project, '-c', 'Release', '-r', $Runtime, '--self-contained', 'true', '-p:PublishSingleFile=false', '-p:StorePackage=true', '-o', $layout)
-# The Store does not want an app to download its own code, so the parts that the other versions get later must be there.
-$parts = @('libSkiaSharp.dll') + @(if ($architecture -ne 'x86') { 'onnxruntime.dll' })
+# The same program as in the other downloads. It finds out by itself that it runs from a package.
+# The bash of Git: the one of Windows starts Linux.
+$bash = Join-Path (git --exec-path) '..\..\..\bin\bash.exe'
+if (-not (Test-Path -LiteralPath $bash)) { throw 'The bash of Git for Windows was not found.' }
+$env:STORE = $layout -replace '\\', '/'
+try { Invoke-Tool $bash @((Join-Path $root 'rust\scripts\pack.sh'), $Runtime, $version) } finally { Remove-Item Env:STORE }
+# The Store does not want an app to download its own code, so the part that the other versions get later must be there.
+$parts = @('OddSnap.exe', 'whisper.dll', 'msvcp140.dll') + @(if ($architecture -ne 'x86') { 'onnxruntime.dll' })
 foreach ($part in $parts) {
     if (-not (Test-Path -LiteralPath (Join-Path $layout $part))) { throw "$part is missing from the package." }
 }
@@ -69,13 +73,31 @@ Copy-Item (Join-Path $PSScriptRoot 'THIRD-PARTY-NOTICES.txt') $layout
 
 # The licenses that came with what is really in the package.
 $licenses = New-Item -ItemType Directory -Path (Join-Path $layout 'Licenses')
-$nuget = ((dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', '').Trim()
-$libraries = (Get-Content (Join-Path $layout 'OddSnap.deps.json') -Raw | ConvertFrom-Json).libraries.PSObject.Properties.Name
-foreach ($library in $libraries) {
-    $id, $libraryVersion = ($library -replace '^runtimepack\.', '').ToLowerInvariant().Split('/')
-    Get-ChildItem (Join-Path $nuget "$id\$libraryVersion") -File -ErrorAction SilentlyContinue |
-        Where-Object Name -Match '^(LICENSE|THIRD-?PARTY-?NOTICES)(\.\w+)?$' |
-        ForEach-Object { Copy-Item $_.FullName (Join-Path $licenses "$id-$($_.BaseName).txt") }
+$isLicense = '^(LICEN[CS]E|COPYING|COPYRIGHT|NOTICE|UNLICENSE|THIRD-?PARTY-?NOTICES)([-.][\w.-]+)?$'
+$target = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc'; x86 = 'i686-pc-windows-msvc' }[$architecture]
+$cargo = @('--manifest-path', (Join-Path $root 'rust\Cargo.toml'), '--locked')
+$used = cargo tree @cargo -p oddsnap-windows --target $target -e normal --prefix none --format '{p}'
+if ($LASTEXITCODE -ne 0) { throw 'cargo tree failed.' }
+$used = @($used | ForEach-Object { ($_ -split ' ')[0..1] -join ' ' } | Sort-Object -Unique)
+$all = cargo metadata @cargo --format-version 1 --filter-platform $target
+if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed.' }
+foreach ($library in ($all | ConvertFrom-Json -AsHashtable).packages) {
+    # The ones without a source are OddSnap itself.
+    if (-not $library.source -or "$($library.name) v$($library.version)" -notin $used) { continue }
+    $folder = Split-Path $library.manifest_path
+    $own = @(Get-ChildItem $folder -File | Where-Object Name -Match $isLicense)
+    # Some only have the license of the library in them, in its own folder.
+    if (-not $own) { $own = @(Get-ChildItem $folder -File -Recurse -Depth 2 | Where-Object Name -Match $isLicense) }
+    foreach ($file in $own) { Copy-Item $file.FullName (Join-Path $licenses "$($library.name)-$($file.Name -replace '\.(txt|md)$').txt") }
+    if (-not $own) { Set-Content (Join-Path $licenses "$($library.name).txt") "$($library.name) $($library.version), $($library.license)`n$($library.authors -join ', ')`n$($library.repository)" }
+}
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+foreach ($file in Get-ChildItem (Join-Path $root "artifacts\build-$Runtime") -Filter '*.nupkg') {
+    $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+    try {
+        $zip.Entries | Where-Object { $_.FullName -eq $_.Name -and $_.Name -match $isLicense } |
+            ForEach-Object { [IO.Compression.ZipFileExtensions]::ExtractToFile($_, (Join-Path $licenses "$($file.BaseName)-$([IO.Path]::GetFileNameWithoutExtension($_.Name)).txt"), $true) }
+    } finally { $zip.Dispose() }
 }
 
 $languages = @('en-us') + @(Get-ChildItem (Join-Path $root 'src\OddSnap\Localization') -Filter '*.json' |

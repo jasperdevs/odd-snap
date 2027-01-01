@@ -168,7 +168,7 @@ Before and after on one PC with a screen of 2560 by 1440, in ms unless it says o
 - Going straight to a settings page that is not made yet takes longer (Tools 45, now 94 ms).
 
 ## To do for the release files, at the switch
-- `Build-Msix.ps1` still runs `dotnet publish`, so the Store package is still the C# app.
+- The Store package is made of this too now. Not tried: installing it on a PC of a person, and the certification kit.
 - Needs the user: signing, releases, winget and Store.
 
 ## Found in the C# app, not fixed there

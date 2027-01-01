@@ -9,6 +9,8 @@
 # On Windows LAST can be the -full.nupkg of the last release. Then there is also a small package of what changed since, which
 # is all that apps of that version download.
 #
+# With STORE=<folder> it only puts the files for the Microsoft Store there, for scripts/msix/Build-Msix.ps1. That needs no vpk.
+#
 # Without a certificate a Mac asks people to allow OddSnap in System Settings. To sign, set MAC_SIGN_APP to the name of
 # the "Developer ID Application" certificate and MAC_NOTARY_PROFILE to a notarytool profile, and MAC_KEYCHAIN when they
 # are not in the usual keychain. On Windows, WINDOWS_SIGN is what signtool gets.
@@ -82,12 +84,16 @@ speech=$work/publish/runtimes/$whisper
 part whisper.net.runtime 1.9.1 b5224f0dad44d5eb8233e5d83f4333a8a3fccadc77095f50f361f06d65e0736b "build/$whisper/*" "$speech"
 
 # What runs the models of stickers. On Windows OddSnap downloads it when someone wants one.
-onnx() { part microsoft.ml.onnxruntime "$1" "$2" "runtimes/$rid/native/libonnxruntime.*" "$work/publish/runtimes/$rid/native"; }
+# The Store does not want an app to download its own code, so there it is in the package. There is none for 32 bits.
+onnx() { part microsoft.ml.onnxruntime "$1" "$2" "runtimes/$rid/native/$3" "$4"; }
+all_onnx() { onnx "$1" "$2" 'libonnxruntime.*' "$work/publish/runtimes/$rid/native"; }
+newest=(1.32.0 a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db)
 case $rid in
-win-*) ;;
+win-x86) ;;
+win-*) [ -z "${STORE:-}" ] || onnx "${newest[@]}" onnxruntime.dll "$work/publish" ;;
 # The last one that still runs on Macs with a processor from Intel.
-osx-x64) onnx 1.23.2 25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a ;;
-*) onnx 1.32.0 a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db ;;
+osx-x64) all_onnx 1.23.2 25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a ;;
+*) all_onnx "${newest[@]}" ;;
 esac
 
 options=(--packId JasperDevs.OddSnap --packVersion "$version" --packTitle OddSnap --packAuthors jasperdevs --mainExe "OddSnap$ending"
@@ -102,6 +108,12 @@ if [[ $rid = win-* ]]; then
         cp "$redist"/Microsoft.VC*/"$library" "$work/publish/"
     done
     [ -f "$work/publish/msvcp140.dll" ] && [ -f "$work/publish/vcruntime140.dll" ] || { echo "The C++ runtime is missing." >&2; exit 1; }
+fi
+
+if [ -n "${STORE:-}" ]; then
+    mkdir -p "$STORE"
+    cp -R "$work/publish/." "$STORE/"
+    exit
 fi
 
 case $rid in

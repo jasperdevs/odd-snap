@@ -34,7 +34,7 @@
         Square150x150Logo="Images\Square150x150Logo.png"
         Square44x44Logo="Images\Square44x44Logo.png" />
       <Extensions>
-        <!-- Services/PackagedApp.cs turns it on and off. -->
+        <!-- rust/setup/src/windows/store.rs turns it on and off. -->
         <desktop:Extension Category="windows.startupTask" Executable="OddSnap.exe" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="OddSnapStartup" Enabled="false" DisplayName="{DisplayName}" />
         </desktop:Extension>
@@ -44,7 +44,7 @@
             <desktop:ExecutionAlias Alias="OddSnap.exe" />
           </uap3:AppExecutionAlias>
         </uap3:Extension>
-        <!-- "Open with", for the types in CaptureOutputService.PictureExtensions. -->
+        <!-- "Open with", for the types in rust/setup/src/commands.rs. -->
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap:FileTypeAssociation Name="picture">
             <uap:SupportedFileTypes>
