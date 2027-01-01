@@ -1,7 +1,9 @@
 //! Finds a QR code or barcode in a picture, as `BarcodeService.cs` does with the same library.
 
 use oddsnap_core::image::Image;
-use rxing::{BarcodeFormat, DecodeHints, EncodeHints, MultiFormatWriter, Point, RXingResult, Writer};
+use rxing::{aztec::AztecWriter, datamatrix::DataMatrixWriter, pdf417::PDF417Writer, qrcode::QRCodeWriter};
+use rxing::oned::{CodaBarWriter, Code128Writer, Code39Writer, Code93Writer, EAN13Writer, EAN8Writer, ITFWriter, UPCAWriter, UPCEWriter};
+use rxing::{BarcodeFormat, DecodeHints, EncodeHints, Point, RXingResult, Writer};
 use std::collections::HashSet;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -143,7 +145,24 @@ pub fn draw(code: &Code) -> Option<Image> {
     let format = FORMATS.iter().find(|(_, name)| *name == code.format)?.0;
     let (w, h, margin) = if code.format == "QR_CODE" { (200, 200, "1") } else { (360, 120, "4") };
     let hints = EncodeHints { Margin: Some(margin.into()), CharacterSet: Some("UTF-8".into()), ..Default::default() };
-    let made = MultiFormatWriter.encode_with_hints(&code.text, &format, w, h, &hints).ok()?;
+    // The one of `rxing` for all formats has more than these, and with them a second package for regular expressions.
+    let writer: &dyn Writer = match format {
+        BarcodeFormat::QR_CODE => &QRCodeWriter,
+        BarcodeFormat::AZTEC => &AztecWriter,
+        BarcodeFormat::DATA_MATRIX => &DataMatrixWriter,
+        BarcodeFormat::PDF_417 => &PDF417Writer,
+        BarcodeFormat::CODE_128 => &Code128Writer,
+        BarcodeFormat::CODE_39 => &Code39Writer,
+        BarcodeFormat::CODE_93 => &Code93Writer,
+        BarcodeFormat::CODABAR => &CodaBarWriter,
+        BarcodeFormat::ITF => &ITFWriter,
+        BarcodeFormat::EAN_13 => &EAN13Writer::default(),
+        BarcodeFormat::EAN_8 => &EAN8Writer,
+        BarcodeFormat::UPC_A => &UPCAWriter::default(),
+        BarcodeFormat::UPC_E => &UPCEWriter,
+        _ => return None,
+    };
+    let made = writer.encode_with_hints(&code.text, &format, w, h, &hints).ok()?;
     let (w, h) = (made.getWidth(), made.getHeight());
     let pixels = (0..w * h).map(|i| if made.get(i % w, i / w) { 0xFF00_0000 } else { 0xFFFF_FFFF }).collect();
     Some(Image { pixels, width: w as i32, height: h as i32 })
