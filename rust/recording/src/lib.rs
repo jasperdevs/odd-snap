@@ -96,6 +96,8 @@ impl Format {
 pub enum Error {
     Cancelled,
     TooLong,
+    /// This FFmpeg cannot draw captions.
+    OtherFfmpeg,
     Other(String),
 }
 
@@ -110,6 +112,7 @@ impl std::fmt::Display for Error {
         f.write_str(match self {
             Error::Cancelled => "Cancelled.",
             Error::TooLong => "This recording is too long to fit. Cut it, or allow a larger file.",
+            Error::OtherFfmpeg => "Editing recordings needs FFmpeg",
             Error::Other(text) => text,
         })
     }

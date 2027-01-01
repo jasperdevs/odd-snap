@@ -302,7 +302,12 @@ fn an_edited_recording_has_cuts_speed_captions_and_a_limit() {
         let timeline = Timeline::whole(info.duration).split_at(s(1.0)).split_at(s(2.0)).with_removed(1, true).with_speed(2, 2.0);
         let caption = Caption { from: s(0.0), to: s(3.0), text: "What is said, {in} it".into() };
         let edited = export::edited_name(&path);
-        let plan = Plan { timeline, captions: vec![caption], max_bytes: None };
+        let mut plan = Plan { timeline, captions: vec![caption], max_bytes: None };
+        // The usual one of Homebrew. It says so, and everything else still works with it.
+        if !crate::ffmpeg::draws_captions(&ffmpeg) {
+            assert_eq!(export::save(&ffmpeg, &path, &edited, &plan, &mut Narrow, &mut |_| (), &go_on), Err(Error::OtherFfmpeg));
+            plan.captions.clear();
+        }
         let mut last = 0.0;
         export::save(&ffmpeg, &path, &edited, &plan, &mut Narrow, &mut |done| last = done, &go_on).unwrap();
         assert!((length(&edited) - 2.0).abs() < 0.15, "{ending} {}", length(&edited));

@@ -1,7 +1,7 @@
 //! Writes a recording with cuts, changed speed, captions and a limit for its size.
 
 use crate::captions::{self, Caption, Letters};
-use crate::ffmpeg::{describe, number, parse_duration, run_quietly, Args};
+use crate::ffmpeg::{describe, draws_captions, number, parse_duration, run_quietly, Args};
 use crate::timeline::Timeline;
 use crate::{encode, gif, trim, unique, Error, Folder, Format, Result, Size};
 use oddsnap_core::file_name;
@@ -79,6 +79,9 @@ pub fn export(ffmpeg: &Path, path: &Path, output: &Path, plan: &Plan, letters: &
     let made = folder.0.join(format!("result.{ending}"));
     let captions = captions::for_result(&plan.captions, &plan.timeline);
     if !captions.is_empty() {
+        if !draws_captions(ffmpeg) {
+            return Err(Error::OtherFfmpeg);
+        }
         std::fs::write(folder.0.join("captions.ass"), captions::to_ass(&captions, info.size, letters))?;
     }
     let length = plan.timeline.result_length().as_secs_f64();

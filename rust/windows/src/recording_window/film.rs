@@ -93,7 +93,7 @@ pub struct Ears {
 
 /// Everything about a recording that several threads need.
 pub struct Reading {
-    ffmpeg: PathBuf,
+    pub ffmpeg: PathBuf,
     path: PathBuf,
     pub info: RecordingInfo,
     /// For the small pictures and the sound. It is deleted when the last one lets go of this.
@@ -310,13 +310,13 @@ impl Reading {
 
     // Saving
 
-    /// Takes long. Says how it went in any case.
-    pub fn save(&self, plan: &Plan, as_new: bool) {
+    /// Takes long. Says how it went in any case. `ffmpeg` can be a better one than when the window was opened.
+    pub fn save(&self, ffmpeg: &Path, plan: &Plan, as_new: bool) {
         let output = if as_new { edited_name(&self.path) } else { self.path.clone() };
         let gate = (!as_new).then(|| self.let_go());
         let mut fonts = SystemFonts::default();
         let mut told = steps(|done| (self.news)(News::Saving(done)));
-        let result = save(&self.ffmpeg, &self.path, &output, plan, &mut LettersOf(&mut fonts), &mut told, &self.closed);
+        let result = save(ffmpeg, &self.path, &output, plan, &mut LettersOf(&mut fonts), &mut told, &self.closed);
         if result.is_ok() {
             // Nothing reads the old one again.
             self.close();

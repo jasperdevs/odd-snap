@@ -23,8 +23,28 @@ pub struct Finder {
 #[derive(Default)]
 struct Known {
     found: Option<PathBuf>,
-    /// Those that cannot make every format. They are not asked again each time, unless they are changed.
-    are_too_little: Vec<Asked>,
+    /// What those can do that were asked. They are not asked again each time, unless they are changed.
+    asked: Vec<(Asked, Can)>,
+}
+
+/// What an FFmpeg is good for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Can {
+    /// The one of Fedora cannot make an MP4.
+    Little,
+    /// The usual one of Homebrew has nothing that draws captions.
+    Record,
+    All,
+}
+
+impl Can {
+    fn of(ffmpeg: &Path) -> Self {
+        match (has_encoder(ffmpeg, "libx264"), draws_captions(ffmpeg)) {
+            (false, _) => Self::Little,
+            (true, false) => Self::Record,
+            (true, true) => Self::All,
+        }
+    }
 }
 
 /// A program, and when it was changed last.
@@ -36,19 +56,16 @@ impl Finder {
     }
 
     pub fn find(&self) -> Option<PathBuf> {
+        // One that OddSnap got itself can come later, and has everything.
+        if let Some(own) = self.own.iter().map(|folder| folder.join(PROGRAM)).find(|path| path.is_file()) {
+            return Some(own);
+        }
         let mut known = self.known.lock().unwrap();
         // An update can move it: the folder is often named after the version.
         if known.found.as_ref().is_none_or(|path| !path.is_file()) {
-            known.found = self.search(&mut known.are_too_little);
+            known.found = if cfg!(windows) { search_windows() } else { best(search_path(&MORE_FOLDERS), &mut known.asked, Can::of) };
         }
         known.found.clone()
-    }
-
-    fn search(&self, are_too_little: &mut Vec<Asked>) -> Option<PathBuf> {
-        let own = self.own.iter().map(|folder| folder.join(PROGRAM)).find(|path| path.is_file());
-        // The one of Fedora cannot make an MP4.
-        let is_whole = |path: &Path| has_encoder(path, "libx264");
-        own.or_else(|| if cfg!(windows) { search_windows() } else { first_whole(search_path(&MORE_FOLDERS), are_too_little, is_whole) })
     }
 }
 
@@ -62,23 +79,37 @@ fn search_path(more: &[&str]) -> Vec<PathBuf> {
     folders.map(|folder| folder.join(PROGRAM)).filter(|path| path.is_file()).collect()
 }
 
-fn first_whole(all: Vec<PathBuf>, are_too_little: &mut Vec<Asked>, is_whole: impl Fn(&Path) -> bool) -> Option<PathBuf> {
-    all.into_iter().find(|path| {
+/// The first that can do everything, or else the first that can at least record.
+fn best(all: Vec<PathBuf>, known: &mut Vec<(Asked, Can)>, ask: impl Fn(&Path) -> Can) -> Option<PathBuf> {
+    let mut records = None;
+    for path in all {
         let asked = (path.clone(), path.metadata().and_then(|file| file.modified()).ok());
-        if are_too_little.contains(&asked) {
-            return false;
+        let can = known.iter().find(|(other, _)| *other == asked).map(|(_, can)| *can).unwrap_or_else(|| {
+            let can = ask(&path);
+            known.retain(|((other, _), _)| *other != path);
+            known.push((asked, can));
+            can
+        });
+        match can {
+            Can::All => return Some(path),
+            Can::Record => records = records.or(Some(path)),
+            Can::Little => {}
         }
-        let is_good = is_whole(path);
-        if !is_good {
-            are_too_little.retain(|(other, _)| other != path);
-            are_too_little.push(asked);
-        }
-        is_good
-    })
+    }
+    records
 }
 
 pub fn has_encoder(ffmpeg: &Path, name: &str) -> bool {
-    let list = command(ffmpeg).args(["-hide_banner", "-encoders"]).stderr(Stdio::null()).output();
+    lists(ffmpeg, "-encoders", name)
+}
+
+/// Whether captions can become part of the picture. That needs libass.
+pub fn draws_captions(ffmpeg: &Path) -> bool {
+    lists(ffmpeg, "-filters", " ass ")
+}
+
+fn lists(ffmpeg: &Path, what: &str, name: &str) -> bool {
+    let list = command(ffmpeg).args(["-hide_banner", what]).stderr(Stdio::null()).output();
     list.is_ok_and(|list| String::from_utf8_lossy(&list.stdout).contains(name))
 }
 
@@ -481,7 +512,11 @@ pub(crate) mod tests {
         let finder = Finder::new(vec![folder.0.join("none"), folder.0.clone()]);
         assert_eq!(finder.find(), Some(own.clone()));
         std::fs::remove_file(&own).unwrap();
-        assert_ne!(finder.find(), Some(own));
+        assert_ne!(finder.find(), Some(own.clone()));
+        // It was installed while another one was in use.
+        std::fs::write(&own, "x").unwrap();
+        assert_eq!(finder.find(), Some(own.clone()));
+        std::fs::remove_file(&own).unwrap();
         let deep = folder.0.join("a").join("b");
         std::fs::create_dir_all(&deep).unwrap();
         std::fs::write(deep.join(PROGRAM), "x").unwrap();
@@ -489,23 +524,31 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn one_that_cannot_make_every_format_is_asked_once() {
+    fn the_one_that_can_do_most_is_found_and_each_is_asked_once() {
         let folder = crate::Folder::new("oddsnap_test_").unwrap();
-        let (bad, good) = (folder.0.join("bad"), folder.0.join("good"));
-        std::fs::write(&bad, b"1").unwrap();
-        std::fs::write(&good, b"1").unwrap();
+        let [bad, some, other, good] = ["bad", "some", "other", "good"].map(|name| folder.0.join(name));
+        for path in [&bad, &some, &other, &good] {
+            std::fs::write(path, b"1").unwrap();
+        }
         let (mut known, asked) = (Vec::new(), std::cell::Cell::new(0));
-        let is_whole = |path: &Path| {
+        let can = |path: &Path| {
             asked.set(asked.get() + 1);
-            path == good
+            if path == good { Can::All } else if path == bad { Can::Little } else { Can::Record }
         };
-        for (all, found, expected) in [(vec![&bad], None, 1), (vec![&bad], None, 1), (vec![&bad, &good], Some(&good), 2)] {
+        let cases = [
+            (vec![&bad], None, 1),
+            (vec![&bad], None, 1),
+            (vec![&bad, &some, &other], Some(&some), 3),
+            (vec![&bad, &some, &other], Some(&some), 3),
+            (vec![&bad, &some, &good, &other], Some(&good), 4),
+        ];
+        for (all, found, expected) in cases {
             let all = all.into_iter().cloned().collect();
-            assert_eq!((first_whole(all, &mut known, is_whole).as_ref(), asked.get()), (found, expected));
+            assert_eq!((best(all, &mut known, can).as_ref(), asked.get()), (found, expected));
         }
         // Another one is there now.
         let later = SystemTime::now() + Duration::from_secs(60);
         std::fs::File::options().write(true).open(&bad).unwrap().set_modified(later).unwrap();
-        assert_eq!((first_whole(vec![bad.clone()], &mut known, is_whole), asked.get()), (None, 3));
+        assert_eq!((best(vec![bad.clone()], &mut known, can), asked.get()), (None, 5));
     }
 }

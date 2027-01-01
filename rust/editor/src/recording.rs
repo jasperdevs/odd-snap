@@ -351,7 +351,7 @@ impl RecordingEditor {
         let skin = &self.form.skin;
         self.failure = match error {
             Error::Cancelled => None,
-            Error::TooLong => Some(skin.word(&error.to_string())),
+            Error::TooLong | Error::OtherFfmpeg => Some(skin.word(&error.to_string())),
             Error::Other(_) => Some(skin.word("Saving failed. The recording is unchanged.")),
         };
         self.sharpen_soon();

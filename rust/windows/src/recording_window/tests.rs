@@ -145,7 +145,7 @@ impl Rig {
     fn save(&mut self, as_new: bool) -> Result<PathBuf, Error> {
         assert!(self.key(keys::S, Modifiers { ctrl: true, shift: as_new, alt: false }));
         let (reading, plan) = (self.reading.clone(), self.pane.plan());
-        std::thread::spawn(move || reading.save(&plan, as_new));
+        std::thread::spawn(move || reading.save(&reading.ffmpeg, &plan, as_new));
         self.run_until("saved", |rig| rig.saved.is_some());
         self.saved.take().unwrap()
     }
@@ -266,7 +266,7 @@ fn closing_while_it_is_saved_keeps_the_recording() {
     rig.cut_first_second();
     let _ = rig.pane.menu_chosen("speed 0");
     let (reading, plan) = (rig.reading.clone(), rig.pane.plan());
-    let saving = std::thread::spawn(move || reading.save(&plan, false));
+    let saving = std::thread::spawn(move || reading.save(&reading.ffmpeg, &plan, false));
     std::thread::sleep(Duration::from_millis(100));
     rig.reading.close();
     saving.join().unwrap();

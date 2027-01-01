@@ -253,7 +253,8 @@ impl Open {
             RecordingAsk::Save { as_new } => {
                 let Some(plan) = window.with(RecordingEditor::plan) else { return };
                 self.is_saving.set(true);
-                self.host.work(Box::new(move || reading.save(&plan, as_new)));
+                let ffmpeg = self.host.ffmpeg().unwrap_or_else(|| reading.ffmpeg.clone());
+                self.host.work(Box::new(move || reading.save(&ffmpeg, &plan, as_new)));
             }
             RecordingAsk::Delete => {
                 self.is_deleted.set(true);
@@ -310,6 +311,10 @@ impl Open {
                 self.is_saving.set(false);
                 if let Error::Other(why) = &why {
                     self.host.warn(&format!("recording-editor.save: {why}"));
+                }
+                if why == Error::OtherFfmpeg {
+                    self.host.warn("recording-editor.save: this FFmpeg cannot draw captions");
+                    self.host.tell_no_ffmpeg();
                 }
                 window.tell(|pane| pane.failed(&why));
             }
