@@ -2,6 +2,8 @@
 //! It can be heard: the keys it sends can make Windows beep, also on that desktop. So ask whoever is at the PC first.
 //!
 //! `check <folder>` goes through everything, with pictures in the folder.
+//! `check <folder> pages [what try takes]` takes a picture of every page, and of what opens on them, and writes down what the
+//! keyboard can go to. It sends no keys, so nobody hears it. Two folders, from before and after a change, should be the same.
 //! `check <folder> picture <name> [what try takes]` only takes one picture.
 
 #[cfg(windows)]
@@ -341,9 +343,48 @@ mod program {
             return ExitCode::SUCCESS;
         }
         let _ = std::fs::remove_file(&settings);
+        if args.get(1).is_some_and(|a| a == "pages") {
+            let start = || Program::start(desktop, &settings, &args[2..].join(" "));
+            every_page(&start(), &folder);
+            what_opens(&start(), &folder);
+            return ExitCode::SUCCESS;
+        }
         let wrong = everything(&Program::start(desktop, &settings, "--dark"), &folder);
         println!("{wrong} wrong");
         ExitCode::from(u8::from(wrong > 0))
+    }
+
+    fn keep(window: &Program, folder: &Path, name: &str) {
+        wait();
+        window.picture(&folder.join(format!("{name}.png")));
+        std::fs::write(folder.join(format!("{name}.txt")), window.list().join("\n")).unwrap();
+    }
+
+    fn every_page(window: &Program, folder: &Path) {
+        let keep = |name: &str| keep(window, folder, name);
+        let titles: Vec<_> = oddsnap_pages::pages().iter().map(|page| page.title).collect();
+        for title in &titles {
+            window.page(title);
+            keep(title);
+        }
+        for title in titles.iter().rev().skip(1).step_by(3) {
+            window.page(title);
+            keep(&format!("{title} again"));
+        }
+    }
+
+    fn what_opens(window: &Program, folder: &Path) {
+        let keep = |name: &str| keep(window, folder, name);
+        window.page("Uploads");
+        for service in ["SFTP", "Imgur", "None"] {
+            window.choose("Upload service", service);
+            keep(&format!("Uploads {service}"));
+        }
+        window.toggle("Capture straight into an AI tool with a shortcut");
+        keep("Uploads open");
+        window.page("Tools");
+        window.invoke("More options: Arrow");
+        keep("Tools menu");
     }
 
     fn everything(window: &Program, folder: &Path) -> usize {

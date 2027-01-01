@@ -6,7 +6,7 @@ use crate::drag::{self, Drag};
 use crate::lists::Moving;
 use crate::{filter, logos, wave, wheel};
 use crate::page::{self, name, At, Writer};
-use crate::xaml::{boxed, count_every_click, find, focus, load, on_click, reported, routed, set_text, show, to_middle, Room};
+use crate::xaml::{boxed, came_later, count_every_click, find, focus, forget_later, load, on_click, reported, routed, set_text, show, to_middle, Room};
 use crate::dialogs::choose_folder;
 use crate::history::{self, Gallery, Mail};
 use crate::look::{self, Look};
@@ -50,11 +50,12 @@ const SLIDER_RESTS_MS: u32 = 250;
 const MARK: usize = 0x62;
 const MARK_MS: u32 = 1200;
 
-/// The other pages are made one at a time while nothing else happens, so going to them is quick. These come first.
+/// All pages together take more memory than the rest of OddSnap. So one is only made when the pointer comes to it in the
+/// menu, or when it is the next one for the arrow keys. It is there by the time it is clicked.
 const AHEAD: usize = 0x65;
-const AHEAD_STARTS_MS: u32 = 300;
-const AHEAD_MS: u32 = 15;
-const MOST_USED: [&str; 9] = ["Capture", "Recording", "Tools", "History", "Uploads", "Previews", "OCR", "Stickers", "About"];
+const AHEAD_MS: u32 = 1;
+/// While the app still looks for devices.
+const NOT_READY_MS: u32 = 15;
 /// Nothing is closer to the edge of the monitor than this, unless the user puts it there.
 const EDGE: f64 = 12.0;
 
@@ -93,6 +94,8 @@ pub struct Window {
     pub root: RefCell<FrameworkElement>,
     room: Room,
     pub built: RefCell<HashMap<usize, FrameworkElement>>,
+    /// The groups of a page that nobody has seen yet, so they are not made: most of Uploads is for services that are not chosen.
+    waiting: RefCell<HashSet<(usize, usize)>>,
     /// Choices that only the app knows, as they were when their page was made.
     more: RefCell<HashMap<(usize, At), Vec<Choice>>>,
     /// What is in every list now, by its page and its name.
@@ -103,6 +106,8 @@ pub struct Window {
     is_still: Cell<bool>,
     /// What Windows moves in the controls, while it should not.
     pub held: Held,
+    /// The page that is probably opened next.
+    ahead: Cell<Option<usize>>,
     /// Controls change because of us and not because of the user.
     filling: Cell<bool>,
     /// The slider that moved and is not saved yet.
@@ -196,6 +201,7 @@ pub fn open(start: Start) -> Result<()> {
         handle
     };
     hide_icon(handle);
+    place(handle, scale_of(&start.values.borrow()));
     let page = start.page.and_then(|title| pages().iter().position(|p| p.title == title)).unwrap_or(0);
     let made = Window::new(start, handle, look).and_then(|window| {
         OPEN.set(Some(window.clone()));
@@ -205,9 +211,6 @@ pub fn open(start: Start) -> Result<()> {
         // SAFETY: it was just made.
         unsafe { DestroyWindow(handle) };
         return Err(Error::new(error.code(), format!("{}\n{}", error.message(), what_works())));
-    }
-    if let Some(window) = current() {
-        window.place();
     }
     leave_out(handle);
     crate::appear::once_drawn(handle);
@@ -342,12 +345,6 @@ pub(crate) fn kept_inside(start: i32, size: i32, (from, to): (i32, i32), dots: f
     (start.min(to - edge - size).max(from + edge), size)
 }
 
-/// The page to make next, while nothing else happens.
-fn next_ahead(titles: &[&str], is_made: impl Fn(usize) -> bool) -> Option<usize> {
-    let most_used = MOST_USED.iter().filter_map(|title| titles.iter().position(|other| other == title));
-    most_used.chain(0..titles.len()).find(|p| !is_made(*p))
-}
-
 /// How large the window is at first, and the least it can be. `free` is what the monitor has, and all are in its dots.
 fn sizes(free: (i32, i32), dots: f64, scale: f64) -> [(i32, i32); 2] {
     let most = (f64::from(free.0) / dots - 2.0 * EDGE, f64::from(free.1) / dots - 2.0 * EDGE);
@@ -355,6 +352,25 @@ fn sizes(free: (i32, i32), dots: f64, scale: f64) -> [(i32, i32); 2] {
     let fits = |(width, height): (f64, f64)| ((width.min(most.0) * dots).round() as i32, (height.min(most.1) * dots).round() as i32);
     let least = (f64::from(SMALLEST.0).max(320.0 / scale), f64::from(SMALLEST.1).max(240.0 / scale));
     [fits((f64::from(WIDTH) * scale, height * scale)), fits((least.0 * scale, least.1 * scale))]
+}
+
+fn sizes_of(handle: HWND, scale: f64) -> [(i32, i32); 2] {
+    let free = free_area(handle);
+    // SAFETY: the window is open.
+    let dots = f64::from(unsafe { GetDpiForWindow(handle) }) / 96.0;
+    sizes((free.right - free.left, free.bottom - free.top), dots, scale)
+}
+
+fn scale_of(values: &Values) -> f64 {
+    values.number("UiScale").clamp(0.8, 1.4)
+}
+
+/// In the middle of its monitor. Before there are controls in it: they would all be arranged again.
+fn place(handle: HWND, scale: f64) {
+    let (free, [(width, height), _]) = (free_area(handle), sizes_of(handle, scale));
+    let at = (free.left + (free.right - free.left - width) / 2, free.top + (free.bottom - free.top - height) / 2);
+    // SAFETY: the window is open.
+    unsafe { SetWindowPos(handle, null_mut(), at.0, at.1, width, height, SWP_NOZORDER | SWP_NOACTIVATE) };
 }
 
 pub fn is_dark() -> bool {
@@ -425,6 +441,7 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             }
             (WM_DESTROY, Some(window)) => {
                 OPEN.set(None);
+                forget_later();
                 window.start.app.opened(None);
                 // The button only hears later that it lost the keyboard, and nobody is there then. All keys with Windows
                 // would do nothing any more.
@@ -510,6 +527,7 @@ impl Window {
             source,
             hosted,
             built: RefCell::default(),
+            waiting: RefCell::default(),
             more: RefCell::default(),
             lists: RefCell::default(),
             page: Cell::new(0),
@@ -517,6 +535,7 @@ impl Window {
             look: Cell::new(look),
             is_still: Cell::new(false),
             held: Held::default(),
+            ahead: Cell::new(None),
             filling: Cell::new(false),
             slid: Cell::new(None),
             filled: RefCell::default(),
@@ -580,7 +599,7 @@ impl Window {
     }
 
     fn wanted_scale(&self) -> f64 {
-        self.values().number("UiScale").clamp(0.8, 1.4)
+        scale_of(&self.values())
     }
 
     pub fn set_timer(&self, id: usize, milliseconds: u32) {
@@ -601,37 +620,31 @@ impl Window {
     }
 
     fn sizes(&self) -> [(i32, i32); 2] {
-        let free = free_area(self.handle);
-        // SAFETY: the window is open.
-        let dots = f64::from(unsafe { GetDpiForWindow(self.handle) }) / 96.0;
-        sizes((free.right - free.left, free.bottom - free.top), dots, self.scale.get())
+        sizes_of(self.handle, self.scale.get())
     }
 
-    /// One page at a time, so the window hears what the user does in between. The clock of Windows only comes when
-    /// nothing else waits.
-    fn make_ahead(&self) -> Result<()> {
-        let titles: Vec<_> = pages().iter().map(|page| page.title).collect();
-        let next = next_ahead(&titles, |p| self.built.borrow().contains_key(&p));
-        let Some(p) = next else { return Ok(()) };
-        if self.drag.borrow().is_none() && self.start.app.is_ready() {
-            let page = self.build(p)?;
-            self.filling.set(true);
-            let done = self.fill_page(p, &page);
-            self.filling.set(false);
-            done?;
-            let room: FrameworkElement = find(&self.root.borrow(), "page")?;
-            page.Measure(Size { Width: room.ActualWidth()? as f32, Height: room.ActualHeight()? as f32 })?;
+    fn soon(&self, p: usize) {
+        if p < pages().len() && !self.built.borrow().contains_key(&p) {
+            self.ahead.set(Some(p));
+            self.set_timer(AHEAD, AHEAD_MS);
         }
-        self.set_timer(AHEAD, AHEAD_MS);
-        Ok(())
     }
 
-    /// In the middle of its monitor.
-    fn place(&self) {
-        let (free, [(width, height), _]) = (free_area(self.handle), self.sizes());
-        let at = (free.left + (free.right - free.left - width) / 2, free.top + (free.bottom - free.top - height) / 2);
-        // SAFETY: the window is open.
-        unsafe { SetWindowPos(self.handle, null_mut(), at.0, at.1, width, height, SWP_NOZORDER | SWP_NOACTIVATE) };
+    /// The clock of Windows only comes when nothing else waits, so the menu shows first that the pointer is there.
+    fn make_ahead(&self) -> Result<()> {
+        let Some(p) = self.ahead.get().filter(|p| !self.built.borrow().contains_key(p)) else { return Ok(()) };
+        if self.drag.borrow().is_some() || !self.start.app.is_ready() {
+            self.set_timer(AHEAD, NOT_READY_MS);
+            return Ok(());
+        }
+        self.ahead.set(None);
+        let page = self.build(p)?;
+        self.filling.set(true);
+        let done = self.fill_page(p, &page);
+        self.filling.set(false);
+        done?;
+        let room: FrameworkElement = find(&self.root.borrow(), "page")?;
+        page.Measure(Size { Width: room.ActualWidth()? as f32, Height: room.ActualHeight()? as f32 })
     }
 
     /// The window gets as much larger as everything in it, around the same middle.
@@ -670,6 +683,8 @@ impl Window {
         let root: FrameworkElement = load(&shell(&texts))?;
         root.SetFlowDirection(if texts.language.right_to_left { FlowDirection::RightToLeft } else { FlowDirection::LeftToRight })?;
         self.built.borrow_mut().clear();
+        self.waiting.borrow_mut().clear();
+        forget_later();
         self.lists.borrow_mut().clear();
         self.history.replace(None);
         self.held.forget();
@@ -687,6 +702,14 @@ impl Window {
             reported(with(|window| window.show_page(usize::try_from(chosen).unwrap_or(0))));
             Ok(())
         }))?;
+        for p in 0..pages().len() {
+            find::<UIElement>(&root, &format!("m{p}"))?.PointerEntered(&PointerEventHandler::new(move |_, _| {
+                with(|window| {
+                    window.soon(p);
+                    Ok(())
+                })
+            }))?;
+        }
         on_click(&find(&root, "open")?, |_| {
             with(|window| {
                 let root = window.root.borrow().clone();
@@ -739,7 +762,6 @@ impl Window {
         ))?;
         colour(self.handle, &self.root.borrow(), self.look.get())?;
         menu.SetSelectedIndex(page as i32)?;
-        self.set_timer(AHEAD, AHEAD_STARTS_MS);
         self.fit()
     }
 
@@ -808,6 +830,12 @@ impl Window {
         // SAFETY: the window is open.
         if old != p && unsafe { IsWindowVisible(self.handle) } != 0 {
             self.move_to(&page, old, p)?;
+            let menu: ItemsControl = find(&root, "menu")?;
+            let focus = menu.ContainerFromIndex(p as i32).and_then(|item| item.cast::<Control>()?.FocusState());
+            let has_keys = focus.is_ok_and(|focus| focus == FocusState::Keyboard);
+            if has_keys {
+                self.soon(if p > old { p + 1 } else { p.wrapping_sub(1) });
+            }
         }
         Ok(())
     }
@@ -825,35 +853,27 @@ impl Window {
         let (texts, app) = (self.texts(), &self.start.app);
         let writer = Writer { texts: &texts, more: &|more| app.more(more) };
         let is_history = history::is_there(p);
-        let mut text = writer.page(&pages()[p]);
+        let here = app.here();
+        // What can be opened is closed at first.
+        let is_seen = |g: usize| pages()[p].groups[g].fold.is_none() && pages()[p].groups[g].shown.holds(&self.values(), &here);
+        let waiting: HashSet<_> = (0..pages()[p].groups.len()).filter(|g| !is_seen(*g)).collect();
+        let mut text = writer.page(&pages()[p], &|g| !waiting.contains(&g));
         if is_history {
             text = cards::frame(&text, &texts);
         }
         let page: FrameworkElement = load(&text)?;
         reported(wheel::listen(&page));
-        for (at, row, control) in controls(&pages()[p]) {
-            if let Kind::Choice { more: Some(more), .. } = control.kind {
-                self.more.borrow_mut().insert((p, at), app.more(more));
-            }
-            // A control that is missing must not take the page with it.
-            reported(self.listen(&page, p, at, control));
-            if let Some(address) = page::web_of(row) {
-                reported(on_click(&find(&page, &format!("w{}_{}", at.0, at.1))?, move |_| {
-                    with(|window| {
-                        window.start.app.open_web(address);
-                        Ok(())
-                    })
-                }));
-            }
-        }
-        reported(fill_logos(&page, &pages()[p], self.is_dark()));
+        self.listen_to(&page, p, &|g| !waiting.contains(&g));
         reported(self.held.hold(&page));
+        self.waiting.borrow_mut().retain(|(of, _)| *of != p);
+        self.waiting.borrow_mut().extend(waiting.into_iter().map(|g| (p, g)));
         for (g, group) in pages()[p].groups.iter().enumerate() {
             let starts_fold = group.fold.is_some() && (g == 0 || pages()[p].groups[g - 1].fold != group.fold);
             if starts_fold {
                 on_click(&find(&page, &format!("f{g}"))?, move |_| {
                     let page = current().and_then(|window| window.built.borrow().get(&p).cloned());
-                    page.map_or(Ok(()), |page| unfold(&page, g, None))
+                    page.map_or(Ok(()), |page| unfold(&page, g, None))?;
+                    with(Self::refresh)
                 })?;
             }
         }
@@ -862,6 +882,40 @@ impl Window {
             self.start_history(&page)?;
         }
         Ok(page)
+    }
+
+    /// Makes a group that is seen for the first time.
+    fn build_part(&self, page: &FrameworkElement, p: usize, g: usize) -> Result<()> {
+        let (texts, app) = (self.texts(), &self.start.app);
+        let writer = Writer { texts: &texts, more: &|more| app.more(more) };
+        let part: FrameworkElement = load(&writer.part(&pages()[p], g))?;
+        add_part(page, g, part.clone())?;
+        self.listen_to(page, p, &|other| other == g);
+        self.held.hold(&part)
+    }
+
+    /// The controls of these groups, and their logos.
+    fn listen_to(&self, page: &FrameworkElement, p: usize, is_in: &dyn Fn(usize) -> bool) {
+        let app = &self.start.app;
+        for (at, row, control) in controls(&pages()[p]).filter(|(at, ..)| is_in(at.0)) {
+            if let Kind::Choice { more: Some(more), .. } = control.kind {
+                self.more.borrow_mut().insert((p, at), app.more(more));
+            }
+            // A control that is missing must not take the page with it.
+            reported(self.listen(page, p, at, control));
+            if let Some(address) = page::web_of(row) {
+                let link = find(page, &format!("w{}_{}", at.0, at.1));
+                reported(link.and_then(|link| {
+                    on_click(&link, move |_| {
+                        with(|window| {
+                            window.start.app.open_web(address);
+                            Ok(())
+                        })
+                    })
+                }));
+            }
+        }
+        reported(fill_logos(page, &pages()[p], is_in, self.is_dark()));
     }
 
     /// Tells us when the user changes or presses it.
@@ -1167,7 +1221,11 @@ impl Window {
         let (here, texts) = (self.start.app.here(), self.texts());
         let mut fold_start = 0;
         let mut fold_shown = false;
-        self.filled.borrow_mut().clear();
+        // One that is made ahead is not open.
+        let is_open = p == self.page.get();
+        if is_open {
+            self.filled.borrow_mut().clear();
+        }
         for (g, group) in pages()[p].groups.iter().enumerate() {
             let shown = group.shown.holds(&self.values(), &here);
             show(&find::<UIElement>(page, &format!("g{g}"))?, shown)?;
@@ -1181,8 +1239,11 @@ impl Window {
                     show(&title, fold_shown)?;
                 }
             }
-            if !shown {
+            if !shown || group.fold.is_some() && find::<UIElement>(page, &format!("p{fold_start}"))?.Visibility()? == Visibility::Collapsed {
                 continue;
+            }
+            if self.waiting.borrow_mut().remove(&(p, g)) {
+                self.build_part(page, p, g)?;
             }
             for (r, row) in group.rows.iter().enumerate() {
                 let whole = if page::is_button(row) { name((g, r, 0)) } else { format!("r{g}_{r}") };
@@ -1210,7 +1271,9 @@ impl Window {
                 for (c, control) in row.controls.iter().enumerate() {
                     if !matches!(control.kind, Kind::List(_) | Kind::Colour) {
                         self.fill_control(p, page, (g, r, c), control, &here, &texts)?;
-                        self.filled.borrow_mut().insert((g, r, c));
+                        if is_open {
+                            self.filled.borrow_mut().insert((g, r, c));
+                        }
                     }
                 }
                 if let Some(list) = page::list_of(row) {
@@ -1421,6 +1484,7 @@ impl Window {
                 if groups[g].fold.is_some() {
                     let first = (0..=g).rev().take_while(|n| groups[*n].fold == groups[g].fold).last().unwrap_or(g);
                     unfold(&page, first, Some(true))?;
+                    self.refresh()?;
                 }
                 let whole = if page::is_button(row) { name((g, r, 0)) } else { format!("r{g}_{r}") };
                 self.root.borrow().UpdateLayout()?;
@@ -1467,13 +1531,13 @@ fn title(p: usize, (g, r, c): At) -> &'static str {
     if row.title.is_empty() { row.controls[c].name } else { row.title }
 }
 
-fn fill_logos(root: &FrameworkElement, page: &'static Page, dark: bool) -> Result<()> {
-    for (g, group) in page.groups.iter().enumerate() {
+fn fill_logos(root: &FrameworkElement, page: &'static Page, is_in: &dyn Fn(usize) -> bool, dark: bool) -> Result<()> {
+    for (g, group) in page.groups.iter().enumerate().filter(|(g, _)| is_in(*g)) {
         if let Some(logo) = group.logo() {
             logos::fill(root, &format!("g{g}logo"), logo, dark)?;
         }
     }
-    for (at, _, control) in controls(page) {
+    for (at, _, control) in controls(page).filter(|(at, ..)| is_in(at.0)) {
         let Kind::Choice { choices, .. } = &control.kind else { continue };
         for (n, choice) in choices.iter().enumerate() {
             if let Some(Picture::Logo(logo)) = picture_of(control.setting, &choice.value) {
@@ -1499,19 +1563,41 @@ fn shell(texts: &Texts) -> String {
 pub fn try_page(page: &'static Page, texts: &Texts, dark: bool) -> Result<usize> {
     start_controls()?;
     load::<FrameworkElement>(&shell(texts))?;
-    let root: FrameworkElement = load(&Writer { texts, more: &|_| Vec::new() }.page(page))?;
-    fill_logos(&root, page, dark)?;
+    let writer = Writer { texts, more: &|_| Vec::new() };
+    let whole: FrameworkElement = load(&writer.page(page, &|_| true))?;
+    fill_logos(&whole, page, &|_| true, dark)?;
+    let found = try_controls(&whole, page)?;
+    // And when every group comes later.
+    let empty: FrameworkElement = load(&writer.page(page, &|_| false))?;
+    for g in 0..page.groups.len() {
+        add_part(&empty, g, load(&writer.part(page, g))?)?;
+    }
+    let later = fill_logos(&empty, page, &|_| true, dark).and_then(|()| try_controls(&empty, page));
+    forget_later();
+    assert_eq!(later?, found);
+    use oddsnap_pages::List::{MoreTools, OtherShortcuts, ToolbarTools};
+    [ToolbarTools, MoreTools, OtherShortcuts].into_iter().try_for_each(|list| crate::lists::try_menu(list, texts))?;
+    Ok(found)
+}
+
+fn add_part(page: &FrameworkElement, g: usize, part: FrameworkElement) -> Result<()> {
+    find::<Panel>(page, &format!("g{g}"))?.Children()?.Append(&part)?;
+    came_later(page, part);
+    Ok(())
+}
+
+fn try_controls(root: &FrameworkElement, page: &'static Page) -> Result<usize> {
     let mut found = 0;
     for (at, row, control) in controls(page) {
         let name = name(at);
         if page::list_of(row).is_some() {
             continue;
         }
-        find::<UIElement>(&root, &name)?;
+        find::<UIElement>(root, &name)?;
         found += 1;
         if let Kind::Choice { filter: true, .. } = control.kind {
-            filter::listen(&root, name.clone(), || None, |_| Ok(()))?;
-            filter::show_chosen(&root, &name, "x")?;
+            filter::listen(root, name.clone(), || None, |_| Ok(()))?;
+            filter::show_chosen(root, &name, "x")?;
         }
     }
     root.Measure(Size { Width: 600.0, Height: f32::INFINITY })?;
@@ -1562,18 +1648,5 @@ mod tests {
         assert_eq!(kept_inside(-1930, 800, (-1920, 0), 1.0), (-1908, 800));
         assert_eq!(kept_inside(-50, 1200, (0, 1024), 1.0), (12, 1000));
         assert_eq!(kept_inside(3000, 1600, (0, 3840), 2.0), (2216, 1600));
-    }
-
-    #[test]
-    fn capture_is_made_first_and_every_page_once() {
-        let titles: Vec<_> = pages().iter().map(|page| page.title).collect();
-        let mut made = vec![4];
-        while let Some(p) = next_ahead(&titles, |p| made.contains(&p)) {
-            made.push(p);
-        }
-        assert_eq!(titles[made[1]], "Capture");
-        assert_eq!(titles[*made.last().unwrap()], "General");
-        assert_eq!(made.len(), titles.len());
-        assert!(MOST_USED.iter().all(|title| titles.contains(title)));
     }
 }

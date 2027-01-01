@@ -2,6 +2,7 @@
 
 use crate::bindings::*;
 use crate::page;
+use std::cell::RefCell;
 use windows_core::{Error, IInspectable, Interface, Result, HRESULT, HSTRING};
 use windows_sys::Win32::Foundation::{E_POINTER, S_OK};
 
@@ -9,10 +10,26 @@ pub fn load<T: Interface>(xaml: &str) -> Result<T> {
     XamlReader::Load(&HSTRING::from(page::whole(xaml)))?.cast()
 }
 
+thread_local! {
+    /// Parts that were made after their page, with the page. Windows only finds names in what was read together.
+    static LATER: RefCell<Vec<(FrameworkElement, FrameworkElement)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// From now on `find` looks in `part` too.
+pub fn came_later(page: &FrameworkElement, part: FrameworkElement) {
+    LATER.with_borrow_mut(|later| later.push((page.clone(), part)));
+}
+
+pub fn forget_later() {
+    drop(LATER.take());
+}
+
 pub fn find<T: Interface>(parent: &FrameworkElement, name: &str) -> Result<T> {
+    let name_in = |element: &FrameworkElement| element.FindName(&HSTRING::from(name));
+    let in_later = || LATER.with_borrow(|later| later.iter().filter(|(page, _)| page == parent).find_map(|(_, part)| name_in(part).ok()));
     // For Windows that is no error, so its text would be that everything went well.
     let missing = |why: Error| if why.code().0 == S_OK { Error::new(HRESULT(E_POINTER), format!("There is no {name}.")) } else { why };
-    parent.FindName(&HSTRING::from(name)).map_err(missing)?.cast()
+    name_in(parent).or_else(|why| in_later().ok_or(why)).map_err(missing)?.cast()
 }
 
 /// Everything of a window, in the size that the user chose for OddSnap. What is smaller than its window would be put in the

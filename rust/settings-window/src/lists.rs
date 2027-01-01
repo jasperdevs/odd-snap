@@ -4,6 +4,7 @@ use crate::bindings::*;
 use crate::drag::{self, corner};
 use crate::history::left_is_down;
 use crate::keys::{modifiers, ALT};
+use crate::motion;
 use crate::page::{own_picture, quoted};
 use crate::window::{with, Window};
 use crate::xaml::{count_every_click, find, focus, load, on_click, reported, routed, show, to_middle};
@@ -12,7 +13,7 @@ use oddsnap_core::tools::icon_of;
 use oddsnap_languages::Texts;
 use oddsnap_pages::{words, List, ToolRow, BUTTONS, DRAG_HERE, DROP_HERE, SPOTS};
 use std::fmt::Write;
-use windows_core::{IInspectable, Interface, Ref, Result, HSTRING};
+use windows_core::{IInspectable, Interface, Ref, Result};
 use windows_numerics::Vector3;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_DOWN, VK_UP};
 
@@ -71,34 +72,43 @@ fn tools(rows: &[ToolRow], list: List, texts: &Texts) -> String {
             )
             .unwrap();
         }
-        let item = |name: &str, label: &str| {
-            let keys = match name {
-                "up" => " KeyboardAcceleratorTextOverride=\"Alt+Up\"",
-                "down" => " KeyboardAcceleratorTextOverride=\"Alt+Down\"",
-                _ => "",
-            };
-            format!("<MenuFlyoutItem x:Name=\"{id}{name}\" Text=\"{}\"{keys}/>", quoted(&texts.translate(label)))
-        };
-        let mut items = String::new();
-        if list != List::OtherShortcuts {
-            items += &item("up", words::MOVE_UP);
-            items += &item("down", words::MOVE_DOWN);
-            items += &item("pin", if list == List::ToolbarTools { words::MOVE_TO_MORE } else { words::PIN });
-            items += "<MenuFlyoutSeparator/>";
-        }
-        items += &item("change", words::CHANGE_SHORTCUT);
-        items += &item("clear", words::CLEAR_SHORTCUT);
         write!(
             text,
             "<Button x:Name=\"{id}more\" Grid.Column=\"4\" Style=\"{{StaticResource Quiet}}\" Content=\"&#xE712;\" \
-             ToolTipService.ToolTip=\"{}\" AutomationProperties.Name=\"{}\"><Button.Flyout><MenuFlyout x:Name=\"{id}menu\">{items}</MenuFlyout>\
-             </Button.Flyout></Button></Grid></Border>",
+             ToolTipService.ToolTip=\"{}\" AutomationProperties.Name=\"{}\"/></Grid></Border>",
             quoted(&texts.translate(words::MORE_OPTIONS)),
             spoken(texts, words::MORE_OPTIONS, &label)
         )
         .unwrap();
     }
     text + "</StackPanel>"
+}
+
+/// What can be done with a tool.
+fn menu(list: List, has_keys: bool, texts: &Texts) -> String {
+    let item = |name: &str, label: &str| {
+        let keys = match name {
+            "up" => " KeyboardAcceleratorTextOverride=\"Alt+Up\"",
+            "down" => " KeyboardAcceleratorTextOverride=\"Alt+Down\"",
+            _ => "",
+        };
+        format!("<MenuFlyoutItem x:Name=\"{name}\" Text=\"{}\"{keys}/>", quoted(&texts.translate(label)))
+    };
+    let mut items = String::new();
+    if list != List::OtherShortcuts {
+        items += &item("up", words::MOVE_UP);
+        items += &item("down", words::MOVE_DOWN);
+        items += &item("pin", if list == List::ToolbarTools { words::MOVE_TO_MORE } else { words::PIN });
+        items += "<MenuFlyoutSeparator/>";
+    }
+    items += &item("change", if has_keys { words::CHANGE_SHORTCUT } else { words::ADD_SHORTCUT });
+    items += &item("clear", words::CLEAR_SHORTCUT);
+    format!("<MenuFlyout>{items}</MenuFlyout>")
+}
+
+/// Windows reads the menus of this list.
+pub fn try_menu(list: List, texts: &Texts) -> Result<()> {
+    [true, false].into_iter().try_for_each(|has_keys| load::<MenuFlyout>(&menu(list, has_keys, texts)).map(drop))
 }
 
 fn label_of(button: Button) -> &'static str {
@@ -228,14 +238,13 @@ impl Window {
             self.lists.borrow_mut().insert(key, new);
         }
         let made: FrameworkElement = place.Children()?.GetAt(0)?.cast()?;
-        let last = rows.len().wrapping_sub(1);
-        for (n, row) in rows.iter().enumerate() {
-            self.fill_tool(&made, row, list, (n, last), &texts)?;
+        for row in &rows {
+            self.fill_tool(&made, row, &texts)?;
         }
         Ok(())
     }
 
-    fn fill_tool(&self, made: &FrameworkElement, row: &ToolRow, list: List, (n, last): (usize, usize), texts: &Texts) -> Result<()> {
+    fn fill_tool(&self, made: &FrameworkElement, row: &ToolRow, texts: &Texts) -> Result<()> {
         let id = row.tool.id;
         if let Some(on) = row.on {
             let switch: ToggleSwitch = find(made, &format!("{id}on"))?;
@@ -248,19 +257,6 @@ impl Window {
         let keys: ContentControl = find(made, &format!("{id}keys"))?;
         self.show_shortcut(&keys, id, texts)?;
         self.light_shortcut(&keys, id)?;
-        let has_keys = row.shortcut.1 != 0;
-        let change = if has_keys { words::CHANGE_SHORTCUT } else { words::ADD_SHORTCUT };
-        find::<MenuFlyoutItem>(made, &format!("{id}change"))?.SetText(&HSTRING::from(&*texts.translate(change)))?;
-        let mut states = vec![("clear", has_keys)];
-        if list != List::OtherShortcuts {
-            // Select is always the first on the toolbar.
-            let first = usize::from(list == List::ToolbarTools);
-            let is_free = can_move(id, list);
-            states.extend([("up", is_free && n > first), ("down", is_free && n < last), ("pin", is_free)]);
-        }
-        for (name, enabled) in states {
-            find::<Control>(made, &format!("{id}{name}"))?.SetIsEnabled(enabled)?;
-        }
         Ok(())
     }
 
@@ -280,16 +276,10 @@ impl Window {
         }
         let keys: ButtonBase = find(made, &format!("{id}keys"))?;
         self.listen_for_shortcut(&keys, id)?;
-        let item = |name: &str, run: fn(&Window, &'static str, List) -> Result<()>| {
-            let item: MenuFlyoutItem = find(made, &format!("{id}{name}"))?;
-            item.Click(&routed(move |_| with(|window| run(window, id, list))))?;
-            Ok(())
-        };
+        on_click(&find(made, &format!("{id}more"))?, move |_| with(|window| window.open_tool_menu(id, list)))?;
         let row: UIElement = find(made, id)?;
         row.ContextRequested(&TypedEventHandler::new(move |_, asked: Ref<ContextRequestedEventArgs>| {
-            reported(with(|window| {
-                window.in_list::<FlyoutBase>(&format!("{id}menu"))?.ShowAt(&window.in_list::<FrameworkElement>(&format!("{id}more"))?)
-            }));
+            reported(with(|window| window.open_tool_menu(id, list)));
             asked.ok()?.SetHandled(true)
         }))?;
         let point = move |is_here: bool| {
@@ -327,22 +317,43 @@ impl Window {
                 Ok(())
             }))?;
         }
+        Ok(())
+    }
+
+    /// Made when it opens: one in every row would be most of what the page is made of.
+    fn open_tool_menu(&self, id: &'static str, list: List) -> Result<()> {
+        let (rows, has_keys) = (self.values().tool_rows(list), self.values().shortcut(id).1 != 0);
+        let Some(n) = rows.iter().position(|row| row.tool.id == id) else { return Ok(()) };
+        let made: MenuFlyout = load(&menu(list, has_keys, &self.texts()))?;
+        made.SetAreOpenCloseAnimationsEnabled(!motion::is_off())?;
+        type Run = fn(&Window, &'static str, List) -> Result<()>;
+        // Select is always the first on the toolbar.
+        let (first, is_free) = (usize::from(list == List::ToolbarTools), can_move(id, list));
+        let mut all: Vec<(bool, Run)> = Vec::new();
         if list != List::OtherShortcuts {
-            item("up", |window, id, _| window.move_tool(id, |values| values.move_tool(id, -1)))?;
-            item("down", |window, id, _| window.move_tool(id, |values| values.move_tool(id, 1)))?;
-            item("pin", |window, id, list| {
+            all.push((is_free && n > first, |window, id, _| window.move_tool(id, |values| values.move_tool(id, -1))));
+            all.push((is_free && n + 1 < rows.len(), |window, id, _| window.move_tool(id, |values| values.move_tool(id, 1))));
+            all.push((is_free, |window, id, list| {
                 window.move_tool(id, |values| {
                     values.pin_tool(id, list == List::MoreTools);
                     true
                 })
-            })?;
+            }));
+            // The line between them.
+            all.push((true, |_, _, _| Ok(())));
         }
-        item("change", |window, id, _| {
+        all.push((true, |window, id, _| {
             let keys: ContentControl = window.in_list(&format!("{id}keys"))?;
             focus(&keys.cast()?)?;
             window.hear(id, keys)
-        })?;
-        item("clear", |window, id, _| window.clear_shortcut(id))
+        }));
+        all.push((has_keys, |window, id, _| window.clear_shortcut(id)));
+        for (item, (enabled, run)) in made.Items()?.into_iter().zip(all) {
+            let Ok(item) = item.cast::<MenuFlyoutItem>() else { continue };
+            item.SetIsEnabled(enabled)?;
+            item.Click(&routed(move |_| with(|window| run(window, id, list))))?;
+        }
+        made.ShowAt(&self.in_list::<FrameworkElement>(&format!("{id}more"))?)
     }
 
     /// A row that looks like the one in the list, for under the pointer.
@@ -354,7 +365,7 @@ impl Window {
              BorderThickness=\"1\" IsHitTestVisible=\"False\" Background=\"{{ThemeResource PaneFill}}\" \
              BorderBrush=\"{{ThemeResource CardStroke}}\">{inside}</Border>"
         ))?;
-        self.fill_tool(&copy, row, list, (0, 0), &texts)?;
+        self.fill_tool(&copy, row, &texts)?;
         find::<UIElement>(&copy, &format!("{}grip", row.tool.id))?.SetOpacity(1.0)?;
         Ok(copy)
     }

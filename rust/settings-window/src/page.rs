@@ -66,7 +66,8 @@ impl Writer<'_> {
         quoted(&self.texts.translate(text))
     }
 
-    pub fn page(&self, page: &Page) -> String {
+    /// Groups without `is_there` are only a place, which `part` fills later.
+    pub fn page(&self, page: &Page, is_there: &dyn Fn(usize) -> bool) -> String {
         let mut groups = String::new();
         let mut fold = None;
         for (g, group) in page.groups.iter().enumerate() {
@@ -99,8 +100,11 @@ impl Writer<'_> {
                 }
                 fold = group.fold;
             }
-            let starts_fold = group.fold.is_some() && (g == 0 || page.groups[g - 1].fold != group.fold);
-            groups += &self.group(g, group, starts_fold);
+            if is_there(g) {
+                groups += &self.part(page, g);
+            } else {
+                write!(groups, "<StackPanel x:Name=\"g{g}\" Visibility=\"Collapsed\"/>").unwrap();
+            }
         }
         if fold.is_some() {
             groups += "</StackPanel>";
@@ -111,6 +115,13 @@ impl Writer<'_> {
              <StackPanel>{groups}</StackPanel></Grid></ScrollViewer>",
             wheel::AREAS[0]
         )
+    }
+
+    /// One group of the page.
+    pub fn part(&self, page: &Page, g: usize) -> String {
+        let group = &page.groups[g];
+        let starts_fold = group.fold.is_some() && (g == 0 || page.groups[g - 1].fold != group.fold);
+        self.group(g, group, starts_fold)
     }
 
     fn group(&self, g: usize, group: &Group, starts_fold: bool) -> String {
@@ -391,13 +402,13 @@ pub fn own_picture(id: &str, size: u32) -> String {
 /// The item of the menu for a page. A line above it is its own item, which nothing can choose.
 pub fn menu(pages: &[Page], texts: &Texts) -> String {
     let mut items = String::new();
-    for page in pages {
+    for (p, page) in pages.iter().enumerate() {
         let Icon::Glyph(glyph) = page.icon else { continue };
         let title = quoted(&texts.translate(page.title));
         let line = "BorderThickness=\"0,1,0,0\" BorderBrush=\"{ThemeResource LineFill}\" Margin=\"0,6,0,0\" Padding=\"0,6,0,0\"";
         write!(
             items,
-            "<ListViewItem Style=\"{{StaticResource MenuItem}}\" AutomationProperties.Name=\"{title}\" {}>\
+            "<ListViewItem x:Name=\"m{p}\" Style=\"{{StaticResource MenuItem}}\" AutomationProperties.Name=\"{title}\" {}>\
              <Grid><Grid.ColumnDefinitions><ColumnDefinition Width=\"32\"/><ColumnDefinition/></Grid.ColumnDefinitions>\
              <TextBlock Style=\"{{StaticResource Icon}}\" FontSize=\"16\" Text=\"{glyph}\"/>\
              <TextBlock Grid.Column=\"1\" Style=\"{{StaticResource Text}}\" TextWrapping=\"NoWrap\" \
@@ -455,7 +466,8 @@ pub mod tests {
             let more = |_: More| vec![Choice { label: "A \"mic\" <1> & {2}".to_owned(), value: "x".into(), is_name: true }];
             let writer = Writer { texts: &texts, more: &more };
             for page in pages() {
-                check(&whole(&writer.page(page)));
+                check(&whole(&writer.page(page, &|_| true)));
+                check(&whole(&writer.page(page, &|_| false)));
             }
             check(&whole(&format!("<Grid>{}</Grid>", menu(pages(), &texts))));
         }
