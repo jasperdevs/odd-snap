@@ -10,6 +10,116 @@ codegen-units = 1
 panic = "unwind"
 strip = true
 
+# Most of the program is not work that anybody waits for, and is made small: the size counts when OddSnap is downloaded, and
+# when Windows reads it for a start. What works on pixels, files, sound and search keeps its speed.
+[profile.release.package."*"]
+opt-level = "s"
+
+[profile.release.package.oddsnap-extras]
+opt-level = "s"
+
+[profile.release.package.oddsnap-gallery]
+opt-level = "s"
+
+[profile.release.package.oddsnap-languages]
+opt-level = "s"
+
+[profile.release.package.oddsnap-pages]
+opt-level = "s"
+
+[profile.release.package.oddsnap-panels]
+opt-level = "s"
+
+[profile.release.package.oddsnap-settings-window]
+opt-level = "s"
+
+[profile.release.package.oddsnap-setup]
+opt-level = "s"
+
+[profile.release.package.oddsnap-uploads]
+opt-level = "s"
+
+[profile.release.package.png]
+opt-level = 3
+
+[profile.release.package.fdeflate]
+opt-level = 3
+
+[profile.release.package.miniz_oxide]
+opt-level = 3
+
+[profile.release.package.flate2]
+opt-level = 3
+
+[profile.release.package.zlib-rs]
+opt-level = 3
+
+[profile.release.package.crc32fast]
+opt-level = 3
+
+[profile.release.package.simd-adler32]
+opt-level = 3
+
+[profile.release.package.jpeg-encoder]
+opt-level = 3
+
+[profile.release.package.image]
+opt-level = 3
+
+[profile.release.package.zune-jpeg]
+opt-level = 3
+
+[profile.release.package.zune-core]
+opt-level = 3
+
+[profile.release.package.libwebp-sys]
+opt-level = 3
+
+[profile.release.package.gif]
+opt-level = 3
+
+[profile.release.package.weezl]
+opt-level = 3
+
+[profile.release.package.moxcms]
+opt-level = 3
+
+[profile.release.package.pxfm]
+opt-level = 3
+
+[profile.release.package.rxing]
+opt-level = 3
+
+[profile.release.package.libsqlite3-sys]
+opt-level = 3
+
+[profile.release.package.rusqlite]
+opt-level = 3
+
+[profile.release.package.hashlink]
+opt-level = 3
+
+[profile.release.package.serde_json]
+opt-level = 3
+
+[profile.release.package.chrono]
+opt-level = 3
+
+[profile.release.package.ring]
+opt-level = 3
+
+[profile.release.package.memchr]
+opt-level = 3
+
+[profile.release.package.sha2]
+opt-level = 3
+
+[profile.release.package.aes]
+opt-level = 3
+
+[profile.release.package.chacha20]
+opt-level = 3
+
 # For trying the program out: builds several times faster than release and is nearly as fast.
 [profile.trial]
 inherits = "release"
