@@ -23,7 +23,7 @@ pub enum Effort {
 /// picture `is_whole`.
 pub fn write_pixels<W: std::io::Write>(writer: &mut png::Writer<W>, image: &Image, is_whole: bool, effort: Effort) -> Option<()> {
     let (width, size) = (image.width as usize, if is_whole { 3 } else { 4 });
-    let rows = (STRIP / (width * size)).max(1);
+    let rows = rows_in_strip(width, size);
     let strips: Vec<&[u32]> = image.pixels.chunks(rows * width).collect();
     let threads = at_once::threads_for(image.pixels.len());
     let packed = at_once::each(strips.len(), threads, |i| pack(strips[i], width, size, effort, i + 1 == strips.len()));
@@ -41,6 +41,10 @@ pub fn write_pixels<W: std::io::Write>(writer: &mut png::Writer<W>, image: &Imag
         writer.write_chunk(png::chunk::IDAT, &data).ok()?;
     }
     Some(())
+}
+
+fn rows_in_strip(width: usize, size: usize) -> usize {
+    (STRIP / (width * size)).max(1)
 }
 
 /// The packed strip, its checksum, and how long it was.
@@ -227,7 +231,8 @@ pub fn read(file: &[u8]) -> Option<Image> {
             _ => {}
         }
     }
-    if rows == 0 || strips.len() != height.div_ceil(rows) {
+    // A damaged file can say any number, which would need more memory than there is.
+    if rows != rows_in_strip(width, size) || strips.len() != height.div_ceil(rows) {
         return None;
     }
     let last = strips.len() - 1;
@@ -256,7 +261,8 @@ fn unpack(data: &[u8], width: usize, size: usize, is_last: bool, to: &mut [u32])
     let stride = width * size + 1;
     let length = to.len() / width * stride;
     // A little more room, to see when there is too much.
-    let mut raw = Vec::with_capacity(length + 16);
+    let mut raw = Vec::new();
+    raw.try_reserve_exact(length + 16).ok()?;
     let mut unpacker = Decompress::new(false);
     let status = unpacker.decompress_vec(data, &mut raw, if is_last { FlushDecompress::Finish } else { FlushDecompress::Sync }).ok()?;
     let is_over = if is_last { status == Status::StreamEnd } else { status == Status::Ok };
@@ -374,6 +380,23 @@ mod tests {
                 let (one, two) = bytes.split_at(at);
                 assert_eq!(join_checks(checksum(one), checksum(two), two.len()), plain(&bytes));
             }
+        }
+    }
+
+    #[test]
+    fn strips_of_another_height_are_left_to_others() {
+        let mut file = Vec::new();
+        let picture = picture(90, 60, true);
+        let mut encoder = png::Encoder::new(&mut file, 90, 60);
+        encoder.set_color(png::ColorType::Rgba);
+        let mut writer = encoder.write_header().unwrap();
+        write_pixels(&mut writer, &picture, false, Effort::Fast).unwrap();
+        writer.finish().unwrap();
+        assert!(read(&file).is_some());
+        let at = file.windows(4).position(|name| name == STRIPS.0).unwrap() + 4;
+        for rows in [0, 59, 61, 0x0100_0000, 0x8000_0000, u32::MAX] {
+            file[at..at + 4].copy_from_slice(&rows.to_be_bytes());
+            assert!(read(&file).is_none(), "{rows}");
         }
     }
 
