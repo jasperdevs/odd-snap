@@ -3,10 +3,10 @@
 - Windows: .NET is no longer needed
 
 ### Performance
-- Windows: starts 7x faster
-- Windows: uses 6 MB of memory after starting, down from 29
-- Windows: takes 25 MB on your disk, down from 38
-- Windows: Settings opens 1.7x faster the first time
+- Windows: starts 13x faster
+- Windows: uses 5 MB of memory after starting, down from 29
+- Windows: takes 21 MB on your disk, down from 38
+- Windows: Settings opens 2.2x faster the first time
 
 ### Fixed
 - AltGr+S in the recording editor saved over your recording
