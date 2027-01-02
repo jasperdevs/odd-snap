@@ -15,22 +15,24 @@ Add-AppxPackage -Register (Join-Path $layout 'AppxManifest.xml')
 $package = Get-AppxPackage '*OddSnap*'
 if (-not $package) { throw 'The package is not there after installing it.' }
 Write-Host "Installed $($package.PackageFullName)"
+# Only the copy from the Store has its settings and its log there. A first start writes nothing before it is set up.
+$data = Join-Path $env:LOCALAPPDATA "Packages\$($package.PackageFamilyName)\LocalState"
+New-Item $data -ItemType Directory -Force | Out-Null
+@{ HasCompletedSetup = $true; MuteSounds = $true; WriteDiagnosticLogs = $true } | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json')
 # Opened from its folder it would not run as the package.
 Start-Process explorer.exe "shell:AppsFolder\$($package.PackageFamilyName)!OddSnap"
-$data = Join-Path $env:LOCALAPPDATA "Packages\$($package.PackageFamilyName)\LocalState"
 $until = (Get-Date).AddSeconds(40)
 do {
     Start-Sleep 2
     $app = Get-Process OddSnap -ErrorAction Ignore | Select-Object -First 1
-    # Only the copy from the Store has its settings and its log there.
-    $files = @(Get-ChildItem $data -File -Recurse -ErrorAction Ignore)
-} until (($app -and $files) -or (Get-Date) -gt $until)
+    $log = Get-ChildItem (Join-Path $data 'logs') -Filter *.log -ErrorAction Ignore | Get-Content
+} until (($app -and $log -match 'perf.startup') -or (Get-Date) -gt $until)
 if (-not $app) { throw 'OddSnap did not start.' }
-if (-not $files) { throw "OddSnap does not use its folder $data." }
+if (-not ($log -match 'perf.startup')) { throw "OddSnap does not use its folder $data." }
 Start-Sleep 5
 $app.Refresh()
 if ($app.HasExited -or -not $app.Responding) { throw 'OddSnap did not stay open.' }
-Write-Host "It runs from $($app.Path) and wrote $($files.Name -join ', ')"
+Write-Host "It runs from $($app.Path) and wrote:`n$($log -join "`n")"
 $app | Stop-Process -Force
 Start-Sleep 1
 $package | Remove-AppxPackage
