@@ -1,0 +1,30 @@
+[package]
+name = "oddsnap-uploads"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[features]
+default = ["client"]
+# The real connections. Without it there are only the requests and what is made of the answers.
+client = ["dep:log", "dep:native-tls", "dep:russh", "dep:russh-sftp", "dep:tokio", "dep:ureq"]
+
+[dependencies]
+base64 = "0.23.1"
+getrandom = "0.4.4"
+hmac = "0.13.0"
+oddsnap-core = { path = "../core" }
+percent-encoding = "2.3.2"
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+# Nobody reads what the packages below tell about their work, so none of it is in the program.
+log = { version = "0.4.35", optional = true, features = ["max_level_off"] }
+url = "2.5.9"
+native-tls = { version = "0.2.18", optional = true }
+russh = { version = "0.67.1", optional = true, default-features = false, features = ["ring", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "key-ecdsa", "key-rsa"] }
+russh-sftp = { version = "4.0.0", optional = true }
+tokio = { version = "1.55.1", optional = true, features = ["io-util", "net", "rt", "time"] }
+ureq = { version = "3.6.1", optional = true, default-features = false, features = ["native-tls-no-default"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Networking_WinHttp"] }

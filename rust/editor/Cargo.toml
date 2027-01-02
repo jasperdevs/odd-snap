@@ -1,0 +1,13 @@
+[package]
+name = "oddsnap-editor"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+oddsnap-core = { path = "../core" }
+oddsnap-drawing = { path = "../drawing" }
+oddsnap-pictures = { path = "../pictures" }
+oddsnap-recording = { path = "../recording" }
+oddsnap-stickers = { path = "../stickers" }
+serde_json = "1.0.157"

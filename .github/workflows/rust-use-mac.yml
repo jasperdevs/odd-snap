@@ -1,0 +1,182 @@
+name: Rust in use on a Mac
+
+# Uses the real app with the mouse and the keys and looks at what comes of it. See rust/scripts/use_mac/base.py.
+on:
+  push:
+    branches: ["claude/rust-**"]
+    paths:
+      - "rust/**"
+      - "!rust/**/*.md"
+      - "!rust/scripts/**"
+      - "rust/scripts/use_mac/**"
+      - ".github/workflows/rust-use-mac.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-use-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  RUSTUP_TOOLCHAIN: 1.95.0
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build:
+    runs-on: macos-15
+    name: Build
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install -q --break-system-packages pillow numpy
+      - run: PYTHONUTF8=1 python3 rust/scripts/use_mac/run.py --look
+      # Only the checks changed: the app is the same as last time.
+      - uses: actions/cache@v4
+        id: built
+        with:
+          path: built
+          key: use-mac-built-${{ hashFiles('rust/**/*.rs', 'rust/**/*.toml', 'rust/**/*.tsv', 'rust/**/*.txt', 'rust/**/*.bin', 'rust/Cargo.lock', 'rust/scripts/OddSnap.entitlements', 'src/OddSnap/Assets/**', 'src/OddSnap.Desktop/Assets/**', 'src/**/Localization/*.json', 'scripts/desktop/Info.plist', '.github/workflows/rust-use-mac.yml') }}
+      - if: steps.built.outputs.cache-hit != 'true'
+        run: rustup toolchain install 1.95.0 --profile minimal --target aarch64-apple-darwin
+      - uses: actions/cache@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-1.95.0-use-mac-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-1.95.0-use-mac-${{ hashFiles('rust/Cargo.lock') }}-
+      # The same steps as in rust/scripts/pack.sh, without the disk image and the models.
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        timeout-minutes: 45
+        env:
+          ODDSNAP_RELEASED: 1
+          ODDSNAP_VERSION: 0.11.5
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
+        run: |
+          set -euo pipefail
+          cargo build --manifest-path rust/Cargo.toml --locked --release -p oddsnap-windows --target aarch64-apple-darwin --target-dir rust/target/released
+          app=work/OddSnap.app
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" built
+          cp rust/target/released/aarch64-apple-darwin/release/oddsnap-rust "$app/Contents/MacOS/OddSnap"
+          vtool -set-build-version macos 13.0 26.0 -replace -output "$app/Contents/MacOS/OddSnap" "$app/Contents/MacOS/OddSnap"
+          cp src/OddSnap.Desktop/Assets/oddsnap.icns "$app/Contents/Resources/"
+          sed "s/@VERSION@/$ODDSNAP_VERSION/" scripts/desktop/Info.plist > "$app/Contents/Info.plist"
+          codesign --force --options runtime --entitlements rust/scripts/OddSnap.entitlements --sign - "$app"
+          codesign --verify --strict --verbose "$app"
+          # In one file, or it is no program any more after the way through an artifact.
+          tar -C work -cf built/OddSnap.tar OddSnap.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Built
+          path: built/
+          compression-level: 1
+
+  use:
+    needs: build
+    strategy:
+      fail-fast: false
+      # So that parts wait for each other, and not for a machine.
+      max-parallel: 3
+      matrix:
+        part: [start, capture, editor, recording, settings, more_capture, more_drawing, more_pages, more_controls, devices]
+    runs-on: macos-15
+    name: Use ${{ matrix.part }}
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Built
+          path: built
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Get ready
+        run: |
+          set -euo pipefail
+          tar -C "$HOME" -xf built/OddSnap.tar
+          python -m pip install -q pillow numpy pyobjc-framework-Quartz pyobjc-framework-ApplicationServices pyobjc-framework-Cocoa
+          # The checks need all of the screen.
+          defaults write com.apple.dock autohide -bool true
+          killall Dock || true
+          system_profiler SPDisplaysDataType | grep -E "Resolution|UI Looks" || true
+      - name: FFmpeg
+        if: contains(matrix.part, 'recording') || matrix.part == 'devices'
+        run: |
+          brew install --quiet ffmpeg
+          ffmpeg -hide_banner -encoders | grep libx264
+      # macOS lets the runner and bash see the screen and press keys, because the image of GitHub says so. What they start may
+      # do it too. This says the same of Python and OddSnap, in case macOS asks for them alone. The machine is deleted after this
+      # job. When it is not enough, the first thing that run.py looks at fails, and with it every check.
+      - name: What may see the screen
+        run: |
+          csrutil status || true
+          db="/Library/Application Support/com.apple.TCC/TCC.db"
+          python=$(python -c "import os, sys; print(os.path.realpath(sys.executable))")
+          app="$HOME/OddSnap.app/Contents/MacOS/OddSnap"
+          for service in Accessibility ScreenCapture PostEvent ListenEvent; do
+            for client in "'$python',1" "'$app',1" "'com.jasperdevs.oddsnap',0"; do
+              sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('kTCCService$service', $client, 2, 4, 1, 0, 'UNUSED', 0);" ||
+                echo "::warning::kTCCService$service stays as it is for $client"
+            done
+          done
+          sudo sqlite3 "$db" "SELECT service, client, auth_value FROM access WHERE service IN ('kTCCServiceAccessibility', 'kTCCServiceScreenCapture', 'kTCCServicePostEvent', 'kTCCServiceListenEvent');" || true
+          sudo killall tccd || true
+      - name: Sound cards that do not exist
+        if: matrix.part == 'devices'
+        run: |
+          set -euo pipefail
+          # BlackHole 0.7.1 by Existential Audio, GPL-3.0. The sums are those of Homebrew's blackhole-2ch and blackhole-16ch.
+          mkdir -p "$RUNNER_TEMP/blackhole"
+          cd "$RUNNER_TEMP/blackhole"
+          for one in 2ch 16ch; do
+            curl -fsSL --retry 3 -o "$one.pkg" "https://existential.audio/downloads/BlackHole$one-0.7.1.pkg"
+          done
+          printf '%s  %s\n' \
+            57b540f27a3e29c37e310e01bee0fdfab76733087e47f997ef9dccf851400dcf 2ch.pkg \
+            57254e2f76cd40db7f3f715238b1a2cb2bd08819d38abf4087f2944f71a3641a 16ch.pkg | shasum -a 256 -c -
+          for one in 2ch 16ch; do sudo installer -pkg "$one.pkg" -target /; done
+          # macOS starts it again by itself, and then it knows them.
+          sudo killall coreaudiod || true
+          for _ in $(seq 30); do
+            found=$(system_profiler SPAudioDataType)
+            if grep -q "BlackHole 2ch" <<< "$found" && grep -q "BlackHole 16ch" <<< "$found"; then echo "$found"; exit 0; fi
+            sleep 1
+          done
+          echo "::warning::macOS does not list both sound cards"
+      - name: What may hear
+        if: matrix.part == 'devices'
+        run: |
+          python=$(python -c "import os, sys; print(os.path.realpath(sys.executable))")
+          app="$HOME/OddSnap.app/Contents/MacOS/OddSnap"
+          ffmpeg=$(python -c "import os, shutil; print(os.path.realpath(shutil.which('ffmpeg')))")
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            for client in "'$python',1" "'$app',1" "'$ffmpeg',1" "'com.jasperdevs.oddsnap',0"; do
+              sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('kTCCServiceMicrophone', $client, 2, 4, 1, 0, 'UNUSED', 0);" ||
+                echo "::warning::kTCCServiceMicrophone stays as it is for $client in $db"
+            done
+          done
+          sudo killall tccd || true
+      - name: Use it
+        timeout-minutes: 40
+        env:
+          PYTHONUTF8: 1
+        run: python -u rust/scripts/use_mac/run.py "${{ matrix.part }}" --program "$HOME/OddSnap.app" --pictures pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Use on a Mac ${{ matrix.part }}
+          path: pictures/
+          if-no-files-found: ignore

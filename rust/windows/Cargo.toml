@@ -1,0 +1,51 @@
+[package]
+name = "oddsnap-windows"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "oddsnap-rust"
+path = "src/main.rs"
+
+[dependencies]
+oddsnap-core = { path = "../core" }
+oddsnap-desktop = { path = "../desktop" }
+oddsnap-drawing = { path = "../drawing" }
+oddsnap-extras = { path = "../extras" }
+oddsnap-panels = { path = "../panels" }
+oddsnap-editor = { path = "../editor" }
+oddsnap-gallery = { path = "../gallery" }
+oddsnap-history = { path = "../history" }
+oddsnap-languages = { path = "../languages" }
+oddsnap-pages = { path = "../pages" }
+oddsnap-pictures = { path = "../pictures" }
+oddsnap-recording = { path = "../recording" }
+oddsnap-reading = { path = "../reading" }
+oddsnap-setup = { path = "../setup" }
+oddsnap-sounds = { path = "../sounds" }
+oddsnap-stickers = { path = "../stickers" }
+oddsnap-uploads = { path = "../uploads" }
+serde_json = "1.0.157"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+oddsnap-settings-gtk = { path = "../settings-gtk" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+oddsnap-settings-appkit = { path = "../settings-appkit" }
+
+[dev-dependencies]
+oddsnap-desktop = { path = "../desktop", features = ["made-up"] }
+
+[target.'cfg(windows)'.dependencies]
+oddsnap-settings-window = { path = "../settings-window" }
+windows-core = "0.62.2"
+
+# Only to put pictures into Office.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant"]
+
+[target.'cfg(windows)'.dependencies.windows-sys]
+version = "0.61.2"
+features = ["Win32_Foundation", "Win32_Media", "Win32_Media_Audio", "Win32_System_Diagnostics_Debug", "Win32_UI_WindowsAndMessaging"]

@@ -1,0 +1,10 @@
+[package]
+name = "oddsnap-sounds"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+# Media Foundation reads the user's own files. It is made of COM objects, which windows-sys has no calls for.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_MediaFoundation", "Win32_System_Com"]

@@ -1,0 +1,195 @@
+name: Windows
+
+# The packages for Windows, made of the Rust version, tested and tried out on each kind of processor. build.yml and
+# release.yml both use this.
+on:
+  workflow_call:
+    inputs:
+      test-upgrade:
+        type: boolean
+        default: false
+    # Only releases give these. Without them the packages are not signed.
+    secrets:
+      WINDOWS_SIGN_PFX_BASE64:
+        required: false
+      WINDOWS_SIGN_PFX_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  # The version this is written with. A newer one can have new rules, and then nothing is tested.
+  RUSTUP_TOOLCHAIN: 1.95.0
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, toolchain: 1.95.0-x86_64-pc-windows-msvc }
+          - { arch: x86, toolchain: 1.95.0-i686-pc-windows-msvc }
+    runs-on: windows-latest
+    name: Windows tests ${{ matrix.arch }}
+    timeout-minutes: 60
+    env:
+      # A compiler of that kind and not "--target": the tests look for the folder "target/debug".
+      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install ${{ matrix.toolchain }} --force-non-host --profile minimal --component clippy
+      - name: Make a key for the tests of secure connections
+        working-directory: rust/uploads/test-data
+        run: MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout localhost-key.pem -out localhost.pem
+      - name: Clippy
+        if: matrix.arch == 'x64'
+        run: |
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo clippy --locked -p oddsnap-windows -- -D warnings
+      - name: Tests
+        run: cargo test --locked --workspace --no-fail-fast
+
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64, arch: x64, target: x86_64-pc-windows-msvc }
+          - { os: windows-latest, rid: win-x86, arch: x86, target: i686-pc-windows-msvc }
+          - { os: windows-11-arm, rid: win-arm64, arch: arm64, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    name: Windows ${{ matrix.arch }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.95.0 --profile minimal --target ${{ matrix.target }}
+
+      - name: Install Velopack CLI
+        shell: pwsh
+        run: dotnet tool install -g vpk --version 0.0.1298
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$csproj = Get-Content src/OddSnap/OddSnap.csproj -Raw
+          $version = ($csproj.Project.PropertyGroup.Version | Select-Object -First 1).Trim()
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version" -Encoding utf8
+
+      # With the last release next to it, Velopack also makes a small package of what changed since. Apps on that
+      # version only download this one. Without it, or on older versions, they download everything as before.
+      - name: Get the last release to compare with
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $last = gh release view --repo '${{ github.repository }}' --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0 -or $last -eq 'v${{ steps.version.outputs.version }}') {
+            Write-Output '::warning::There is no earlier release to compare with, so this one has no small update.'
+            exit 0
+          }
+          $name = "OddSnap-Update-$($last.TrimStart('v'))-${{ matrix.rid }}-full.nupkg"
+          gh release download $last --repo '${{ github.repository }}' --pattern $name --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "::warning::The package of $last could not be downloaded, so this release has no small update."
+            exit 0
+          }
+          "LAST=$env:RUNNER_TEMP/$name" | Add-Content $env:GITHUB_ENV
+
+      - name: Prepare signing
+        id: signing
+        shell: pwsh
+        env:
+          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+          REQUIRE_WINDOWS_SIGNING: ${{ vars.REQUIRE_WINDOWS_SIGNING }}
+        run: |
+          $hasCert = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_BASE64)
+          $hasPassword = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_PASSWORD)
+          if ($hasCert -ne $hasPassword -or (!$hasCert -and $env:REQUIRE_WINDOWS_SIGNING -eq 'true')) {
+            throw 'Signing requires both WINDOWS_SIGN_PFX_BASE64 and WINDOWS_SIGN_PFX_PASSWORD.'
+          }
+          if (-not $hasCert) {
+            Write-Output '::notice::Packaging unsigned binaries. Set REQUIRE_WINDOWS_SIGNING=true to require a publisher signature.'
+            exit 0
+          }
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'oddsnap-signing-cert.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_SIGN_PFX_BASE64))
+            $password = ConvertTo-SecureString $env:WINDOWS_SIGN_PFX_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\My -Password $password
+            $signer = @($cert | Where-Object HasPrivateKey)
+            if ($signer.Count -ne 1) { throw 'Expected one signing identity.' }
+          } finally {
+            Remove-Item -LiteralPath $pfxPath -Force -ErrorAction SilentlyContinue
+          }
+          $thumbprint = $signer[0].Thumbprint
+          "thumbprint=$thumbprint" | Add-Content $env:GITHUB_OUTPUT
+          "WINDOWS_SIGN=/fd SHA256 /sha1 $thumbprint /tr https://timestamp.digicert.com /td SHA256" | Add-Content $env:GITHUB_ENV
+
+      - name: Build packages
+        shell: bash
+        env:
+          # The packaging tool wants an older .NET than Windows for Arm comes with.
+          DOTNET_ROLL_FORWARD: Major
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          rust/scripts/pack.sh ${{ matrix.rid }} ${{ steps.version.outputs.version }} dist
+
+      - name: Check the signatures
+        if: steps.signing.outputs.thumbprint
+        shell: pwsh
+        run: >
+          ./scripts/Verify-ReleaseSignatures.ps1
+          -Setup (Get-Item dist/*-Setup-*.exe).FullName
+          -Archives @((Get-Item dist/*-Portable-*.zip).FullName, (Get-Item dist/*-full.nupkg).FullName)
+          -Thumbprint '${{ steps.signing.outputs.thumbprint }}'
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: Velopack-${{ matrix.rid }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Install it and try it
+        shell: pwsh
+        run: >
+          ./scripts/windows/try.ps1
+          -Setup (Get-Item dist/*-Setup-*.exe).FullName
+          -Update (Get-Item dist/*-full.nupkg).FullName
+          -Pictures pictures
+
+      - name: Upload pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pictures-${{ matrix.rid }}
+          path: pictures/
+          if-no-files-found: ignore
+
+  switch:
+    if: inputs.test-upgrade
+    needs: package
+    name: Windows, from 0.11.4 to the new installer and back
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Velopack-win-x64
+          path: dist
+      - name: Check settings and history across upgrade and rollback
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/windows/switch.ps1 -Setup (Get-Item dist/*-Setup-x64.exe).FullName

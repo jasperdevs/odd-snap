@@ -1,0 +1,26 @@
+[package]
+name = "oddsnap-stickers"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+oddsnap-core = { path = "../core" }
+# Remove.bg can answer with a JPEG when nothing is see-through.
+oddsnap-pictures = { path = "../pictures" }
+# Only its requests: who uses this brings the connection.
+oddsnap-uploads = { path = "../uploads", default-features = false }
+flate2 = "1.1.11"
+libloading = "0.8.9"
+md-5 = "0.11.0"
+png = "0.18.1"
+serde_json = "1.0.157"
+sha2 = "0.11.0"
+# Kept stickers are zip files.
+zip = { version = "2.6.1", default-features = false, features = ["deflate-flate2", "flate2"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+oddsnap-uploads = { path = "../uploads" }

@@ -1,0 +1,234 @@
+name: Rust
+
+on:
+  push:
+    branches: ["claude/rust-**"]
+    # Those two have runs of their own for this.
+    paths: ["rust/**", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", "!rust/scripts/use/**", "!rust/scripts/use_linux/**", "!rust/scripts/use_mac/**", "!rust/scripts/devices.ps1", "!rust/scripts/looks.ps1", "!rust/scripts/steps.ps1", ".github/workflows/rust.yml"]
+  pull_request:
+    paths: ["rust/**", ".github/workflows/rust.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The tests and trying out the app run at the same time.
+        part: [tests, app]
+        system:
+          - { os: windows-latest, rid: win-x64, name: Windows }
+          # The oldest Linux and the two kinds of Mac that OddSnap has packages for.
+          - { os: ubuntu-22.04, rid: linux-x64, name: Linux x64 }
+          - { os: ubuntu-22.04-arm, rid: linux-arm64, name: Linux Arm }
+          - { os: macos-15, rid: osx-arm64, name: Mac Apple silicon }
+          - { os: macos-15-intel, rid: osx-x64, name: Mac Intel }
+    runs-on: ${{ matrix.system.os }}
+    name: ${{ matrix.system.name }}, ${{ matrix.part }}
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: never
+      # The version this is written with. A newer one can have new rules, and then nothing is tested.
+      RUSTUP_TOOLCHAIN: 1.95.0
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install what the build and the tests need
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev xvfb openbox picom xdotool xclip dbus libglib2.0-bin librsvg2-common libgdk-pixbuf2.0-bin imagemagick gdb tesseract-ocr pulseaudio dbus-x11 x11-xserver-utils fonts-cantarell fonts-noto-core
+      - run: rustup toolchain install 1.95.0 --profile minimal --component clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-1.95.0-${{ matrix.system.os }}-${{ matrix.part }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-1.95.0-${{ matrix.system.os }}-${{ matrix.part }}-${{ hashFiles('rust/Cargo.lock') }}-
+      - name: Make a key for the tests of secure connections
+        working-directory: rust/uploads/test-data
+        run: MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout localhost-key.pem -out localhost.pem
+
+      # Packages for other systems have nothing in them here. "-D warnings" for the parts that are used in the app, too:
+      # the tests take made-up ones.
+      - name: Clippy
+        timeout-minutes: 20
+        if: matrix.part == 'tests'
+        run: |
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo clippy --locked -p oddsnap-windows -- -D warnings
+      - name: Tests
+        timeout-minutes: 25
+        if: (success() || failure()) && matrix.part == 'tests'
+        run: |
+          run=(cargo test --locked --workspace --no-fail-fast)
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a dbus-run-session -- "${run[@]}"); fi
+          "${run[@]}"
+      - name: Where the tests crash on Linux
+        timeout-minutes: 10
+        if: failure() && matrix.part == 'tests' && runner.os == 'Linux'
+        run: |
+          for program in $(find target/debug/deps -maxdepth 1 -name 'oddsnap_*' -type f -executable ! -name '*.so'); do
+            xvfb-run -a gdb -batch -ex run -ex 'backtrace 40' "$program" > one.txt 2>&1 || true
+            if grep -q 'received signal SIG' one.txt; then echo "== $program"; tail -60 one.txt; fi
+          done
+      - name: Build the app
+        timeout-minutes: 30
+        if: (success() || failure()) && matrix.part == 'app'
+        env:
+          # So a debugger can say where it hangs.
+          CARGO_PROFILE_RELEASE_STRIP: ${{ runner.os == 'Windows' && 'none' || 'symbols' }}
+          CARGO_PROFILE_RELEASE_DEBUG: ${{ runner.os == 'Windows' && 'line-tables-only' || 'none' }}
+        run: cargo build --locked --release -p oddsnap-windows
+
+      # Everything after this uses the one that OddSnap got by itself.
+      - name: OddSnap installs FFmpeg
+        timeout-minutes: 12
+        if: (success() || failure()) && matrix.part == 'app'
+        run: |
+          mkdir -p "$RUNNER_TEMP/ffmpeg"
+          echo "ODDSNAP_FFMPEG=$RUNNER_TEMP/ffmpeg" >> "$GITHUB_ENV"
+          cargo run --locked -p oddsnap-extras --example get_ffmpeg -- "$RUNNER_TEMP/ffmpeg" || { [ "$RUNNER_OS" = Windows ] && echo "::warning::winget did not install FFmpeg."; }
+
+      # On a screen that is only in memory, with a window manager and a sound card.
+      - name: Pictures of the settings and the app on Linux
+        timeout-minutes: 25
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Linux'
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/pictures/settings"
+          export ODDSNAP_PICTURES=$GITHUB_WORKSPACE/pictures/settings
+          cat > "$RUNNER_TEMP/try.sh" <<'TRY'
+          openbox & sleep 1
+          pulseaudio --start --exit-idle-time=-1 || true
+          pactl load-module module-null-sink > /dev/null || true
+          xsetroot -solid '#4a6fa5'
+          failed=0
+          GSK_RENDERER=cairo scripts/within.sh 420 cargo test --locked -p oddsnap-settings-gtk --test pictures -- --ignored || failed=1
+          scripts/within.sh 420 cargo run --locked -p oddsnap-desktop --example system_check -- "$GITHUB_WORKSPACE/pictures/system" || failed=1
+          # Without this no window is see-through, and then there is no flash.
+          picom --config /dev/null --backend xrender & sleep 2
+          scripts/within.sh 420 cargo run --locked -p oddsnap-desktop --example system_check -- "$GITHUB_WORKSPACE/pictures/system" flash || failed=1
+          pwsh scripts/try.ps1 -Program target/release/oddsnap-rust -Pictures "$GITHUB_WORKSPACE/pictures/app" || failed=1
+          exit $failed
+          TRY
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/try.sh"
+      - name: Pictures of the settings and the app on a Mac
+        timeout-minutes: 30
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'macOS'
+        run: |
+          failed=0
+          scripts/within.sh 420 cargo run --locked -p oddsnap-desktop --example system_check -- "$GITHUB_WORKSPACE/pictures/system" || failed=1
+          scripts/within.sh 300 cargo run --locked -p oddsnap-settings-appkit --example pictures -- "$GITHUB_WORKSPACE/pictures/settings" || failed=1
+          scripts/within.sh 300 cargo run --locked -p oddsnap-settings-appkit --example pictures -- "$GITHUB_WORKSPACE/pictures/settings-arabic" --dark --language ar || failed=1
+          pwsh scripts/try.ps1 -Program target/release/oddsnap-rust -Pictures "$GITHUB_WORKSPACE/pictures/app" || failed=1
+          exit $failed
+      - name: Pictures of the app on Windows
+        timeout-minutes: 15
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo run --locked -p oddsnap-desktop --example system_check -- "$env:GITHUB_WORKSPACE/pictures/system"
+          $failed = $LASTEXITCODE
+          cargo build --locked -p oddsnap-settings-window --examples
+          cargo run --locked -p oddsnap-settings-window --example check -- "$env:GITHUB_WORKSPACE/pictures/settings"
+          if ($LASTEXITCODE) { $failed = $LASTEXITCODE }
+          # How much memory the settings leave behind each time, and whether a program ends well after them.
+          cargo run --locked -p oddsnap-settings-window --example try -- "$env:RUNNER_TEMP/times/settings.json" --visible --times 16
+          if ($LASTEXITCODE) { $failed = $LASTEXITCODE }
+          scripts/try.ps1 -Program target/release/oddsnap-rust.exe -Pictures "$env:GITHUB_WORKSPACE/pictures/app"
+          if ($failed) { exit $failed }
+      # With its real name and version, as a release is.
+      - name: Make the packages
+        timeout-minutes: 35
+        if: (success() || failure()) && matrix.part == 'app'
+        run: |
+          dotnet tool install -g vpk --version 0.0.1298
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          # A Mac of GitHub has .NET in a place where tools do not look.
+          if [ "$RUNNER_OS" = macOS ]; then export DOTNET_ROOT=$(dirname "$(readlink -f "$(command -v dotnet)")"); fi
+          export DOTNET_ROLL_FORWARD=Major
+          if [ "$RUNNER_OS" = Windows ]; then
+            export LAST=$RUNNER_TEMP/OddSnap-Update-0.11.4-win-x64-full.nupkg
+            curl -fsSL --retry 3 "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/$(basename "$LAST")" -o "$LAST"
+          fi
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' ../src/OddSnap/OddSnap.csproj | head -1)
+          echo "ODDSNAP_PACKAGE_VERSION=${version:?Missing OddSnap version}" >> "$GITHUB_ENV"
+          scripts/pack.sh ${{ matrix.system.rid }} "$version" "$GITHUB_WORKSPACE/packages"
+      - uses: actions/upload-artifact@v4
+        if: (success() || failure()) && matrix.part == 'app'
+        with:
+          name: Packages ${{ matrix.system.name }}
+          path: packages/
+          if-no-files-found: ignore
+      - name: From the real 0.11.4 to this one and back on Windows
+        timeout-minutes: 15
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/update.ps1 -Package "$env:GITHUB_WORKSPACE/packages/OddSnap-Update-$env:ODDSNAP_PACKAGE_VERSION-win-x64-full.nupkg" -Version $env:ODDSNAP_PACKAGE_VERSION -Pictures "$env:GITHUB_WORKSPACE/pictures/update"
+      - name: Speed, memory and size next to 0.11.4
+        timeout-minutes: 15
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/measure.ps1 -New (Get-Item "$env:GITHUB_WORKSPACE/packages/*-Portable-*.zip").FullName -Result "$env:GITHUB_WORKSPACE/pictures/measured/result.md"
+      - name: From the real 0.11.4 to this one and back on Linux
+        timeout-minutes: 15
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Linux'
+        run: |
+          cat > "$RUNNER_TEMP/update.sh" <<'TRY'
+          openbox & sleep 1
+          scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.system.rid }} "$ODDSNAP_PACKAGE_VERSION" "$GITHUB_WORKSPACE/pictures/update"
+          TRY
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/update.sh"
+      - name: On a Linux without GTK
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Linux'
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/pictures/without-gtk"
+          cat > "$RUNNER_TEMP/bare.sh" <<'TRY'
+          set -e
+          apt-get update -q > /dev/null
+          apt-get install -yq --no-install-recommends xvfb xauth openbox imagemagick dbus-x11 procps libegl1 libgl1 fonts-dejavu-core > /dev/null
+          ! ldconfig -p | grep -q libgtk-4
+          mkdir -p ~/.config/OddSnap; echo '{"HasCompletedSetup":true,"WriteDiagnosticLogs":true}' > ~/.config/OddSnap/settings.json
+          export APPIMAGE_EXTRACT_AND_RUN=1 NO_CLEANUP=1
+          cat > /tmp/in.sh <<'IN'
+          openbox & sleep 1
+          (cd /tmp; /packages/App-OddSnap-Linux-*.AppImage --appimage-extract > /dev/null)
+          ! LD_LIBRARY_PATH=$(dirname "$(find /tmp/squashfs-root -name loaders.cache)") ldd "$(find /tmp/squashfs-root -name oddsnap-app)" | grep 'not found'
+          /packages/App-OddSnap-Linux-*.AppImage & sleep 10
+          /packages/App-OddSnap-Linux-*.AppImage settings; sleep 6
+          import -window root /out/settings.png
+          tail -n 30 ~/.config/OddSnap/logs/*.log
+          pgrep oddsnap-app
+          IN
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash /tmp/in.sh
+          TRY
+          docker run --rm -v "$GITHUB_WORKSPACE/packages:/packages" -v "$GITHUB_WORKSPACE/pictures/without-gtk:/out" -v "$RUNNER_TEMP/bare.sh:/bare.sh" ubuntu:24.04 bash /bare.sh
+      - name: From the real 0.11.4 to this one and back on a Mac
+        timeout-minutes: 15
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'macOS'
+        run: scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.system.rid }} "$ODDSNAP_PACKAGE_VERSION" "$GITHUB_WORKSPACE/pictures/update"
+      - name: Pictures of the editor
+        timeout-minutes: 10
+        if: (success() || failure()) && matrix.part == 'app'
+        run: cargo run --locked -p oddsnap-desktop --example editor_pictures -- "$GITHUB_WORKSPACE/pictures/editor"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.part == 'app'
+        with:
+          name: Pictures ${{ matrix.system.name }}
+          path: pictures/
+          if-no-files-found: ignore

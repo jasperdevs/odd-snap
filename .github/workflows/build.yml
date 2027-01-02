@@ -88,197 +88,40 @@ jobs:
 
   # Only checks that the Microsoft Store package still builds. store.yml sends it with every release.
   store:
-    runs-on: windows-latest
-    name: Microsoft Store package
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup .NET 9
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '9.0.x'
-
-      - name: Build package
-        shell: pwsh
-        run: ./scripts/msix/Build-Msix.ps1
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Store-win-x64
-          path: artifacts/msix/*.msix
-          if-no-files-found: error
-
-  build:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            rid: win-x64
-            arch: x64
-          - os: windows-latest
-            rid: win-x86
-            arch: x86
-          - os: windows-11-arm
-            rid: win-arm64
-            arch: arm64
-
-    runs-on: ${{ matrix.os }}
-    name: Windows ${{ matrix.arch }}
+          - { rid: win-x64, target: x86_64-pc-windows-msvc }
+          - { rid: win-x86, target: i686-pc-windows-msvc }
+          - { rid: win-arm64, target: aarch64-pc-windows-msvc }
+    runs-on: windows-latest
+    name: Microsoft Store package ${{ matrix.rid }}
+    env:
+      RUSTUP_TOOLCHAIN: 1.95.0
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup .NET 9
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '9.0.x'
+      - run: rustup toolchain install 1.95.0 --profile minimal --target ${{ matrix.target }}
 
-      - name: Restore dependencies
-        run: dotnet restore src/OddSnap/OddSnap.csproj -r ${{ matrix.rid }}
-
-      - name: Install Velopack CLI
+      - name: Build package
         shell: pwsh
-        run: dotnet tool install -g vpk --version 0.0.1298
+        run: ./scripts/msix/Build-Msix.ps1 -Runtime ${{ matrix.rid }}
 
-      - name: Prepare code signing
-        id: signing
+      - name: Install, start and remove it
+        if: matrix.rid != 'win-arm64'
         shell: pwsh
-        env:
-          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
-          WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_PASSWORD)) {
-            exit 0
-          }
-          $pfxPath = Join-Path $env:RUNNER_TEMP "oddsnap-signing-cert.pfx"
-          [System.IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_SIGN_PFX_BASE64))
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "pfx_path=$pfxPath" -Encoding utf8
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "sign_params=/fd SHA256 /f `"$pfxPath`" /p `"$env:WINDOWS_SIGN_PFX_PASSWORD`" /tr `"https://timestamp.digicert.com`" /td SHA256" -Encoding utf8
-
-      - name: Publish
-        run: >
-          dotnet publish src/OddSnap/OddSnap.csproj
-          -c Release
-          -r ${{ matrix.rid }}
-          -p:PublishSingleFile=true
-          -o publish
-
-      - name: Read version
-        id: version
-        shell: pwsh
-        run: |
-          [xml]$csproj = Get-Content src/OddSnap/OddSnap.csproj -Raw
-          $version = ($csproj.Project.PropertyGroup.Version | Select-Object -First 1).Trim()
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version" -Encoding utf8
-
-      - name: Build Velopack package
-        shell: pwsh
-        run: |
-          $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
-          $outDir = Join-Path $PWD "vpk-${{ matrix.rid }}"
-          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
-
-          $packArgs = @(
-            'pack',
-            '--packId', 'JasperDevs.OddSnap',
-            '--packVersion', '${{ steps.version.outputs.version }}',
-            '--packDir', 'publish',
-            '--mainExe', 'OddSnap.exe',
-            '--packTitle', 'OddSnap',
-            '--packAuthors', 'jasperdevs',
-            '--icon', 'src/OddSnap/Assets/oddsnap.ico',
-            '--channel', '${{ matrix.rid }}',
-            '--runtime', '${{ matrix.rid }}',
-            '--releaseNotes', 'docs/CHANGELOG.md',
-            # What setup and updates install when it is missing: .NET, and what the speech and sticker models need.
-            '--framework', ('net10.0-{0}-desktop,vcredist143-{0}' -f ('${{ matrix.rid }}' -replace '^win-', ''))
-          )
-          if (-not [string]::IsNullOrWhiteSpace('${{ steps.signing.outputs.sign_params }}')) {
-            $packArgs += @('--signParams', '${{ steps.signing.outputs.sign_params }}')
-          }
-          $packArgs += @('--outputDir', $outDir)
-          & vpk @packArgs
-
-          $rid = "${{ matrix.rid }}"
-          $version = "${{ steps.version.outputs.version }}"
-          $required = @(
-            '*-Setup.exe',
-            '*-Portable.zip',
-            '*-full.nupkg',
-            'RELEASES-*',
-            'releases.*.json',
-            'assets.*.json'
-          )
-          foreach ($pattern in $required) {
-            if (-not (Get-ChildItem $outDir -Filter $pattern | Select-Object -First 1)) {
-              throw "Expected Velopack output '$pattern' was not found in $outDir."
-            }
-          }
-
-          $archLabel = "${{ matrix.arch }}"
-          # The same names as in release.yml.
-          $setupName = "App-OddSnap-Setup-$archLabel.exe"
-          $portableName = "App-OddSnap-Portable-$archLabel.zip"
-          $fullName = "OddSnap-Update-$version-$rid-full.nupkg"
-
-          $setup = Get-ChildItem $outDir -Filter '*-Setup.exe' | Select-Object -First 1
-          $portable = Get-ChildItem $outDir -Filter '*-Portable.zip' | Select-Object -First 1
-          $full = Get-ChildItem $outDir -Filter '*-full.nupkg' | Select-Object -First 1
-          $setupOldName = $setup.Name
-          $portableOldName = $portable.Name
-          $fullOldName = $full.Name
-
-          Move-Item -LiteralPath $setup.FullName -Destination (Join-Path $outDir $setupName) -Force
-          Move-Item -LiteralPath $portable.FullName -Destination (Join-Path $outDir $portableName) -Force
-          Move-Item -LiteralPath $full.FullName -Destination (Join-Path $outDir $fullName) -Force
-
-          foreach ($releasesFile in Get-ChildItem $outDir -Filter 'RELEASES-*') {
-            $content = Get-Content -LiteralPath $releasesFile.FullName -Raw
-            Set-Content -LiteralPath $releasesFile.FullName -Value ($content.Replace($fullOldName, $fullName)) -NoNewline -Encoding utf8
-          }
-
-          foreach ($releaseJsonFile in Get-ChildItem $outDir -Filter 'releases.*.json') {
-            $releaseJson = Get-Content -LiteralPath $releaseJsonFile.FullName -Raw | ConvertFrom-Json
-            foreach ($asset in @($releaseJson.Assets)) {
-              if ($asset.FileName -eq $fullOldName) { $asset.FileName = $fullName }
-            }
-            $releaseJson | ConvertTo-Json -Depth 20 -Compress | Set-Content -LiteralPath $releaseJsonFile.FullName -NoNewline -Encoding utf8
-          }
-
-          foreach ($assetsJsonFile in Get-ChildItem $outDir -Filter 'assets.*.json') {
-            $assetsJson = Get-Content -LiteralPath $assetsJsonFile.FullName -Raw | ConvertFrom-Json
-            foreach ($asset in @($assetsJson)) {
-              if ($asset.RelativeFileName -eq $setupOldName) { $asset.RelativeFileName = $setupName }
-              if ($asset.RelativeFileName -eq $portableOldName) { $asset.RelativeFileName = $portableName }
-              if ($asset.RelativeFileName -eq $fullOldName) { $asset.RelativeFileName = $fullName }
-            }
-            $assetsJson | ConvertTo-Json -Depth 20 -Compress | Set-Content -LiteralPath $assetsJsonFile.FullName -NoNewline -Encoding utf8
-          }
+        run: ./scripts/msix/Test-Msix.ps1 -Runtime ${{ matrix.rid }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Velopack-${{ matrix.rid }}
-          path: vpk-${{ matrix.rid }}/
+          name: Store-${{ matrix.rid }}
+          path: artifacts/msix/*.msix
           if-no-files-found: error
 
-      - name: Install it and try it
-        shell: pwsh
-        run: >
-          ./scripts/windows/try.ps1
-          -Setup (Get-Item 'vpk-${{ matrix.rid }}/*Setup*.exe').FullName
-          -Update (Get-Item 'vpk-${{ matrix.rid }}/*full.nupkg').FullName
-          -Pictures pictures
-
-      - name: Upload pictures
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Pictures-${{ matrix.rid }}
-          path: pictures/
-          if-no-files-found: ignore
+  windows:
+    name: Windows
+    uses: ./.github/workflows/windows.yml

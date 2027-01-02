@@ -49,15 +49,16 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         uses: actions/checkout@v4
 
-      - name: Setup .NET 9
+      - name: Install Rust
         if: steps.secrets.outputs.ready == 'true'
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '9.0.x'
+        shell: bash
+        run: rustup toolchain install 1.95.0 --profile minimal --target x86_64-pc-windows-msvc --target aarch64-pc-windows-msvc --target i686-pc-windows-msvc
 
       - name: Build packages
         if: steps.secrets.outputs.ready == 'true'
         shell: pwsh
+        env:
+          RUSTUP_TOOLCHAIN: 1.95.0
         run: |
           'win-x64', 'win-arm64', 'win-x86' | ForEach-Object { ./scripts/msix/Build-Msix.ps1 -Runtime $_ }
 

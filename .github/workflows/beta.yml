@@ -1,0 +1,71 @@
+name: Beta
+
+# The Rust version for all systems, for people who want to try it early: a tag like v0.11.5-beta. Everything is tried out
+# first. Then the files are in a draft that only the owner sees, until somebody publishes it. OddSnap itself, winget and
+# the website only look at the latest release, which a pre-release never is.
+#
+# For a newer beta, move the tag and push it again: the files of the same release are replaced.
+on:
+  push:
+    tags: ['v*-beta']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows
+    uses: ./.github/workflows/windows.yml
+    with:
+      test-upgrade: true
+    secrets:
+      WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+      WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+
+  desktop:
+    name: Desktop
+    uses: ./.github/workflows/desktop.yml
+    with:
+      must-sign: true
+    secrets:
+      MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+      MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+      MAC_NOTARY_APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
+      MAC_NOTARY_TEAM_ID: ${{ secrets.MAC_NOTARY_TEAM_ID }}
+      MAC_NOTARY_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
+
+  draft:
+    needs: [windows, desktop]
+    name: Draft of the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: Velopack-*
+          merge-multiple: true
+      # Few files: no packages for automatic updates, and one portable copy.
+      - name: Put the files there
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          files=(
+            "dist/App-OddSnap-Setup-x64.exe#Windows: most PCs (x64)"
+            "dist/App-OddSnap-Portable-x64.zip#Windows: portable copy for most PCs (x64)"
+            "dist/App-OddSnap-Setup-arm64.exe#Windows on ARM"
+            "dist/App-OddSnap-Setup-x86.exe#Windows: older 32-bit PCs"
+            "dist/App-OddSnap-Mac-arm64.dmg#Mac with Apple silicon"
+            "dist/App-OddSnap-Mac-x64.dmg#Mac with Intel"
+            "dist/App-OddSnap-Linux-x64.AppImage#Linux (x64)"
+            "dist/App-OddSnap-Linux-arm64.AppImage#Linux on Arm"
+          )
+          version=${TAG#v}
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --notes-file docs/BETA.md
+          else
+            gh release create "$TAG" "${files[@]}" --verify-tag --draft --prerelease --latest=false --title "OddSnap ${version%-beta} Beta" --notes-file docs/BETA.md
+          fi

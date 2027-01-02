@@ -4,8 +4,9 @@
 'win-x64', 'win-arm64', 'win-x86' | ForEach-Object { ./scripts/msix/Build-Msix.ps1 -Runtime $_ }
 ```
 
-This makes `artifacts/msix/OddSnap-Store-<version>-<architecture>.msix`, one for each kind of PC. It needs PowerShell 7, the .NET 9 SDK and the Windows SDK. The package is
-not signed: the Store signs it. The installer and portable copy on GitHub are built as before and do not use anything here.
+This makes `artifacts/msix/OddSnap-Store-<version>-<architecture>.msix`, one for each kind of PC. It needs PowerShell 7, Rust with
+that target, Git for Windows, the C++ tools of Visual Studio and the Windows SDK. The program is the same as in the other
+downloads, made by `rust/scripts/pack.sh`. The package is not signed: the Store signs it. The installer and portable copy on GitHub are built as before and do not use anything here.
 
 | File | What it is |
 | --- | --- |
@@ -18,9 +19,9 @@ The Store does not take versions that start with 0, so 0.10.22 becomes 1.10.22.0
 
 ## What is different in the Store copy
 
-`Services/PackagedApp.cs` finds out whether OddSnap runs from its own package. If so:
+`rust/setup/src/windows/store.rs` finds out whether OddSnap runs from its own package. If so:
 
-- The parts for stickers and WebP pictures are in the package. The other versions download them when they are first used.
+- The library that makes stickers is in the package. The other versions download it when it is first used.
 - The Store updates it. OddSnap does not look for updates, and **Check now** opens the updates page of the Store.
 - Windows lists and removes it. **Uninstall** opens Installed apps, and the Start menu setting is hidden.
 - It starts with Windows through a startup task, which is also under **Settings > Apps > Startup**. When it was turned off there, only the user can turn it on again.
@@ -31,8 +32,8 @@ Only one OddSnap runs at a time, so uninstall the GitHub copy after changing to 
 
 ## Testing a package
 
-Last done on December 22, 2026, with 1.10.22.0 for x64: it installed, ran and uninstalled cleanly, and passed the
-certification kit. By hand, still to do: pressing the shortcuts, recording with microphone
+`build.yml` installs the package on a machine of GitHub, starts it and removes it again. The certification kit last ran on
+December 22, 2026, with 1.10.22.0 for x64, which was still made of the C# code: it passed. It has to run again. By hand, still to do: pressing the shortcuts, recording with microphone
 and camera, installing FFmpeg, signing in with the startup task on, and "Open with".
 
 1. Turn on Developer Mode in Windows Settings, close the other OddSnap and run
@@ -45,14 +46,11 @@ and camera, installing FFmpeg, signing in with the startup task on, and "Open wi
 
 ### Blocked executables
 
-The test looks for the names of command-line tools and for ways to start a program, in every file. The Store build leaves out
-what it does not need: the updater (Velopack) and the `cmd.exe` call that deletes the installation folder. "Open with" no
-longer uses `rundll32.exe` in any version. What stays:
+The test looks for the names of command-line tools and for ways to start a program, in every file.
 
-- `OddSnap.dll` starts FFmpeg, winget, Python and Explorer, and opens links and files. Recording, installing FFmpeg, the
-  optional models and "Show in folder" need that.
-- .NET, WPF and the libraries start programs too (`System.Diagnostics.Process.dll`, `PresentationFramework.dll`,
-  `Wpf.Ui.dll`, `AnimatedGif.dll`), and mention names like "cmd", "reg" and "MSBuild".
+- `OddSnap.exe` starts FFmpeg, winget, Python and Explorer, and opens links and files. Recording, installing FFmpeg, the
+  optional models and "Show in folder" need that. The code of the updater and of uninstalling is in it too, because the
+  program is the same everywhere, but a copy from the Store never runs it.
 - Some matches are chance: three or four bytes of compiled code that read like "csi" or "dnx", and the letters "reg" after
   an "ö" in the Swedish word "föregående".
 
@@ -61,8 +59,8 @@ Do not rename or hide anything to get past it. The notes for the testers say thi
 > The optional "Blocked executables" check of the Windows App Certification Kit reports this app. OddSnap is a full-trust
 > desktop app and starts other programs only for its features: FFmpeg to record and edit video, winget to install FFmpeg or
 > Python and Python to run optional local models, all after the user asks for it, File Explorer to show a saved file, and
-> the app that the user chooses to open a file or link. It does not start cmd, PowerShell, reg or other command-line
-> shells. Those names are in the .NET runtime and other libraries, or are chance matches in compiled code and translations.
+> the app that the user chooses to open a file or link. The names of other command-line tools are in code that the Store
+> version does not run, in libraries, or are chance matches in compiled code and translations.
 
 ## In Partner Center
 
@@ -78,7 +76,7 @@ Start a submission and go through its pages:
    other software, which the Store requires: "Recording, trimming, and captioning video needs FFmpeg, which OddSnap can
    install for you. Some optional features need Python." Put "GPL-3.0,
    https://github.com/jasperdevs/odd-snap/blob/main/LICENSE" under additional license terms.
-6. **Submission options**: explain `runFullTrust`. For example: "OddSnap is a WPF desktop app. It needs full trust to
+6. **Submission options**: explain `runFullTrust`. For example: "OddSnap is a desktop app. It needs full trust to
    capture the screen and other windows, to use global keyboard shortcuts, and to run FFmpeg for recording." This is
    part of the normal review and needs no approval beforehand, but it can take a little longer. In the notes for the
    testers, say that OddSnap runs in the notification area and which shortcut takes a screenshot, and add the note about

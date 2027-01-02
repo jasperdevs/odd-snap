@@ -1,0 +1,137 @@
+name: Rust in use on Linux
+
+# Uses the real app with the mouse and the keys on X11 and looks at what comes of it. See rust/scripts/use_linux/base.py.
+on:
+  push:
+    branches: ["claude/rust-**"]
+    paths: ["rust/**", "!rust/**/*.md", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", "!rust/scripts/*.ps1", "!rust/scripts/use_mac/**", ".github/workflows/rust-use-linux.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-use-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  RUSTUP_TOOLCHAIN: 1.95.0
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build:
+    # The same as where it is used, so that GTK is the same.
+    runs-on: ubuntu-24.04
+    name: Build
+    timeout-minutes: 60
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install -q --break-system-packages pillow numpy && python3 scripts/use_linux/run.py --look
+      - id: parts
+        run: |
+          parts=$(python3 scripts/use_linux/run.py --shares)
+          echo "$parts"
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+      # Only the checks changed: the app is the same as last time.
+      - uses: actions/cache@v4
+        id: built
+        with:
+          path: built
+          key: use-linux-built-${{ hashFiles('rust/**/*.rs', 'rust/**/*.css', 'rust/**/*.xml', 'rust/**/*.toml', 'rust/**/*.tsv', 'rust/**/*.txt', 'rust/**/*.bin', 'rust/Cargo.lock', 'src/OddSnap/Assets/**', 'src/**/Localization/*.json', '.github/workflows/rust-use-linux.yml') }}
+      - if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends libgtk-4-dev libadwaita-1-dev
+          rustup toolchain install 1.95.0 --profile minimal
+      - uses: actions/cache@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-1.95.0-use-linux-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-1.95.0-use-linux-${{ hashFiles('rust/Cargo.lock') }}-
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        timeout-minutes: 45
+        env:
+          # As people get it. With the lines a crash can say where it was.
+          ODDSNAP_RELEASED: 1
+          ODDSNAP_VERSION: 0.11.5
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          cargo build --locked --release -p oddsnap-windows
+          mkdir -p "$GITHUB_WORKSPACE/built"
+          cp target/release/oddsnap-rust "$GITHUB_WORKSPACE/built/oddsnap"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Built
+          path: built/
+          compression-level: 1
+
+  use:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.build.outputs.parts) }}
+    runs-on: ubuntu-24.04
+    name: Use ${{ matrix.part }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Built
+          path: built
+      - name: What a desktop has
+        # Now and then a server gives nothing any more, and that would last until the end of the job.
+        run: |
+          for time in 1 2 3; do
+            sudo dpkg --configure -a || true
+            sudo timeout 120 apt-get update -q -o Acquire::Retries=3 || true
+            sudo timeout 240 apt-get install -yq -o Acquire::Retries=3 --no-install-recommends libgtk-4-1 libadwaita-1-0 xvfb xauth openbox picom xdotool xclip dbus dbus-x11 libglib2.0-bin librsvg2-common \
+            tesseract-ocr tesseract-ocr-eng pulseaudio pulseaudio-utils x11-xserver-utils fonts-cantarell fonts-noto-core fonts-dejavu-core adwaita-icon-theme \
+            python3-xlib python3-gi gir1.2-atspi-2.0 python3-numpy python3-pil python3-pil.imagetk python3-tk at-spi2-core ffmpeg desktop-file-utils procps gdb && break
+            [ $time != 3 ]
+          done
+      - name: Use it
+        timeout-minutes: 30
+        env:
+          PART: ${{ matrix.part }}
+          LANG: C.UTF-8
+          GDK_BACKEND: x11
+        run: |
+          mkdir -p /tmp/use/program /tmp/use/home
+          cp built/oddsnap /tmp/use/program/oddsnap
+          chmod +x /tmp/use/program/oddsnap
+          # The machine has folders of its own for settings and data.
+          unset WAYLAND_DISPLAY XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME
+          # The desktop of the machine itself has nothing to do with this.
+          export HOME=/tmp/use/home XDG_SESSION_TYPE=x11 XDG_RUNTIME_DIR=/tmp/use/runtime
+          mkdir -m 700 -p "$XDG_RUNTIME_DIR"
+          # A crash leaves a file that says where it was.
+          sudo sysctl -q -w kernel.core_pattern=/tmp/use/core.%p
+          ulimit -c unlimited
+          xvfb-run -a -s '-screen 0 1920x1080x24 -ac' dbus-run-session -- bash -c '
+            pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=quiet > /dev/null || echo "::warning::there is no sound"
+            setxkbmap us || true
+            openbox &
+            sleep 2
+            /usr/bin/python3 -u rust/scripts/use_linux/run.py "$PART" --program /tmp/use/program/oddsnap --pictures pictures
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Use ${{ matrix.part }}
+          path: pictures/
+          if-no-files-found: ignore

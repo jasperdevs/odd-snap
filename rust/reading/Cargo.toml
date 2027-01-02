@@ -1,0 +1,9 @@
+[package]
+name = "oddsnap-reading"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+oddsnap-core = { path = "../core" }
+rxing = { version = "0.9.4", default-features = false, features = ["aztec", "datamatrix", "decoders", "encoders", "encoding_rs", "oned", "pdf417", "qrcode"] }

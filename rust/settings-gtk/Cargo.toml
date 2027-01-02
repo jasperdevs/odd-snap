@@ -1,0 +1,23 @@
+[package]
+name = "oddsnap-settings-gtk"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+oddsnap-core = { path = "../core" }
+oddsnap-pages = { path = "../pages" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+oddsnap-gallery = { path = "../gallery" }
+oddsnap-history = { path = "../history" }
+oddsnap-languages = { path = "../languages" }
+oddsnap-panels = { path = "../panels" }
+oddsnap-pictures = { path = "../pictures" }
+oddsnap-reading = { path = "../reading" }
+serde_json = "1.0.157"
+gdk4-x11 = "0.10"
+gtk4 = "0.10"
+libadwaita = "0.8"
+libc = "0.2"
+x11rb = { version = "0.13", features = ["randr"] }

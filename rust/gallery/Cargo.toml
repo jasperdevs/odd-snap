@@ -1,0 +1,12 @@
+[package]
+name = "oddsnap-gallery"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+oddsnap-core = { path = "../core" }
+oddsnap-history = { path = "../history" }
+oddsnap-languages = { path = "../languages" }
+oddsnap-pictures = { path = "../pictures" }
+oddsnap-uploads = { path = "../uploads", default-features = false }

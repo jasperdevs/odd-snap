@@ -1,0 +1,8 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary.ThemeDictionaries>THEMES</ResourceDictionary.ThemeDictionaries>
+<Thickness x:Key="ButtonBorderThemeThickness">1</Thickness>
+<Thickness x:Key="ToggleButtonBorderThemeThickness">1</Thickness>
+<Thickness x:Key="ComboBoxBorderThemeThickness">1</Thickness>
+<Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+<x:Double x:Key="ToggleSwitchThemeMinWidth">0</x:Double>
+</ResourceDictionary>

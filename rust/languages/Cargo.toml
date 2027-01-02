@@ -1,0 +1,13 @@
+[package]
+name = "oddsnap-languages"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+flate2 = "1.1.11"
+serde_json = "1.0.157"
+
+[dependencies]
+flate2 = "1.1.11"
+serde_json = "1.0.157"

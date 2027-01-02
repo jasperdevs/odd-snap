@@ -1,0 +1,203 @@
+name: Rust on Linux desktops
+
+# What the Linux machines of GitHub do not have by themselves: a second monitor, a microphone, a camera and the Wayland
+# desktops GNOME and KDE.
+on:
+  push:
+    branches: ["claude/rust-**"]
+    paths: ["rust/**", "!rust/scripts/use/**", "!rust/scripts/use_linux/**", "!rust/scripts/use_mac/**", "rust/scripts/use_linux/devices.py", "rust/scripts/use_linux/base.py", "rust/scripts/use_linux/page.py", "rust/scripts/use_linux/run.py", ".github/workflows/rust-desktops.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-desktops-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  RUSTUP_TOOLCHAIN: 1.95.0
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  linux:
+    runs-on: ubuntu-26.04
+    name: Linux, devices
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install what the build and the desktops need
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev xvfb openbox picom xdotool xclip dbus-x11 imagemagick ffmpeg gdb tesseract-ocr pulseaudio-utils pipewire pipewire-pulse wireplumber gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-base gnome-shell xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk kwin-wayland plasma-workspace plasma-desktop kde-spectacle xdg-desktop-portal-kde xwayland python3-gi python3-pil gir1.2-atspi-2.0 at-spi2-core "linux-headers-$(uname -r)"
+          # Newer ones have the part for cameras already.
+          sudo apt-get install -y "linux-modules-extra-$(uname -r)" || true
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-1.95.0-ubuntu-26.04-devices-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-1.95.0-ubuntu-26.04-devices-${{ hashFiles('rust/Cargo.lock') }}-
+      - name: Build
+        id: build
+        timeout-minutes: 40
+        # With names, so it can be read where it hangs.
+        env: { CARGO_PROFILE_RELEASE_STRIP: debuginfo }
+        run: |
+          cargo build --locked --release -p oddsnap-windows
+          cargo build --locked -p oddsnap-desktop --example system_check
+      - name: A second monitor, a microphone and a camera
+        timeout-minutes: 12
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: |
+          git clone -q --depth 1 --branch v0.15.3 https://github.com/v4l2loopback/v4l2loopback "$RUNNER_TEMP/camera" || git clone -q https://github.com/v4l2loopback/v4l2loopback "$RUNNER_TEMP/camera"
+          (cd "$RUNNER_TEMP/camera" && make > make.txt 2>&1 || tail -20 make.txt; sudo modprobe videodev; sudo insmod v4l2loopback.ko devices=1 exclusive_caps=1 card_label="Made-up camera")
+          sleep 2
+          sudo chmod a+rw /dev/video* || echo "::warning::There is no camera."
+          ffmpeg -loglevel error -re -f lavfi -i testsrc=size=1280x720:rate=30 -pix_fmt yuyv422 -f v4l2 /dev/video0 & sleep 2
+          cat > "$RUNNER_TEMP/devices.sh" <<'TRY'
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          openbox & pipewire & sleep 1; wireplumber & pipewire-pulse & sleep 2
+          pactl load-module module-null-sink sink_name=speaker
+          pactl load-module module-remap-source master=speaker.monitor source_name=microphone source_properties=device.description=Microphone
+          pactl set-default-sink speaker; pactl set-default-source microphone
+          pactl list short sources
+          # Two monitors beside each other on the one screen of the server.
+          xrandr --setmonitor Left 1600/423x1000/265+0+0 screen
+          xrandr --setmonitor Right 1200/318x1000/265+1600+0 none
+          xrandr --listmonitors
+          scripts/within.sh 300 cargo run --locked -p oddsnap-desktop --example system_check -- "$GITHUB_WORKSPACE/pictures/devices" devices
+          TRY
+          xvfb-run -a -s '-screen 0 2800x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/devices.sh"
+      - name: GNOME on Wayland
+        timeout-minutes: 12
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: dbus-run-session -- bash scripts/wayland.sh gnome target/release/oddsnap-rust "$GITHUB_WORKSPACE/pictures/gnome"
+      - name: KDE on Wayland
+        timeout-minutes: 12
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: dbus-run-session -- bash scripts/wayland.sh kde target/release/oddsnap-rust "$GITHUB_WORKSPACE/pictures/kde"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Devices Linux
+          path: pictures/
+          if-no-files-found: ignore
+
+  # The app that people get, used with the mouse and the keys. See rust/scripts/use_linux/devices.py.
+  app:
+    runs-on: ubuntu-26.04
+    name: The app to use
+    timeout-minutes: 60
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - id: parts
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends libgtk-4-dev libadwaita-1-dev python3-numpy python3-pil python3-pil.imagetk python3-xlib python3-gi gir1.2-atspi-2.0 python3-tk
+          parts=$(/usr/bin/python3 scripts/use_linux/run.py --shares devices)
+          echo "$parts"
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-1.95.0-ubuntu-26.04-use-devices-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-1.95.0-ubuntu-26.04-use-devices-${{ hashFiles('rust/Cargo.lock') }}-
+      - name: Build
+        timeout-minutes: 45
+        env:
+          ODDSNAP_RELEASED: 1
+          ODDSNAP_VERSION: 0.11.5
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          cargo build --locked --release -p oddsnap-windows
+          mkdir -p "$GITHUB_WORKSPACE/built"
+          cp target/release/oddsnap-rust "$GITHUB_WORKSPACE/built/oddsnap"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Built
+          path: built/
+          compression-level: 1
+
+  use:
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.app.outputs.parts) }}
+    runs-on: ubuntu-26.04
+    name: Use ${{ matrix.part }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Built
+          path: built
+      - name: What a desktop has
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends libgtk-4-1 libadwaita-1-0 xvfb xauth openbox picom xdotool xclip dbus dbus-x11 libglib2.0-bin librsvg2-common \
+            tesseract-ocr tesseract-ocr-eng pulseaudio-utils pipewire pipewire-pulse wireplumber x11-xserver-utils x11-xkb-utils fonts-cantarell fonts-noto-core fonts-dejavu-core adwaita-icon-theme \
+            python3-xlib python3-gi gir1.2-atspi-2.0 python3-numpy python3-pil python3-pil.imagetk python3-tk at-spi2-core ffmpeg desktop-file-utils procps gdb make gcc "linux-headers-$(uname -r)"
+          sudo apt-get install -yq "linux-modules-extra-$(uname -r)" || true
+      - name: Two cameras
+        run: |
+          git clone -q --depth 1 --branch v0.15.3 https://github.com/v4l2loopback/v4l2loopback "$RUNNER_TEMP/camera"
+          (cd "$RUNNER_TEMP/camera" && make > make.txt 2>&1 || tail -20 make.txt)
+          sudo modprobe videodev
+          # No spaces in the names: the kernel may cut them there.
+          sudo insmod "$RUNNER_TEMP/camera/v4l2loopback.ko" devices=2 exclusive_caps=1,1 card_label=Made-up-camera,Second-camera || echo "::warning::There is no camera."
+          sleep 2
+          sudo chmod a+rw /dev/video* || true
+      - name: Use it
+        timeout-minutes: 38
+        env:
+          PART: ${{ matrix.part }}
+          LANG: C.UTF-8
+          GDK_BACKEND: x11
+        run: |
+          # With this a check can take the cameras away and bring them back.
+          export CAMERA_KO="$RUNNER_TEMP/camera/v4l2loopback.ko"
+          mkdir -p /tmp/use/program /tmp/use/home
+          cp built/oddsnap /tmp/use/program/oddsnap
+          chmod +x /tmp/use/program/oddsnap
+          unset WAYLAND_DISPLAY XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME
+          export HOME=/tmp/use/home XDG_SESSION_TYPE=x11 XDG_RUNTIME_DIR=/tmp/use/runtime
+          mkdir -m 700 -p "$XDG_RUNTIME_DIR"
+          xvfb-run -a -s '-screen 0 2800x1000x24 -ac' dbus-run-session -- bash -c '
+            setxkbmap us || true
+            pipewire & sleep 1; wireplumber & pipewire-pulse & sleep 2
+            # Two monitors beside each other on the one screen of the server.
+            xrandr --setmonitor Left 1600/423x1000/265+0+0 screen
+            xrandr --setmonitor Right 1200/318x1000/265+1600+0 none
+            openbox &
+            sleep 2
+            /usr/bin/python3 -u rust/scripts/use_linux/run.py "$PART" --program /tmp/use/program/oddsnap --pictures pictures
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Use ${{ matrix.part }}
+          path: pictures/
+          if-no-files-found: ignore
